@@ -22,7 +22,7 @@ const selectedMaterial = (material, refs) => {
 };
 
 /** 预览与持久化使用同一预算/窗口口径；调用预算是次数，不冒充供应商 token 计费上限。 */
-export function normalizeDreamingRequest({ material, model, maxCandidates = 5, timeoutMs = 120000, notBefore, expiresAt } = {}, at = new Date()) {
+export function normalizeDreamingRequest({ material, model, maxCandidates = 5, timeoutMs = 120000, notBefore, expiresAt, contextKey = '' } = {}, at = new Date()) {
   const now = instant(at, '当前时间'); model = text(model, 200, '模型');
   check(Number.isSafeInteger(maxCandidates) && maxCandidates >= 1 && maxCandidates <= 5, '候选预算应为 1–5 条');
   check(Number.isSafeInteger(timeoutMs) && timeoutMs >= 1 && timeoutMs <= 120000, '整理超时预算应为 1–120000 毫秒');
@@ -30,7 +30,8 @@ export function normalizeDreamingRequest({ material, model, maxCandidates = 5, t
   const end = instant(expiresAt ?? new Date(new Date(start).getTime() + 600000), '运行窗口结束');
   check(start < end && end > now, '运行窗口已过期或结束早于开始');
   check(new Date(end) - new Date(now) <= 86400000, '单次许可窗口不能超过 24 小时');
-  const request = { material, model, maxCandidates, timeoutMs, maxCalls: 1, notBefore: start, expiresAt: end };
+  check(typeof contextKey === 'string' && contextKey.length <= 200 && !/[\x00-\x1f]/u.test(contextKey), '整理会话身份无效');
+  const request = { material, model, maxCandidates, timeoutMs, maxCalls: 1, notBefore: start, expiresAt: end, contextKey };
   rejectObviousSecrets(request); return request;
 }
 
@@ -84,9 +85,9 @@ export class DreamingStore {
     return run;
   }
 
-  enqueue({ material, model, maxCandidates = 5, timeoutMs = 120000, notBefore, expiresAt } = {}) {
+  enqueue({ material, model, maxCandidates = 5, timeoutMs = 120000, notBefore, expiresAt, contextKey = '' } = {}) {
     const createdAt = this.#now();
-    const options = normalizeDreamingRequest({ material, model, maxCandidates, timeoutMs, notBefore, expiresAt }, createdAt);
+    const options = normalizeDreamingRequest({ material, model, maxCandidates, timeoutMs, notBefore, expiresAt, contextKey }, createdAt);
     return this.#write(() => {
       const current = assertDreamingSources(this.personal, material);
       const request = { ...options, material: current };

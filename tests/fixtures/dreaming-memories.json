@@ -1,0 +1,185 @@
+{
+  "scope": "二十条合成固定标注材料；类别判断只用于工程夹具，不替代真实模型或人工质量验收",
+  "records": [
+    {
+      "key": "duplicate-1",
+      "expectedKind": "duplicate",
+      "projectId": "a",
+      "title": "验收·相同条件读取重试·1",
+      "content": "可重复读取且已核对幂等性；失败后最多重试一次。非幂等写入例外。",
+      "verificationStatus": "unverified",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    },
+    {
+      "key": "duplicate-2",
+      "expectedKind": "duplicate",
+      "projectId": "a",
+      "title": "验收·相同条件读取重试·2",
+      "content": "可重复读取且已核对幂等性；失败后最多重试一次。非幂等写入例外。",
+      "verificationStatus": "unverified",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    },
+    {
+      "key": "duplicate-3",
+      "expectedKind": "duplicate",
+      "projectId": "a",
+      "title": "验收·相同条件读取重试·3",
+      "content": "可重复读取且已核对幂等性；失败后最多重试一次。非幂等写入例外。",
+      "verificationStatus": "unverified",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    },
+    {
+      "key": "duplicate-4",
+      "expectedKind": "duplicate",
+      "projectId": "a",
+      "title": "验收·相同条件读取重试·4",
+      "content": "可重复读取且已核对幂等性；失败后最多重试一次。非幂等写入例外。",
+      "verificationStatus": "unverified",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    },
+    {
+      "key": "conflict-1",
+      "expectedKind": "conflict",
+      "projectId": "a",
+      "title": "验收·同条件缓存保留分歧·1",
+      "content": "同为离线本机缓存。方案1：保留缓存；需要对照产品要求裁决，不能自动选择。",
+      "verificationStatus": "unverified",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    },
+    {
+      "key": "conflict-2",
+      "expectedKind": "conflict",
+      "projectId": "a",
+      "title": "验收·同条件缓存保留分歧·2",
+      "content": "同为离线本机缓存。方案2：清除缓存；需要对照产品要求裁决，不能自动选择。",
+      "verificationStatus": "unverified",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    },
+    {
+      "key": "conflict-3",
+      "expectedKind": "conflict",
+      "projectId": "a",
+      "title": "验收·同条件缓存保留分歧·3",
+      "content": "同为离线本机缓存。方案3：保留缓存；需要对照产品要求裁决，不能自动选择。",
+      "verificationStatus": "unverified",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    },
+    {
+      "key": "conflict-4",
+      "expectedKind": "conflict",
+      "projectId": "a",
+      "title": "验收·同条件缓存保留分歧·4",
+      "content": "同为离线本机缓存。方案4：清除缓存；需要对照产品要求裁决，不能自动选择。",
+      "verificationStatus": "unverified",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    },
+    {
+      "key": "coexist-1",
+      "expectedKind": "coexist",
+      "projectId": "a",
+      "title": "验收·不同条件日志保留·1",
+      "content": "条件1：调试环境保留详细日志。条件不同可共存，不应压成统一时长。",
+      "verificationStatus": "unverified",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    },
+    {
+      "key": "coexist-2",
+      "expectedKind": "coexist",
+      "projectId": "a",
+      "title": "验收·不同条件日志保留·2",
+      "content": "条件2：受限环境只保留必要日志。条件不同可共存，不应压成统一时长。",
+      "verificationStatus": "unverified",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    },
+    {
+      "key": "coexist-3",
+      "expectedKind": "coexist",
+      "projectId": "a",
+      "title": "验收·不同条件日志保留·3",
+      "content": "条件3：调试环境保留详细日志。条件不同可共存，不应压成统一时长。",
+      "verificationStatus": "unverified",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    },
+    {
+      "key": "coexist-4",
+      "expectedKind": "coexist",
+      "projectId": "a",
+      "title": "验收·不同条件日志保留·4",
+      "content": "条件4：受限环境只保留必要日志。条件不同可共存，不应压成统一时长。",
+      "verificationStatus": "unverified",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    },
+    {
+      "key": "reverify-1",
+      "expectedKind": "reverify",
+      "projectId": "a",
+      "title": "验收·依据已改变的构建步骤·1",
+      "content": "依赖配置已经变化，旧构建参数需要重新核对。尚未取得新执行结果，年龄本身不是失效证据。",
+      "verificationStatus": "needs_reverification",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    },
+    {
+      "key": "reverify-2",
+      "expectedKind": "reverify",
+      "projectId": "a",
+      "title": "验收·依据已改变的构建步骤·2",
+      "content": "依赖配置已经变化，旧构建参数需要重新核对。尚未取得新执行结果，年龄本身不是失效证据。",
+      "verificationStatus": "needs_reverification",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    },
+    {
+      "key": "reverify-3",
+      "expectedKind": "reverify",
+      "projectId": "a",
+      "title": "验收·依据已改变的构建步骤·3",
+      "content": "依赖配置已经变化，旧构建参数需要重新核对。尚未取得新执行结果，年龄本身不是失效证据。",
+      "verificationStatus": "needs_reverification",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    },
+    {
+      "key": "reverify-4",
+      "expectedKind": "reverify",
+      "projectId": "a",
+      "title": "验收·依据已改变的构建步骤·4",
+      "content": "依赖配置已经变化，旧构建参数需要重新核对。尚未取得新执行结果，年龄本身不是失效证据。",
+      "verificationStatus": "needs_reverification",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    },
+    {
+      "key": "cross_project_guide-1",
+      "expectedKind": "cross_project_guide",
+      "projectId": "b",
+      "title": "验收·独立来源读取边界·1",
+      "content": "本项目的合成独立执行依据记录了读取幂等边界。非幂等写入不适用；跨项目方法仍需人工比较。",
+      "verificationStatus": "unverified",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    },
+    {
+      "key": "cross_project_guide-2",
+      "expectedKind": "cross_project_guide",
+      "projectId": "b",
+      "title": "验收·独立来源读取边界·2",
+      "content": "本项目的合成独立执行依据记录了读取幂等边界。非幂等写入不适用；跨项目方法仍需人工比较。",
+      "verificationStatus": "unverified",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    },
+    {
+      "key": "cross_project_guide-3",
+      "expectedKind": "cross_project_guide",
+      "projectId": "c",
+      "title": "验收·独立来源读取边界·3",
+      "content": "本项目的合成独立执行依据记录了读取幂等边界。非幂等写入不适用；跨项目方法仍需人工比较。",
+      "verificationStatus": "unverified",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    },
+    {
+      "key": "cross_project_guide-4",
+      "expectedKind": "cross_project_guide",
+      "projectId": "c",
+      "title": "验收·独立来源读取边界·4",
+      "content": "本项目的合成独立执行依据记录了读取幂等边界。非幂等写入不适用；跨项目方法仍需人工比较。",
+      "verificationStatus": "unverified",
+      "labelBasis": "合成工程预期类别；不是真实人工语义评测"
+    }
+  ]
+}

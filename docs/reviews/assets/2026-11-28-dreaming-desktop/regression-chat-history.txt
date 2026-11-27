@@ -1,0 +1,66 @@
+
+> owner-agent-mvp@1.0.0 e2e:desktop:chat-history
+> node scripts/e2e/desktop-chat-history.mjs
+
+(node:3248) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+OK 长会话启动后草稿恢复
+OK 首批只加载最新 100 条，最新回复可见
+OK 最新消息实际处于可视区
+OK 01-latest-reply：窗口和消息无横向溢出
+OK 导出展示真实落点
+OK 尚未展开历史也能导出全部 521 条
+OK 导出没有混入另一会话
+OK 导出展示真实落点
+OK 重复导出逐字节一致
+OK 完整导出不把全部消息强塞进界面
+OK 原问题不在首批也可以重试成功
+OK 重试只增加助手回复，原问题没被重复记录
+OK 重试保留当前多行草稿
+OK 刷新保留已加载消息，不平白多加载一整页
+OK 历史读取失败有原地重试按钮
+OK 失败没有清空历史和草稿
+OK 分页失败用明确中文反馈，隐藏 IPC 技术前缀
+OK 02-history-error：窗口和消息无横向溢出
+OK 03-history-error-dark：窗口和消息无横向溢出
+OK 加载时禁用重复点击并显示状态
+OK 04-loading-history：窗口和消息无横向溢出
+OK 重试成功追加更早的 100 条
+OK 前插历史后正在阅读的消息位置稳定
+OK 消息序号严格递增且无重复
+OK 加载后草稿仍在
+OK 05-history-scroll-anchor：窗口和消息无横向溢出
+OK 分页在切换前确实已经开始
+OK 目标会话已恢复
+OK 另一会话保留独立草稿和消息
+OK 切会话不显示上一会话的导出路径
+OK 迟到历史未污染新会话或重新显示分页
+OK 06-stale-page-isolated：窗口和消息无横向溢出
+OK 目标会话已恢复
+OK 返回长会话保留已展开窗口和原消息边界
+OK 长会话可以进入引用消息的勾选模式
+OK 引用方法已启用流内勾选
+OK 键盘也能加载更早消息
+OK 前插历史后仍选中原消息，索引没有错位
+OK 更早消息可继续分批展开
+OK 更早消息可继续分批展开
+OK 更早消息可继续分批展开
+OK 全部历史恰好 522 条，无丢失和重复
+OK 会话开头包含最初多行问题与完成提示
+OK 07-history-complete：窗口和消息无横向溢出
+OK 超过旧上限仍可发送并看到新回答
+OK 新消息到来不收起已展开历史
+OK 撤回同步移除末轮但不丢较早历史
+OK 撤回没有覆盖后来编辑的草稿
+OK 完整会话同步拿到全部正文
+OK 同步正文从第一条到最新条且无当前命令
+OK 未授权同步仍有确认卡
+OK 同步提议未写入观察项目
+OK 导出展示真实落点
+OK 最终导出包含全部历史和同步回执
+OK 渲染控制台无异常
+OK 重启恢复最新页与原草稿
+OK 重启后仍有更早历史，未把显示窗口当成删除
+OK 08-restart-latest-page：窗口和消息无横向溢出
+OK 重启后控制台无异常
+PASS 59 assertions; screenshots: /Users/evansevans/Codex CLI/owner-agent-mvp/.verify/chat-history

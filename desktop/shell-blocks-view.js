@@ -255,6 +255,12 @@
       details.append(el('summary', '', model.detailsLabel), rows);
       node.append(details);
     } else node.append(rows);
+    if(model.dreaming?.candidateId)node.dataset.dreamingCandidateId=model.dreaming.candidateId;
+    if(model.dreaming?.runId&&model.dreaming.state){
+      node.dataset.dreamingRunId=model.dreaming.runId;
+      node.dataset.dreamingProjectId=model.projectId||'';
+      const live=el('p','block-note',model.dreaming.state);live.dataset.dreamingLive='1';live.setAttribute('role','status');node.append(live);
+    }
 
     // 点过动作就收起按钮，只留记录：与提问块、确认卡同一套口径。
     if (model.answered) {
@@ -738,7 +744,9 @@
       input.dataset.experienceField=key;input.value=values[key]||'';input.maxLength=max;
       row.append(input);form.append(row);return row;
     };
-    if(model.editKind==='feedback'){
+    if(model.editKind==='dreaming'||model.editKind==='dreaming-setup'){
+      window.OwnerShellDreaming.renderForm(model,form,field);
+    }else if(model.editKind==='feedback'){
       form.append(el('p','block-note',`提供版本：${model.rows.find(row=>row[0]==='提供版本')?.[1]||'未知'}`));
       const choose=(label,key,options)=>{const row=el('label','review-field');row.append(el('span','review-field-label',label));const select=el('select','review-input');select.dataset.experienceField=key;for(const [value,title]of options){const option=el('option','',title);option.value=value;select.append(option);}select.value=values[key]||'unknown';row.append(select);form.append(row);};
       choose('本次是否实际采用','adoption',[['unknown','尚未决定'],['adopted','已采用'],['not_adopted','未采用']]);
@@ -780,7 +788,7 @@
     if (model.mode === 'compose') node.dataset.decisionMode = 'compose';
     if (model.editable) node.dataset.decisionEditable = '1';
 
-    const kindLabel = model.kind === 'feedback' ? '复用反馈' : model.kind === 'candidate'
+    const kindLabel = model.kind === 'dreaming' ? '整理建议' : model.kind === 'feedback' ? '复用反馈' : model.kind === 'candidate'
       ? (model.answered ? '已处理' : '待审核')
       : (model.kind === 'decision'
         ? (model.mode === 'compose' ? '记决策' : '决策候选')

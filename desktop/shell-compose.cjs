@@ -143,6 +143,7 @@
     Object.freeze({ id: '提炼决策', text: '/提炼决策', description: '扫描当前项目的会话，产出决策候选并在流内确认' }),
     Object.freeze({ id: '记决策', text: '/记决策', description: '手写一条决策：现象、选择、放弃的方案与理由，确认后入库' }),
     Object.freeze({ id: '经验', text: '/经验', description: '查看当前项目的经验与待审候选' }),
+    Object.freeze({ id: '整理记忆', text: '/整理记忆', description: '选择知识并确认范围，后台生成可比较的整理建议' }),
     Object.freeze({ id: '项目库', text: '/项目库', description: '当前项目的记忆计数与来源分组' }),
     Object.freeze({ id: '变化', text: '/变化', description: '自上次看过之后的变化（首次只记水位）' }),
     Object.freeze({ id: '发布', text: '/发布', description: '生成发布草稿：下一版、草稿条目数' }),
@@ -1442,6 +1443,15 @@
      * `/经验 [关键词]`：显式查看经验。待审候选在前，经验在后；
      * 只出卡片，不跳页；没有经验时给下一步（/提炼经验）。
      */
+    const runDreamingTurn = async (raw, includeDecided) => {
+      const sentDraft=snapshotDraft(),sessionId=currentId(),projectId=ctx.ui.header.viewProjectId();busy=true;
+      try{
+        const result=await window.companion.knowledge.dreaming({action:'overview',sessionId,projectId,includeDecided});
+        if(!result?.ok)throw Error(result?.reason||'整理入口未打开');
+        await store.append({id:sessionId,role:'user',text:raw});await clearSentDraft(sentDraft);await appendReply(sessionId,result.reply);
+      }catch(error){await appendReply(sessionId,{text:`未打开整理记忆：${error.message}。当前输入保留。`,blocks:[]});}
+      finally{busy=false;if(currentId()===sessionId&&ctx.ui.header.viewProjectId()===projectId){await ctx.refreshThread();resizeInput();syncComposer();}}
+    };
     const runLessonsTurn = async (raw, keyword) => {
       const sentDraft = snapshotDraft();
       const bridge = window.companion?.knowledge;
@@ -1925,7 +1935,7 @@
       if (!threadApi.canSend(raw)) return;
       // #111 旧能力的最小入口：/项目库、/变化、/发布、/监控 先于普通消息处理。
       if(resolvingSkill)return;
-      const localCommand=isExactBuiltinCommand(raw)||ownWrites()?.parseCommand(raw)||projectSyncs()?.parseCommand?.(raw)||setupProbes()?.parseCommand?.(raw)||/^\/(?:经验|提炼经验)(?:\s|$)/u.test(raw)||window.OwnerConfirm?.isCommand(raw)||blocksApi.isSampleCommand(raw)||riskApi.isRiskCommand(raw);
+      const localCommand=isExactBuiltinCommand(raw)||ownWrites()?.parseCommand(raw)||projectSyncs()?.parseCommand?.(raw)||setupProbes()?.parseCommand?.(raw)||/^\/(?:经验|提炼经验|整理记忆)(?:\s|$)/u.test(raw)||window.OwnerConfirm?.isCommand(raw)||blocksApi.isSampleCommand(raw)||riskApi.isRiskCommand(raw);
       if((pickedSkill || (raw.startsWith('/')&&!localCommand))&&!skillsLoaded){
         resolvingSkill=true;
         const loaded=await loadSkills();resolvingSkill=false;
@@ -1987,6 +1997,8 @@
         return;
       }
       // /经验 [关键词]：查看当前项目的经验与待审候选（只读，不调模型）。
+      const dreaming = !skillCall&&/^\/整理记忆(?:\s+(历史))?$/u.exec(raw.trim());
+      if(dreaming){await runDreamingTurn(raw,Boolean(dreaming[1]));return;}
       const lessons = !skillCall&&/^\/经验(?:\s+(.+))?$/u.exec(raw.trim());
       if (lessons) {
         await runLessonsTurn(raw, lessons[1] ?? '');

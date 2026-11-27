@@ -3991,3 +3991,11 @@ button.session-name { cursor: pointer; }
 .external-check input { flex: 0 0 auto; margin: 5px 0 0; }
 .external-history, .external-file-details { margin: 10px 0; }
 .external-history summary, .external-file-details summary { cursor: pointer; }
+
+/* 整理材料沿用流内表单；多行名称和窄窗口仍保留原生勾选与完整换行。 */
+.dreaming-projects { min-width:0; max-width:100%; margin:0; padding:8px; border:1px solid var(--line); border-radius:7px; }
+.dreaming-projects legend { color:var(--muted); font:inherit; }
+.dreaming-choice { display:flex; align-items:flex-start; gap:8px; padding:8px 2px; min-width:0; color:var(--text); }
+.dreaming-choice input { flex:0 0 auto; width:auto; margin:3px 0 0; }
+.dreaming-choice span { min-width:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+.dreaming-sources { max-height:320px; overflow:auto; min-width:0; border-bottom:1px solid var(--line); }

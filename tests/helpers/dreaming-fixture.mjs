@@ -27,15 +27,15 @@ export const dreamingDraft = (material, changes = {}) => ({ kind: 'duplicate', s
   applicability: ['可重复读取且核对副作用'], exceptions: ['非幂等写入不直接重试'], evidenceRefs: ['note:retry'], unknowns: ['合并是否保留全部边界待人工核对'], ...changes });
 export const dreamingReply = (material, changes = {}) => JSON.stringify({ candidates: [dreamingDraft(material, changes)] });
 
-export function addSupportedKnowledge(personal, projectId, recordId) {
+export function addSupportedKnowledge(personal, projectId, recordId, changes = {}) {
   const ref = `sandbox:${recordId}`;
-  const lesson = personal.addLesson({ projectId, sourceRecordId: recordId, phenomenon: `独立试验 ${projectId}`,
+  const lesson = personal.addLesson({ projectId, sourceRecordId: recordId, phenomenon: `独立试验 ${projectId} · ${recordId}`,
     mechanism: '合成执行材料', countermeasure: '核对读取边界', verificationStatus: 'unverified', evidenceRefs: [ref] },
     { evidence: [{ recordId, ref, kind: 'sandbox-run', excerpt: '合成执行回执，不是真实质量验收' }] });
   // 测试准备既有人工已验证状态，不把新增经验入口偷偷扩为可创建 verified。
   personal.db.prepare("UPDATE knowledge_lessons SET verification_status='verified' WHERE id=?").run(lesson.id);
   const proposal = personal.submitProposal({ payload: { title: `独立知识 ${projectId}`, content: '仅对幂等读取重试，非幂等写入例外。',
-    kind: 'claim', scope: 'project', layer: 'project', projectId, domains: ['software-engineering'], evidenceRefs: [ref], verificationStatus: 'verified' },
+    kind: 'claim', scope: 'project', layer: 'project', projectId, domains: ['software-engineering'], evidenceRefs: [ref], verificationStatus: 'verified', ...changes },
     meta: { sourceLessonIds: [lesson.id], sourceLessonHash: lesson.payloadHash } });
   const reviewed = personal.reviewProposal(proposal.id, { decision: 'approved' });
   return { unit: personal.get(reviewed.applied_id), lesson, ref };

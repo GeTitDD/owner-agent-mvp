@@ -107,7 +107,8 @@
     "e2e:desktop:thread-external": "node scripts/e2e/desktop-thread-external.mjs",
     "e2e:packaged:thread-external": "node scripts/e2e/observer-packaged-smoke.mjs --external",
     "e2e:desktop:reference-feedback": "node scripts/e2e/desktop-reference-feedback.mjs",
-    "e2e:desktop:experience-closed-loop": "node scripts/e2e/desktop-reference-feedback.mjs --closed-loop"
+    "e2e:desktop:experience-closed-loop": "node scripts/e2e/desktop-reference-feedback.mjs --closed-loop",
+    "e2e:desktop:dreaming": "node scripts/e2e/desktop-dreaming.mjs"
   },
   "main": "desktop/main.cjs",
   "build": {

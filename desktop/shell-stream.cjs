@@ -201,6 +201,7 @@
         if(touched||closed||!form.isConnected||!result?.values)return;
         for(const input of form.querySelectorAll('[data-experience-field]'))if(typeof result.values[input.dataset.experienceField]==='string')input.value=result.values[input.dataset.experienceField];
         form.querySelector('[data-experience-field=scope]')?.dispatchEvent(new Event('change',{bubbles:false}));
+        form.dispatchEvent(new Event('dreaming-restore'));
       }).catch(()=>{error.textContent='未能读取上次审阅草稿，请先核对当前内容。';error.hidden=false;});
       form.addEventListener('input',save);form.addEventListener('change',save);
     };
@@ -254,7 +255,15 @@
       }
       const content=blocksView.renderReply(selection ? {...message,blocks:message.blocks.filter(block=>block!==selection.block)} : message);
       item.append(content);
-      for(const node of item.querySelectorAll('[data-experience-draft-key]'))bindExperienceDraft(node,currentId());
+      // 启动时流先于顶栏渲染；用已加载的会话归属，不能把顶栏尚未刷新的空缓存当成全局。
+      const renderProjectId=String(ctx.projectsApi.viewProjectIdOf(ctx.ui.header.currentSession())||'');
+      for(const node of item.querySelectorAll('[data-experience-draft-key]')){
+        bindExperienceDraft(node,currentId());
+        if(node.dataset.experienceDraftKey.startsWith('dreaming')&&node.dataset.projectId!==renderProjectId){
+          for(const input of node.querySelectorAll('input,textarea,select,button'))input.disabled=true;
+        }else if(listApi.canCompose(currentId()))window.OwnerShellDreaming?.bindForm(node,{sessionId:currentId(),projectId:node.dataset.projectId||renderProjectId});
+      }
+      for(const node of item.querySelectorAll('[data-dreaming-run-id]'))if(node.dataset.dreamingProjectId===renderProjectId)window.OwnerShellDreaming?.watch(node,{sessionId:currentId(),projectId:renderProjectId});
       return item;
     };
 
@@ -837,7 +846,12 @@
       let answerLabel = '';
       let reply = null;
 
-      if (card.editKind === 'feedback' && ['save-feedback','cancel-feedback'].includes(action)) {
+      if (card.kind === 'dreaming') {
+        try {
+          const result=await window.OwnerShellDreaming.review({action,card,node:cardNode,context:{sessionId,projectId:ctx.ui.header.viewProjectId()}});
+          answerLabel=result.label;reply=result.reply;
+        }catch(error){const node=cardNode.querySelector('[data-experience-error]');if(node){node.hidden=false;node.textContent=error?.message||String(error);}else notify(error?.message||String(error),'error');return;}
+      } else if (card.editKind === 'feedback' && ['save-feedback','cancel-feedback'].includes(action)) {
         const fail=error=>{const node=cardNode.querySelector('[data-experience-error]');if(node){node.hidden=false;node.textContent=error?.message||String(error);}else notify(error?.message||String(error),'error');};
         if(String(card.feedbackIdentity?.projectId??'')!==String(ctx.ui.header.viewProjectId()??'')){fail(Error('先切回这次引用的项目，再记录反馈。输入保留。'));return;}
         try {
@@ -1073,8 +1087,7 @@
       for (const part of window.OwnerShellCompose.replyParts(reply)) {
         await store.append({ id: sessionId, role: 'assistant', ...part });
       }
-      await ctx.refreshThread();
-      ctx.ui.compose.focus();
+      if(currentId()===sessionId&&(card.kind!=='dreaming'||card.projectId===ctx.ui.header.viewProjectId())){await ctx.refreshThread();ctx.ui.compose.focus();}
       } finally {
         reviewing.delete(reviewKey);
         if (button.isConnected) button.disabled = false;
@@ -1146,6 +1159,17 @@
       const ideaId = String(cardNode.dataset.ideaId || block?.ideaId || '');
       if (!target || !block) return;
       if (target.answers?.[blockIndex] !== undefined) return;
+      if (String(button.dataset.receiptAction||'').startsWith('dreaming-')) {
+        const projectId=ctx.ui.header.viewProjectId();
+        if(block.projectId&&block.projectId!==projectId){notify('先切回整理所属项目，再继续操作。','warn');return;}
+        button.disabled=true;
+        try{
+          const reply=await window.OwnerShellDreaming.receipt({action:button.dataset.receiptAction,card:block,context:{sessionId,projectId}});
+          for(const part of window.OwnerShellCompose.replyParts(reply))await store.append({id:sessionId,role:'assistant',...part});
+          if(currentId()===sessionId&&ctx.ui.header.viewProjectId()===projectId)await ctx.refreshThread();
+        }catch(error){notify(error?.message||String(error),'error');}finally{if(button.isConnected)button.disabled=false;}
+        return;
+      }
       if (['reference-feedback','edit-reference-feedback'].includes(button.dataset.receiptAction??'')) {
         const result=await window.companion.knowledge.feedbackOpen({sessionId,projectId:block.feedbackIdentity?.projectId??block.projectId??'',
           turnId:block.referenceTurnId||'',identity:block.feedbackIdentity||null});

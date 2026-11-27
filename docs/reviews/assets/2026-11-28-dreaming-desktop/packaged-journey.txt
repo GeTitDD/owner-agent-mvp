@@ -1,0 +1,92 @@
+
+> owner-agent-mvp@1.0.0 e2e:desktop:dreaming
+> node scripts/e2e/desktop-dreaming.mjs
+
+[personal-store] 知识表已补 decision_status 列（#87），0 行保持为空。
+(node:3646) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+OK 应用可输入
+OK slash 入口可发现
+OK 首次仅显示本机整理空态且零模型调用
+OK 01-empty 无横向溢出
+OK 当前项目默认保留且可分页选择
+OK 下一页不是全库截断
+OK 02-source-pagination 无横向溢出
+OK 无匹配来源有明确空态且零模型调用
+OK 02a-no-matching-sources 无横向溢出
+OK 明确多项目筛选返回二十条标注材料
+OK 二十条明确选择落为草稿且尚未发送
+OK 03-selected-materials 无横向溢出
+OK 确认前完整范围预览出现
+OK 预览包含全部固定来源且不写运行
+OK 04-send-consent 无横向溢出
+OK 取消发送零调用
+OK 本机命令完成
+OK 流内材料选择出现
+OK 材料选择跨重新打开恢复
+OK 确认前完整范围预览出现
+OK 未来窗口只排队不调用模型
+OK 暂停未发送任务
+OK 05-paused 无横向溢出
+OK 恢复仍受原窗口限制
+OK 停止排队任务不发送
+OK 本机命令完成
+OK 流内材料选择出现
+OK 确认前完整范围预览出现
+OK 后台通过实际 SDK 发送恰好所选二十条来源
+OK 06-background-draft 无横向溢出
+OK 整理在途时普通对话独立完成
+OK 跨项目整理许可未污染普通对话输入
+OK 后台完成不刷消息、不丢输入
+OK 五类候选完整且当前知识未变
+OK 07-background-complete 无横向溢出
+OK 结果可直接比较原文
+OK 展开本次版本比较表单
+OK 固定原文可在界面完整展开
+OK 08a-original-source 无横向溢出
+OK 08-compare-form 无横向溢出
+OK 稍后保留草稿且不保存决定
+OK 展开本次版本比较表单
+OK 重新打开恢复人工改写
+OK 刷新后仍恢复审阅输入
+OK 应用可输入
+OK 完整应用重启后草稿和候选保留且不重发
+OK 09-restart-draft 无横向溢出
+OK 并行旧表单拒绝覆盖并保留改写
+OK 10-stale-decision 无横向溢出
+OK 展开本次版本比较表单
+OK 接受只形成待启用结果，不改原记忆
+OK 11-accepted 无横向溢出
+OK 接受的整理正文没有提前成为模型活跃记忆
+OK 展开本次版本比较表单
+OK 可核对完整接受和拒绝历史
+OK 12-decision-history 无横向溢出
+OK 展开本次版本比较表单
+OK 来源变化展示历史原文和可见警告
+OK 13a-source-warning 无横向溢出
+OK 变化来源拒绝旧接受
+OK 13-source-changed 无横向溢出
+OK 过期候选仍可明确拒绝
+OK 展开本次版本比较表单
+OK 故障不丢输入且不留半条决定
+OK 14-save-failure 无横向溢出
+OK 故障恢复只保存一个正确决定
+OK 展开本次版本比较表单
+OK 15-comparison-dark 无横向溢出
+OK 16-comparison-narrow-dark 无横向溢出
+OK 实际 IPC 拒绝其它项目借候选身份
+OK 本机命令完成
+OK 流内材料选择出现
+OK 确认前完整范围预览出现
+OK 第二批在途可见且没有自动重复调用
+OK 实际界面停止在途 SDK 且保留输入
+OK 迟到响应不保存任何候选
+OK 17-running-cancelled 无横向溢出
+OK 应用可输入
+OK 本机命令完成
+OK 流内材料选择出现
+OK 无模型明确拒绝且选择与普通草稿都保留
+OK 18-no-model 无横向溢出
+OK 本轮无额外模型调用或知识写入
+OK 渲染控制台无异常
+Evidence /Users/evansevans/Codex CLI/owner-agent-mvp/.verify/dreaming-packaged

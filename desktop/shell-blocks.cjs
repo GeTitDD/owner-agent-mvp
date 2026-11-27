@@ -54,6 +54,17 @@
     revision: value.kind === 'knowledge' && Number.isSafeInteger(value.revision) ? value.revision : null,
     referenceHash: str(value.referenceHash) || null
   } : null;
+  const dreamingOf = value => !isObject(value) ? null : {
+    runId: str(value.runId), candidateId: str(value.candidateId), token: str(value.token),
+    homeProjectId: str(value.homeProjectId), sessionId: str(value.sessionId), warning: str(value.warning),
+    state: str(value.state), status: str(value.status), includeDecided: value.includeDecided === true,
+    offset: Number.isSafeInteger(value.offset) && value.offset>=0 ? value.offset : 0,
+    projects: list(value.projects).map(row => ({ id: str(row?.id), name: str(row?.name) })),
+    sources: list(value.sources).slice(0,4).map(row => ({title:str(row?.title),projectName:str(row?.projectName),revision:row?.revision,
+      content:str(row?.content),sourceHash:str(row?.sourceHash),status:str(row?.status),evidenceRefs:list(row?.evidenceRefs).map(str)})),
+    page: isObject(value.page) ? { total: value.page.total, offset: value.page.offset, hasMore: value.page.hasMore === true,
+      items:list(value.page.items).slice(0,20).map(row=>({id:str(row?.id),title:str(row?.title),projectName:str(row?.projectName),projectId:str(row?.projectId),revision:row?.revision})) } : null
+  };
 
   /** 文本字段的统一口径：undefined / null 变空串，其余转字符串并去掉首尾空白。 */
   const str = (value) => (value === undefined || value === null ? '' : String(value).trim());
@@ -253,6 +264,7 @@
     referenceTurnId: str(data.referenceTurnId), referenceTask: str(data.referenceTask),
     referenceItems: list(data.referenceItems).slice(0,50).map(item=>({id:str(item.id),kind:item.kind==='knowledge'?'knowledge':'lesson',title:str(item.title)})),
     feedbackIdentity: feedbackIdentityOf(data.feedbackIdentity),
+    dreaming: dreamingOf(data.dreaming),
     ideaId: str(data.ideaId),
     materialToken: str(data.materialToken), sourceRecordId: str(data.sourceRecordId), projectId: str(data.projectId), lessonId: str(data.lessonId)
   });
@@ -329,7 +341,7 @@
    * 候选改写与 `/记决策` 是同一张卡，不另建第二套表单。
    */
   const normalizeReview = (data) => {
-    const kind = ['candidate','decision','feedback'].includes(data.kind) ? data.kind : 'lesson';
+    const kind = ['candidate','decision','feedback','dreaming'].includes(data.kind) ? data.kind : 'lesson';
     const rows = list(data.rows)
       .map((row) => list(row).map(str).filter(Boolean))
       .filter((row) => row.length > 0)
@@ -365,9 +377,11 @@
       lessonId: str(data.lessonId),
       expectedReferenceHash: str(data.expectedReferenceHash),
       ideaId: str(data.ideaId),
-      editKind: ['idea','candidate','feedback'].includes(data.editKind)?data.editKind:'',
+      editKind: ['idea','candidate','feedback','dreaming','dreaming-setup'].includes(data.editKind)?data.editKind:'',
+      dreaming: dreamingOf(data.dreaming),
       feedbackIdentity: feedbackIdentityOf(data.feedbackIdentity),
       expectedFeedbackRevision: Number.isSafeInteger(data.expectedFeedbackRevision) && data.expectedFeedbackRevision>=0 ? data.expectedFeedbackRevision : 0,
+      expectedDecisionRevision: Number.isSafeInteger(data.expectedDecisionRevision) && data.expectedDecisionRevision>=0 ? data.expectedDecisionRevision : 0,
       expectedHash: str(data.expectedHash),
       editValues: isObject(data.editValues)?Object.fromEntries(Object.entries(data.editValues).map(([key,value])=>[key,str(value)])):{},
       proposalId: str(data.proposalId),

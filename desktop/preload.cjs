@@ -152,6 +152,7 @@ contextBridge.exposeInMainWorld('companion', Object.freeze({
   }),
   createSandbox: (input) => invoke('companion:create-sandbox', input),
   knowledge: Object.freeze({
+    dreaming: (input) => invoke('companion:dreaming', input),
     summary: (input) => invoke('companion:knowledge-summary', input),
     browse: (input) => invoke('companion:knowledge-browse', input),
     review: (input) => invoke('companion:knowledge-review', input),

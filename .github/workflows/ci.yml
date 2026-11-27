@@ -145,6 +145,14 @@ jobs:
         run: npm run e2e:desktop:reference-feedback
       - name: Windows source-to-feedback closed loop
         run: npm run e2e:desktop:experience-closed-loop
+      - name: Windows asynchronous dreaming and comparison journey
+        run: npm run e2e:desktop:dreaming
+      - name: Packaged Windows dreaming journey
+        shell: pwsh
+        run: |
+          $env:OWNER_AGENT_PACKAGED_EXECUTABLE = Join-Path $pwd "dist-companion/win-unpacked/Owner Companion.exe"
+          $env:SHOTS_DIR = ".verify/dreaming-packaged"
+          npm run e2e:desktop:dreaming
       - name: Packaged explicit external source smoke
         run: npm run e2e:packaged:thread-external
       - name: Packaged observer smoke
@@ -169,6 +177,8 @@ jobs:
             .verify/experience-loop/
             .verify/reference-feedback/
             .verify/experience-closed-loop/
+            .verify/dreaming/
+            .verify/dreaming-packaged/
           if-no-files-found: warn
           retention-days: 14
       - name: Monty packaged smoke

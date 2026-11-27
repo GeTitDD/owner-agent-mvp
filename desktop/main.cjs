@@ -48,6 +48,8 @@ let observerWindow = null;
 let tray = null;
 let store = null;
 let personalStore = null;
+let dreamingDesktop = null;
+let dreamingDesktopStarting = null;
 let memoryReferenceVersion = null;
 let broker = null;
 let sidecar = null;
@@ -684,6 +686,8 @@ async function startServices() {
     // 「后台自己写经验」的入口。提炼改为人在知识模式里按需触发（LessonDistiller /
     // distillOnDemand），这里只保留读取用的提炼器实例（见 knowledgeDistiller）。
     console.log('knowledge store ready: manual distillation only (ADR-0007)');
+    try { (await getDreamingDesktop()).start(); }
+    catch (error) { console.error('dreaming unavailable:', error.message); }
   }
 
   // #84 水位：新表建在同一个 owner.sqlite 里（老库打开时只多一张空表）。
@@ -3265,6 +3269,20 @@ const requireChatSessions = () => {
   return chatSessionStore;
 };
 
+/** 只运行此前明确确认的固定材料批次；应用启动本身不形成发送许可。 */
+async function getDreamingDesktop() {
+  if (dreamingDesktop) return dreamingDesktop;
+  if (!dreamingDesktopStarting) dreamingDesktopStarting = (async () => {
+    if (!personalStore || !store) throw Error('本机知识库尚未就绪');
+    const { DreamingDesktop } = await importEsm('../src/knowledge/dreaming-desktop.mjs');
+    dreamingDesktop = new DreamingDesktop({ ownerStore: store, personalStore, chats: requireChatSessions(),
+      cwd: app.getPath('userData'), getModel: () => config.model || '',
+      onError: () => console.warn('dreaming background check failed; pending state retained') });
+    return dreamingDesktop;
+  })().catch(error => { dreamingDesktopStarting = null; throw error; });
+  return dreamingDesktopStarting;
+}
+
 /**
  * 对话的模型后端：按需创建的只读 Pi 会话（read/grep/find/ls），按项目复用。
  * 没有配置模型时不创建会话，由 PiChatService 返回 no-model 的明确提示——
@@ -4419,6 +4437,11 @@ const registerIpc = () => {
     if (String(session.viewProjectId ?? session.projectId ?? '') !== projectId) throw Error('先切回这次引用的项目，再记录反馈。输入保留。');
     return { session, sessionId, projectId };
   };
+  ipcMain.handle('companion:dreaming', async (event, input) => {
+    if (!fromCompanion(event)) throw Error('Unauthorized');
+    try { return { ok: true, ...await (await getDreamingDesktop()).request(String(input?.action ?? ''), input) }; }
+    catch (error) { return { ok: false, reason: error?.message || '整理操作未完成，当前输入保留。' }; }
+  });
   ipcMain.handle('companion:reference-feedback-open', async (event, input) => {
     if (!fromCompanion(event)) throw Error('Unauthorized');
     try {
@@ -5752,6 +5775,7 @@ app.on('before-quit', (event) => {
     return;
   }
   quitting = true;
+  try { dreamingDesktop?.dispose(); } catch { /* 继续关闭；未提交结果不进入当前知识。 */ }
   if (observationSuspendHandler) powerMonitor.removeListener('suspend', observationSuspendHandler);
   if (observationResumeHandler) powerMonitor.removeListener('resume', observationResumeHandler);
   projectObserver?.stop();

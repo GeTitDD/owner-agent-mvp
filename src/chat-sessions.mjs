@@ -394,11 +394,11 @@ export class ChatSessionStore {
   reviewDraft({id,key,values,clear=false}={}) {
     const session=this.draftSession(id);
     if(session.deleted_at && (values!==undefined||clear))fail('会话已删除，请先找回',409);
-    if(typeof key!=='string'||!/^(?:idea|candidate|feedback):[A-Za-z0-9._-]{1,90}:[a-f0-9]{64}$/u.test(key))fail('审阅草稿身份无效');
+    if(typeof key!=='string'||!/^(?:idea|candidate|feedback|dreaming|dreaming-setup):[A-Za-z0-9._-]{1,90}:[a-f0-9]{64}$/u.test(key))fail('审阅草稿身份无效');
     if(clear){this.db.prepare('DELETE FROM owner_review_drafts WHERE session_id=? AND card_key=?').run(session.id,key);return {cleared:true};}
     if(values!==undefined){
       if(!values||typeof values!=='object'||Array.isArray(values))fail('审阅草稿必须是字段对象');
-      const allowed=new Set(key.startsWith('feedback:')?['adoption','observedBenefit','task','rationale','evidenceRefs']:['phenomenon','mechanism','countermeasure','content','title','scope','domains','applicability','exceptions']);
+      const allowed=new Set(key.startsWith('dreaming-setup:')?['projectIds','sourceIds','search','notBefore','windowMinutes','maxCandidates']:key.startsWith('dreaming:')?['title','proposal','applicability','exceptions']:key.startsWith('feedback:')?['adoption','observedBenefit','task','rationale','evidenceRefs']:['phenomenon','mechanism','countermeasure','content','title','scope','domains','applicability','exceptions']);
       for(const [name,value]of Object.entries(values))if(!allowed.has(name)||typeof value!=='string'||value.length>20000||/[\x00-\x08\x0b\x0c\x0e-\x1f]/u.test(value))fail('审阅草稿字段无效或过长');
       const json=JSON.stringify(values);if(json.length>50000)fail('审阅草稿过长，未截断保存');
       this.db.prepare('INSERT INTO owner_review_drafts(session_id,card_key,payload) VALUES(?,?,?) ON CONFLICT(session_id,card_key) DO UPDATE SET payload=excluded.payload').run(session.id,key,json);

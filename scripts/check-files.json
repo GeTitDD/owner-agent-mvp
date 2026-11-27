@@ -361,5 +361,9 @@
   "tests/helpers/dreaming-fixture.mjs",
   "tests/dreaming-contract.test.mjs",
   "tests/dreaming-store.test.mjs",
-  "tests/dreaming-runner.test.mjs"
+  "tests/dreaming-runner.test.mjs",
+  "src/knowledge/dreaming-desktop.mjs",
+  "desktop/shell-dreaming.cjs",
+  "scripts/e2e/desktop-dreaming.mjs",
+  "tests/dreaming-desktop.test.mjs"
 ]

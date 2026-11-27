@@ -10,10 +10,11 @@ const failure = (code, message) => Object.assign(Error(message), { dreamingCode:
 const contextOf = value => { check(typeof value === 'string' && value.trim() && value.length <= 200, '发送许可的会话身份无效'); return value; };
 
 export class DreamingRunner {
-  constructor({ store, cwd, getModel, factory = DefaultPiSessionFactory, clock = () => new Date(), timers = { setTimeout, clearTimeout } } = {}) {
+  constructor({ store, cwd, getModel, factory = DefaultPiSessionFactory, clock = () => new Date(), timers = { setTimeout, clearTimeout }, validateRequest = () => {} } = {}) {
     check(store?.personal && cwd && typeof getModel === 'function', '整理运行器缺少存储、应用自有目录或模型读取器');
     this.store = store; this.cwd = cwd; this.getModel = getModel; this.factory = factory; this.clock = clock; this.timers = timers;
     this.ownerId = randomUUID(); this.grants = new Map(); this.active = new Map(); this.disposed = false;
+    this.validateRequest = validateRequest;
     this.timer = null; this.scheduling = false; this.pumping = null;
   }
   #now() { const now = new Date(this.clock()); check(Number.isFinite(now.getTime()), '整理时钟无效'); return now; }
@@ -22,7 +23,7 @@ export class DreamingRunner {
     this.#available(); contextKey = contextOf(contextKey); const now = this.#now();
     const model = this.getModel(); check(typeof model === 'string' && model.trim(), '尚未配置模型，请先在设置中选择模型');
     const material = dreamingMaterial({ personalStore: this.store.personal, projectIds, sourceIds });
-    const request = normalizeDreamingRequest({ material, model, maxCandidates, timeoutMs, notBefore, expiresAt }, now);
+    const request = normalizeDreamingRequest({ material, model, maxCandidates, timeoutMs, notBefore, expiresAt, contextKey }, now);
     for (const [key, grant] of this.grants) if (grant.confirmBy <= now.getTime()) this.grants.delete(key);
     check(this.grants.size < 64, '待确认预览过多，请先取消旧预览');
     const token = randomUUID(), confirmBy = Math.min(now.getTime() + 600000, new Date(request.expiresAt).getTime());
@@ -71,6 +72,7 @@ export class DreamingRunner {
     try {
       check(!this.disposed && !controller.signal.aborted, '整理已停止');
       check(this.getModel() === run.request.model, '模型已变化，请重新预览');
+      this.validateRequest(run.request);
       stage = 'create';
       const creating = Promise.resolve(this.factory.create({ cwd: this.cwd, model: run.request.model, signal: controller.signal, singleCall: true }));
       void creating.then(late => { if (ended || controller.signal.aborted || this.disposed) clean(late); }).catch(() => {});
@@ -81,10 +83,12 @@ export class DreamingRunner {
       check(typeof session.model === 'string' && session.model === run.request.model, '实际模型身份与发送许可不符，未发送');
       check(!this.disposed && !controller.signal.aborted, '整理已停止');
       check(this.getModel() === run.request.model, '模型在准备期间已变化，请重新预览');
+      this.validateRequest(run.request);
       this.store.beginPrompt(run.id, token);
       stage = 'prompt';
       await Promise.race([session.prompt(buildDreamingPrompt(run.request.material, { maxCandidates: run.request.maxCandidates })), stopped]);
       stage = 'result'; check(!this.disposed && !controller.signal.aborted, '整理已停止'); assertTools();
+      this.validateRequest(run.request);
       return this.store.complete(run.id, token, session.getLastText());
     } catch (error) {
       // 不把提供商错误中的任意响应正文或凭据写入审计；宿主校验错误可以给出可执行提示。
