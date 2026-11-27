@@ -1,0 +1,50 @@
+{
+  "scope": "阶段五 T01/T02/T03 内部工程基础；尚未接入桌面 IPC 或界面",
+  "date": "2026-11-28",
+  "tests": {
+    "dreamingSpecific": 63,
+    "focusedWithRelated": 82,
+    "fullTotal": 1590,
+    "fullPass": 1585,
+    "fullSkipped": 5,
+    "fullFailed": 0,
+    "syntaxFiles": 363,
+    "existingDesktopAssertions": 57
+  },
+  "providerCalls": 0,
+  "sdkEvidence": [
+    "真实回环 HTTP/SSE 正常结果",
+    "503 后不自动重试",
+    "幻觉工具触发的后续生成在网络发送前阻断"
+  ],
+  "visualInspection": [
+    "00c-knowledge-review.png",
+    "07-stale-feedback-dark.png",
+    "12-feedback-narrow-dark.png"
+  ],
+  "limits": [
+    "新整理界面尚未接入",
+    "没有本次打包产物验收",
+    "Windows 未运行",
+    "二十条标注样本及人工语义质量待完成",
+    "接受候选不启用记忆"
+  ],
+  "sources": [
+    {
+      "file": "src/knowledge/dreaming-contract.mjs",
+      "sha256": "7dee8d17ab86141017c7e49c30a608af7d484439c0f34015439af6d813046ba4"
+    },
+    {
+      "file": "src/knowledge/dreaming-store.mjs",
+      "sha256": "62a78eaf15dd148884e75852f94db4a81aba15f07bf8b1ca114494d1dd5353ba"
+    },
+    {
+      "file": "src/knowledge/dreaming-runner.mjs",
+      "sha256": "22038382cdecae01f46645141fcecc0d3d72c21daac088eb9ee319dff565e381"
+    },
+    {
+      "file": "src/pi-session-factory.mjs",
+      "sha256": "3138d3247629b4b5f217059af40dc982a1a82bfc18f5ff9d6bb7a123e835d6ce"
+    }
+  ]
+}

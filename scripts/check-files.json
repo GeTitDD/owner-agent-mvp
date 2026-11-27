@@ -354,5 +354,12 @@
   "src/knowledge/reference-feedback.mjs",
   "tests/reference-feedback.test.mjs",
   "src/knowledge/reference-feedback-view.mjs",
-  "scripts/e2e/desktop-reference-feedback.mjs"
+  "scripts/e2e/desktop-reference-feedback.mjs",
+  "src/knowledge/dreaming-contract.mjs",
+  "src/knowledge/dreaming-store.mjs",
+  "src/knowledge/dreaming-runner.mjs",
+  "tests/helpers/dreaming-fixture.mjs",
+  "tests/dreaming-contract.test.mjs",
+  "tests/dreaming-store.test.mjs",
+  "tests/dreaming-runner.test.mjs"
 ]
