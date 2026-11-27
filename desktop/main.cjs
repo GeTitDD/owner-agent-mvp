@@ -3549,7 +3549,8 @@ const registerIpc = () => {
       service = await getChatService();
       const active = chatTurns.get(turnId);
       if (active?.controller === controller) active.service = service;
-      const memory = await recallFor({ projectId, query: question, linkedProjects: input?.linkedProjects });
+      const { recallQueryOf } = await importEsm('../src/knowledge/recall-query.mjs');
+      const memory = await recallFor({ projectId, query: recallQueryOf(question), linkedProjects: input?.linkedProjects });
       const result = await service.askStream({
         memory,
         project: target,

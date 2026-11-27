@@ -4,6 +4,8 @@ import path from 'node:path';
 import os from 'node:os';
 import assert from 'node:assert/strict';
 import { OwnerStore } from '../../src/owner-store.mjs';
+import { PersonalKnowledgeStore } from '../../src/personal-store.mjs';
+import { normalizeLesson } from '../../src/knowledge-loop/contracts.mjs';
 import { ChatSessionStore } from '../../src/chat-sessions.mjs';
 import { startApp, waitFor, capture, consoleErrors } from './lib/cdp.mjs';
 import { startModelFixture, seedModelFixture } from './lib/model-fixture.mjs';
@@ -22,6 +24,14 @@ const userData = path.join(root, 'data'); fs.mkdirSync(userData);
 const ownerDb = path.join(root, 'owner.sqlite'); const owner = new OwnerStore(ownerDb); const chats = new ChatSessionStore({ db: owner.db });
 owner.registerProject({ id: 'policy', name: '技能权限验收：长中文项目名称与跨轮隔离', root: projectRoot, primaryDomain: 'software-engineering' });
 const sessionId = chats.createSession({ projectId: 'policy', title: '实际技能权限与来源版本' }).id; chats.markOpened(sessionId);
+// 两条推断夹具分别只匹配问题和传输身份，不能把技能名命中冒充相关经验。
+const personal = new PersonalKnowledgeStore(path.join(root, 'knowledge.sqlite'));
+for (const [id, phenomenon, countermeasure] of [
+  ['query', '第一行中文问题', 'RECALL-QUESTION-MATCH'],
+  ['transport', explicitName, 'RECALL-TRANSPORT-DISTRACTOR']
+]) personal.recordLesson(normalizeLesson({ projectId: 'policy', sourceRecordId: `fixture:${id}`, phenomenon,
+  mechanism: '', countermeasure, scope: { layer: 'project', projectId: 'policy', domainIds: [] },
+  verificationStatus: 'inferred', evidenceRefs: [], unknowns: ['仅为检索回归夹具，不代表真实经验质量'] }));
 const model = await startModelFixture(); const piHome = path.join(root, 'pi'); seedModelFixture(path.join(piHome, 'agent'), model.baseUrl);
 fs.writeFileSync(path.join(userData, 'companion.json'), JSON.stringify({ model: 'fixture-local/check', gatewayUrl: 'http://127.0.0.1:1',
   pstackSkills: path.join(root, 'empty-pstack'), mattSkills: path.join(root, 'empty-matt'), chatSkills: ['domain-modeling'] }));
@@ -80,7 +90,12 @@ try {
   check('仅记录实际提供的隐式技能', audit.length === 1 && new Map(audit[0].rows).get('调用方式').includes('隐式请求'));
   check('完整内容版本落入实际 SQLite 消息', /^[a-f\d]{64}$/u.test(new Map(audit[0].rows).get('版本 SHA-256')));
   await shot('01-implicit-light');
+  const polluted = await ev(`window.companion.knowledge.recall(${JSON.stringify({projectId:'policy',query:`/skill:${explicitName} 第一行中文问题\n第二行保留条件与例外`})})`);
+  check('夹具能实际暴露技能传输身份带来的无关命中', JSON.stringify(polluted).includes('RECALL-TRANSPORT-DISTRACTOR'));
   before = model.requests.length; const explicit = await send(`/${explicitName} 第一行中文问题\n第二行保留条件与例外`);
+  const explicitInput = JSON.stringify(model.requests[before].body.messages);
+  check('显式技能回合实际提供与问题相关的经验', explicitInput.includes('RECALL-QUESTION-MATCH'));
+  check('显式技能传输身份不把无关经验带给模型', !explicitInput.includes('RECALL-TRANSPORT-DISTRACTOR'));
   results = toolResults(model.requests.slice(before));
   check('本轮显式正文由真实 SDK 提供', results[0].includes('SECRET-EXPLICIT-BODY'));
   check('显式也不能裸读附属资料绕过入口', !results[2].includes('SECRET-HELPER-BYPASS'));
@@ -117,7 +132,7 @@ try {
   check('重启渲染进程没有异常', consoleErrors(p).length === 0); passed = true;
 } catch (error) { if (p) await capture(p, path.join(shots, 'failure.png')).catch(() => {}); throw error; }
 finally {
-  if (app) await app.stop(); await model.close(); owner.close();
+  if (app) await app.stop(); await model.close(); owner.close(); personal.close();
   fs.writeFileSync(path.join(shots, 'result.json'), JSON.stringify({ passed, assertions: checks.length, checks, packaged: Boolean(executable), boundary: 'macOS real Electron/SDK/SQLite; local scripted model only; no semantic or Windows acceptance' }, null, 2));
   if (passed) fs.rmSync(root, { recursive: true, force: true });
 }
