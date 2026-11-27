@@ -1,0 +1,69 @@
+// 真实 Electron/IPC/SQLite 反馈旅程；仅本机模型协议夹具，不访问真实项目或模型。
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import { OwnerStore } from '../../src/owner-store.mjs';
+import { PersonalKnowledgeStore } from '../../src/personal-store.mjs';
+import { ChatSessionStore } from '../../src/chat-sessions.mjs';
+import { ReferenceFeedbackStore } from '../../src/knowledge/reference-feedback.mjs';
+import { referenceFeedbackForm } from '../../src/knowledge/reference-feedback-view.mjs';
+import { startApp, waitFor, capture, consoleErrors } from './lib/cdp.mjs';
+import { startModelFixture, seedModelFixture } from './lib/model-fixture.mjs';
+
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'owner-reference-feedback-ui-'));
+const shots=path.resolve(process.env.SHOTS_DIR||'.verify/reference-feedback');fs.mkdirSync(shots,{recursive:true});
+const userData=path.join(root,'data');fs.mkdirSync(userData);
+const ownerDb=path.join(root,'owner.sqlite'),knowledgeDb=path.join(root,'knowledge.sqlite');
+const owner=new OwnerStore(ownerDb),personal=new PersonalKnowledgeStore(knowledgeDb),peer=new PersonalKnowledgeStore(knowledgeDb);
+const feedback=new ReferenceFeedbackStore({personalStore:personal}),otherFeedback=new ReferenceFeedbackStore({personalStore:peer});
+const chats=new ChatSessionStore({db:owner.db});
+for(const id of ['a','b']){const dir=path.join(root,id);fs.mkdirSync(dir);owner.registerProject({id,root:dir,name:`反馈体验 ${id}：长中文项目名、当轮版本与独立收益记录`,primaryDomain:'software-engineering'});}
+const session=chats.createSession({projectId:'a',title:'反馈体验与未知收益'});chats.markOpened(session.id);
+const unit=personal.create({title:'反馈体验并发边界',content:'反馈体验并发：短读改写采用串行，跨进程仍需独立互斥。',kind:'claim',layer:'project',scope:'project',projectId:'a',domains:['software-engineering'],verificationStatus:'unverified'});
+const model=await startModelFixture(),piHome=path.join(root,'pi');seedModelFixture(path.join(piHome,'agent'),model.baseUrl);
+fs.writeFileSync(path.join(userData,'companion.json'),JSON.stringify({model:'fixture-local/check',gatewayUrl:'http://127.0.0.1:1',pstackSkills:path.join(root,'empty'),mattSkills:path.join(root,'empty')}));
+const options={executable:process.env.OWNER_AGENT_PACKAGED_EXECUTABLE||'',userData,ownerDb,knowledgeDb,env:{OWNER_AGENT_CHAT_FAKE:'0',OWNER_AGENT_PI_HOME:piHome,OWNER_AGENT_WATCH_DIR:path.join(root,'watch')}};
+let app,p,identity,passed=false;const checks=[],screenshots=[];
+const check=(name,value)=>{assert.ok(value,name);checks.push(name);console.log('OK '+name);};
+const ev=code=>p.evaluate(code);
+const click=async(selector,last=false)=>{const probe=`(()=>{const all=[...document.querySelectorAll(${JSON.stringify(selector)})];const e=${last?'all.at(-1)':'all[0]'};if(!e||e.disabled||!e.getClientRects().length)return null;e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,hit=document.elementFromPoint(x,y);return{x,y,ready:e.contains(hit),hit:hit?.id||hit?.className||hit?.tagName};})()`;if(!await waitFor(p,`${probe}?.ready`,5000))throw Error('控件不可点击 '+selector+' '+JSON.stringify(await ev(probe)));const point=await ev(probe);for(const type of ['mousePressed','mouseReleased'])await p.send('Input.dispatchMouseEvent',{type,x:point.x,y:point.y,button:'left',clickCount:1});};
+const field=name=>`[data-experience-field="${name}"]`;
+const fill=async(selector,value)=>{await click(selector,true);await ev(`document.querySelector(${JSON.stringify(selector)}).select()`);await p.send('Input.insertText',{text:value});};
+const choose=async(name,value)=>{await click(field(name),true);await ev(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(field(name))})].at(-1);e.value=${JSON.stringify(value)};e.dispatchEvent(new Event('change',{bubbles:true}));})()`);};
+const save=()=>click('[data-review-action=save-feedback]',true);
+const view=()=>feedback.prepare(identity);
+const start=async()=>{app=await startApp(options);p=app.panel;check('应用可输入',await waitFor(p,"!document.querySelector('#input').disabled"));};
+const shot=async(name,selector='[data-review-action=save-feedback]')=>{await ev(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(selector)})].at(-1);e?.scrollIntoView({block:'center'});})()`);await capture(p,path.join(shots,name+'.png'));screenshots.push(name+'.png');check(name+' 无横向溢出',await ev('document.documentElement.scrollWidth<=innerWidth+1'));};
+const open=async()=>{await click('[data-receipt-action=reference-feedback]');check('本轮引用选择卡出现',await waitFor(p,"!!document.querySelector('[data-receipt-action=edit-reference-feedback]')"));await edit();};
+const edit=async()=>{const expected=referenceFeedbackForm(view()).expectedHash;await click('[data-receipt-action=edit-reference-feedback]',true);check('打开本机反馈表单',await waitFor(p,`document.querySelector('#messages .msg:last-child [data-experience-draft-key]')?.dataset.experienceDraftKey.endsWith(${JSON.stringify(':'+expected)})&&!!document.querySelector('#messages .msg:last-child [data-experience-field=adoption]')`));};
+try{
+  await start();await fill('#input','反馈体验并发时如何采用经验？');await click('#send');
+  check('真实 SDK 回答提供知识并记录引用',await waitFor(p,"document.querySelector('#send').textContent==='发送'&&!!document.querySelector('[data-receipt-action=reference-feedback]')",20000)&&model.requests.length===1);
+  const receipt=personal.listChatReferences({knowledgeId:unit.id})[0];check('回执固定具体知识修订',receipt?.revision===1&&receipt?.referenceHash?.length===64);
+  identity={turnId:receipt.turnId,sessionId:receipt.sessionId,projectId:receipt.projectId,id:receipt.id,kind:receipt.kind,revision:receipt.revision,referenceHash:receipt.referenceHash};
+  await open();check('预览采用和收益默认未知且没有反馈写入',await ev(`document.querySelector(${JSON.stringify(field('adoption'))}).value==='unknown'&&document.querySelector(${JSON.stringify(field('observedBenefit'))}).value==='unknown'`)&&view().history.length===0);await shot('01-feedback-default',field('adoption'));await shot('02-feedback-actions');
+  await click('[data-review-action=cancel-feedback]',true);check('取消不写入决定',await waitFor(p,"document.querySelector('#messages').innerText.includes('已取消本次反馈')")&&view().history.length===0);
+  await open();await choose('adoption','adopted');await fill(field('task'),'核对当前项目共享状态的读改写边界，采用串行短更新。');await save();
+  check('明确采用仍保持收益未知',await waitFor(p,"document.querySelector('#messages').innerText.includes('已保存本机人工反馈')")&&view().feedback.adoption==='adopted'&&view().feedback.observedBenefit==='unknown');await shot('03-adopted-benefit-unknown','[data-receipt-action=edit-reference-feedback]');
+  await edit();await choose('observedBenefit','positive');await save();check('收益缺少理由和依据时拒绝，输入保留',await waitFor(p,"document.querySelector('[data-experience-error]:not([hidden])')?.textContent.includes('理由')")&&view().history.length===1&&await ev(`document.querySelector(${JSON.stringify(field('task'))}).value.includes('串行短更新')`));await shot('04-benefit-needs-evidence');
+  await fill(field('rationale'),'人工对照本次记录发现重复写入减少，仍不是独立实验结论。');await fill(field('evidenceRefs'),'note:before-retry\nnote:after-retry');await save();
+  check('正面人工观察保存两条依据且不自动升级知识',await waitFor(p,"document.querySelector('#messages .msg:last-child').innerText.includes('人工观察：正面')")&&view().feedback.observedBenefit==='positive'&&view().feedback.evidenceRefs.length===2&&personal.get(unit.id).verificationStatus==='unverified'&&personal.get(unit.id).revision===1);await shot('05-human-positive-observation','[data-receipt-action=edit-reference-feedback]');
+  await edit();await fill(field('task'),'旧表单里用户继续编辑的内容，不能被并行反馈覆盖。');otherFeedback.save({...identity,expectedRevision:2,values:{adoption:'not_adopted',rationale:'另一处确认本次范围不符'}});await save();
+  check('另一连接更正后旧表单拒绝覆盖并保留用户字段',await waitFor(p,"document.querySelector('[data-experience-error]:not([hidden])')?.textContent.includes('另一处更新')")&&view().history.length===3&&await ev(`document.querySelector(${JSON.stringify(field('task'))}).value.includes('旧表单里用户')`));await shot('06-stale-feedback-preserves-input');
+  await p.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});await shot('07-stale-feedback-dark');await p.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]});
+  await click('[data-review-action=cancel-feedback]',true);check('取消完成后旧表单已收起',await waitFor(p,"document.querySelector('#messages .msg:last-child').innerText.includes('已取消本次反馈')&&!document.querySelector('[data-experience-field=adoption]')"));await edit();check('重新打开看到另一处决定及未知收益',await ev(`document.querySelector(${JSON.stringify(field('adoption'))}).value==='not_adopted'&&document.querySelector(${JSON.stringify(field('observedBenefit'))}).value==='unknown'`));
+  await choose('adoption','adopted');await fill(field('task'),'重启后仍需保留的实际任务\n多行中文反馈草稿。');await fill(field('rationale'),'保留在本机的待确认理由');await ev('window.__feedbackBeforeReload=true');await p.send('Page.reload');
+  check('反馈草稿刷新后按会话与反馈版本恢复',await waitFor(p,`!window.__feedbackBeforeReload&&document.querySelector(${JSON.stringify(field('task'))})?.value.includes('重启后仍需保留')&&!document.querySelector('[data-review-action=save-feedback]')?.disabled`));
+  await app.stop();await start();check('完整应用重启保留反馈草稿',await waitFor(p,`document.querySelector(${JSON.stringify(field('task'))})?.value.includes('多行中文反馈草稿')`));await shot('08-draft-after-restart',field('task'));
+  const foreign=chats.createSession({projectId:'b',title:'另一项目会话'});
+  const rejected=await ev(`window.companion.knowledge.feedbackOpen({sessionId:${JSON.stringify(foreign.id)},projectId:'b',identity:${JSON.stringify(identity)}})`);check('另一项目会话不能借身份打开原反馈',rejected.ok===false&&view().history.length===3);
+  personal.db.exec("CREATE TRIGGER fail_feedback_ui BEFORE INSERT ON knowledge_reference_feedback BEGIN SELECT RAISE(ABORT,'fixture feedback save failure'); END");await save();
+  check('保存故障显示错误且不丢输入或产生半条记录',await waitFor(p,"document.querySelector('[data-experience-error]:not([hidden])')?.textContent.includes('fixture feedback save failure')")&&view().history.length===3&&await ev(`document.querySelector(${JSON.stringify(field('task'))}).value.includes('多行中文反馈草稿')`));await shot('09-save-failure');
+  personal.db.exec('DROP TRIGGER fail_feedback_ui');await save();check('故障恢复重试只追加一个正确版本',await waitFor(p,"document.querySelector('#messages .msg:last-child').innerText.includes('反馈 r4')")&&view().history.length===4&&view().feedback.adoption==='adopted'&&view().feedback.observedBenefit==='unknown');await edit();
+  await click('.msg:last-child details.experience-source > summary');check('原版本及四次反馈历史可直接核对',await ev("document.querySelector('#messages .msg:last-child').innerText.includes('反馈 r4')&&document.querySelector('#messages .msg:last-child').innerText.includes('反馈 r1')"));await shot('10-feedback-history','.msg:last-child details.experience-source');
+  await p.send('Emulation.setDeviceMetricsOverride',{width:360,height:900,deviceScaleFactor:1,mobile:false});await shot('11-feedback-narrow',field('adoption'));await p.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});await shot('12-feedback-narrow-dark');
+  check('反馈全流程没有新增模型调用、任务收益或知识修订',model.requests.length===1&&personal.listUsages().length===0&&personal.listFeedback().length===0&&personal.proposals().length===0&&personal.get(unit.id).revision===1);
+  check('渲染控制台无异常',consoleErrors(p).length===0);passed=true;
+}catch(error){console.error(error);if(p){await capture(p,path.join(shots,'failure.png')).catch(()=>{});console.log((await ev('document.body.innerText').catch(()=>'' )).slice(-5500));}throw error;}
+finally{if(app){fs.writeFileSync(path.join(shots,'electron.log'),app.log.join(''));await app.stop();}await model.close();owner.close();personal.close();peer.close();fs.writeFileSync(path.join(shots,'result.json'),JSON.stringify({passed,checks,assertions:checks.length,screenshots,root,packaged:Boolean(options.executable),modelCalls:'one loopback SDK request; zero real provider calls',scope:'isolated fixture projects, explicit synthetic human feedback; not semantic benefit acceptance'},null,2));console.log('Evidence '+shots);}

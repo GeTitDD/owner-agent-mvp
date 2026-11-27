@@ -173,6 +173,8 @@ contextBridge.exposeInMainWorld('companion', Object.freeze({
     candidateDraft: (input) => invoke('companion:candidate-draft', input),
     pendingProposals: (input) => invoke('companion:pending-proposals', input),
     promoteLesson: (input) => invoke('companion:lesson-promote', input),
+    feedbackOpen: (input) => invoke('companion:reference-feedback-open', input),
+    feedbackSave: (input) => invoke('companion:reference-feedback-save', input),
     detail: (input) => invoke('companion:knowledge-detail', input),
     open: () => invoke('companion:knowledge-open')
   }),

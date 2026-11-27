@@ -4408,6 +4408,45 @@ const registerIpc = () => {
     return {ok:true,candidate:mod.candidateReviewView({proposal,personalStore,ownerStore:store,projects:store.listProjects()})};
   });
 
+  // 反馈身份来自已保存的完成引用；界面预览不能制造提供事实或跨项目改写。
+  const feedbackContext = input => {
+    const sessionId = String(input?.sessionId ?? ''), projectId = String(input?.projectId ?? '');
+    const session = requireChatSessions().getSession(sessionId);
+    if (!session || session.deletedAt) throw Error('原会话不存在，请返回原会话核对。');
+    if (String(session.viewProjectId ?? session.projectId ?? '') !== projectId) throw Error('先切回这次引用的项目，再记录反馈。输入保留。');
+    return { session, sessionId, projectId };
+  };
+  ipcMain.handle('companion:reference-feedback-open', async (event, input) => {
+    if (!fromCompanion(event)) throw Error('Unauthorized');
+    try {
+      const { session, sessionId, projectId } = feedbackContext(input);
+      const { ReferenceFeedbackStore } = await importEsm('../src/knowledge/reference-feedback.mjs');
+      const view = await importEsm('../src/knowledge/reference-feedback-view.mjs');
+      const feedback = new ReferenceFeedbackStore({ personalStore });
+      const turnId = String(input?.identity?.turnId ?? input?.turnId ?? '');
+      const source = requireChatSessions().referenceSource({ id: sessionId, turnId })?.block;
+      if (!source) throw Error('这轮没有保存可核对的引用入口，请从原回答打开反馈。');
+      const titles = new Map((source.referenceItems ?? []).map(item => [`${item.kind}:${item.id}`, item.title]));
+      if (input?.identity) {
+        const prepared = feedback.prepare({ ...input.identity, sessionId, projectId });
+        return { ok: true, reply: { text: '请核对当轮版本与本次实际使用情况；保存前不会写入反馈。',
+          blocks: [view.referenceFeedbackForm(prepared, { title: titles.get(`${prepared.reference.kind}:${prepared.reference.id}`), task: source.referenceTask || '' })] } };
+      }
+      return { ok: true, reply: view.feedbackSelectionReply({ views: feedback.listTurn({ turnId, sessionId, projectId }), titles, task: source.referenceTask || '' }) };
+    } catch (error) { return { ok: false, reason: error?.message || '反馈未打开，请重新核对。' }; }
+  });
+  ipcMain.handle('companion:reference-feedback-save', async (event, input) => {
+    if (!fromCompanion(event)) throw Error('Unauthorized');
+    try {
+      const { sessionId, projectId } = feedbackContext(input);
+      const { ReferenceFeedbackStore } = await importEsm('../src/knowledge/reference-feedback.mjs');
+      const view = await importEsm('../src/knowledge/reference-feedback-view.mjs');
+      const result = new ReferenceFeedbackStore({ personalStore }).save({ ...input.identity, sessionId, projectId,
+        expectedRevision: input.expectedRevision, values: input.values, actor: 'local-user' });
+      return { ok: true, result, reply: { text: result.duplicate ? '已有同一反馈，没有重复保存。' : '已保存本机人工反馈；原知识与验证状态未改变。', blocks: [view.referenceFeedbackReceipt(result)] } };
+    } catch (error) { return { ok: false, reason: error?.message || '反馈未保存，输入保留。' }; }
+  });
+
   ipcMain.handle('companion:experience-recall', async (event, input) => {
     if (!fromCompanion(event)) throw new Error('Unauthorized');
     return recallFor({ projectId: String(input?.projectId ?? ''), query: String(input?.query ?? ''),

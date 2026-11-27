@@ -836,7 +836,21 @@
       let answerLabel = '';
       let reply = null;
 
-      if (card.editKind && (action==='save-lesson'||action==='approve'||action==='reject'||action==='cancel-experience')) {
+      if (card.editKind === 'feedback' && ['save-feedback','cancel-feedback'].includes(action)) {
+        const fail=error=>{const node=cardNode.querySelector('[data-experience-error]');if(node){node.hidden=false;node.textContent=error?.message||String(error);}else notify(error?.message||String(error),'error');};
+        if(String(card.feedbackIdentity?.projectId??'')!==String(ctx.ui.header.viewProjectId()??'')){fail(Error('先切回这次引用的项目，再记录反馈。输入保留。'));return;}
+        try {
+          if(action==='cancel-feedback') { answerLabel='暂不记录反馈';reply={text:'已取消本次反馈，没有保存采用或收益决定。原引用保留。',blocks:[]}; }
+          else {
+            const fields=Object.fromEntries([...cardNode.querySelectorAll('[data-experience-field]')].map(input=>[input.dataset.experienceField,input.value]));
+            const result=await knowledge.feedbackSave({sessionId,projectId:card.feedbackIdentity?.projectId||'',identity:card.feedbackIdentity,
+              expectedRevision:card.expectedFeedbackRevision,values:{...fields,evidenceRefs:String(fields.evidenceRefs||'').split(/\r?\n/u).map(value=>value.trim()).filter(Boolean)}});
+            if(!result?.ok)throw Error(result?.reason||'反馈没有保存，输入保留。');
+            answerLabel='已记录人工反馈';reply=result.reply;
+          }
+          await cardNode.experienceDraft?.clear?.();
+        }catch(error){fail(error);return;}
+      } else if (card.editKind && (action==='save-lesson'||action==='approve'||action==='reject'||action==='cancel-experience')) {
         const fail=error=>{const node=cardNode.querySelector('[data-experience-error]');if(node){node.hidden=false;node.textContent=error?.message||String(error);}else notify(error?.message||String(error),'error');};
         if(card.projectId && card.projectId!==ctx.ui.header.viewProjectId()){fail(Error('先切回这张卡的来源项目，再确认。输入已保留。'));return;}
         const fields=Object.fromEntries([...cardNode.querySelectorAll('[data-experience-field]')].map(input=>[input.dataset.experienceField,input.value]));
@@ -1131,6 +1145,14 @@
       const ideaId = String(cardNode.dataset.ideaId || block?.ideaId || '');
       if (!target || !block) return;
       if (target.answers?.[blockIndex] !== undefined) return;
+      if (['reference-feedback','edit-reference-feedback'].includes(button.dataset.receiptAction??'')) {
+        const result=await window.companion.knowledge.feedbackOpen({sessionId,projectId:block.feedbackIdentity?.projectId??block.projectId??'',
+          turnId:block.referenceTurnId||'',identity:block.feedbackIdentity||null});
+        if(!result?.ok){notify(result?.reason||'反馈未打开，请重试。','error');return;}
+        await store.append({id:sessionId,role:'assistant',text:result.reply.text,blocks:result.reply.blocks});
+        if(currentId()===sessionId)await ctx.refreshThread();
+        return;
+      }
       if (await actMaterialReceipt({ button, block, target, blockIndex, sessionId })) return;
       if (!ideaId || (button.dataset.receiptAction ?? '') !== 'promote-lesson') return;
 

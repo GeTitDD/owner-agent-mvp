@@ -380,14 +380,25 @@ export class ChatSessionStore {
   }
 
   // 审阅草稿按会话、候选身份与展示版本隔离，SQLite 同步提交保证退出后也能恢复。
+  referenceSource({ id, turnId } = {}) {
+    const session = this.draftSession(id);
+    if (typeof turnId !== 'string' || !turnId || turnId.length > 200) fail('引用轮次无效');
+    // 显式打开历史引用不受最近一页限制，只在这一个会话中精确查找宿主轮次。
+    const row = this.db.prepare(`SELECT seq,blocks FROM owner_chat_messages WHERE session_id=?
+      AND role='assistant' AND EXISTS(SELECT 1 FROM json_each(owner_chat_messages.blocks) AS block
+        WHERE json_extract(block.value,'$.referenceTurnId')=?) ORDER BY seq LIMIT 1`).get(session.id, turnId);
+    if (!row) return null;
+    return { seq: row.seq, block: JSON.parse(row.blocks).find(block => block.referenceTurnId === turnId) };
+  }
+
   reviewDraft({id,key,values,clear=false}={}) {
     const session=this.draftSession(id);
     if(session.deleted_at && (values!==undefined||clear))fail('会话已删除，请先找回',409);
-    if(typeof key!=='string'||!/^(?:idea|candidate):[A-Za-z0-9._-]{1,90}:[a-f0-9]{64}$/u.test(key))fail('审阅草稿身份无效');
+    if(typeof key!=='string'||!/^(?:idea|candidate|feedback):[A-Za-z0-9._-]{1,90}:[a-f0-9]{64}$/u.test(key))fail('审阅草稿身份无效');
     if(clear){this.db.prepare('DELETE FROM owner_review_drafts WHERE session_id=? AND card_key=?').run(session.id,key);return {cleared:true};}
     if(values!==undefined){
       if(!values||typeof values!=='object'||Array.isArray(values))fail('审阅草稿必须是字段对象');
-      const allowed=new Set(['phenomenon','mechanism','countermeasure','content','title','scope','domains','applicability','exceptions']);
+      const allowed=new Set(key.startsWith('feedback:')?['adoption','observedBenefit','task','rationale','evidenceRefs']:['phenomenon','mechanism','countermeasure','content','title','scope','domains','applicability','exceptions']);
       for(const [name,value]of Object.entries(values))if(!allowed.has(name)||typeof value!=='string'||value.length>20000||/[\x00-\x08\x0b\x0c\x0e-\x1f]/u.test(value))fail('审阅草稿字段无效或过长');
       const json=JSON.stringify(values);if(json.length>50000)fail('审阅草稿过长，未截断保存');
       this.db.prepare('INSERT INTO owner_review_drafts(session_id,card_key,payload) VALUES(?,?,?) ON CONFLICT(session_id,card_key) DO UPDATE SET payload=excluded.payload').run(session.id,key,json);

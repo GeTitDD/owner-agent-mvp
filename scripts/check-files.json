@@ -350,5 +350,9 @@
   "tests/recall-query.test.mjs",
   "tests/fixtures/lesson-race-worker.mjs",
   "tests/lesson-ingestion-concurrency.test.mjs",
-  "src/knowledge/reference-version.mjs"
+  "src/knowledge/reference-version.mjs",
+  "src/knowledge/reference-feedback.mjs",
+  "tests/reference-feedback.test.mjs",
+  "src/knowledge/reference-feedback-view.mjs",
+  "scripts/e2e/desktop-reference-feedback.mjs"
 ]

@@ -139,6 +139,10 @@ jobs:
         run: npm run e2e:desktop:idea-extraction
       - name: Windows extraction evidence journey
         run: npm run e2e:desktop:extraction
+      - name: Windows memory reference and stale review journey
+        run: npm run e2e:desktop:experience-loop
+      - name: Windows explicit adoption and benefit feedback journey
+        run: npm run e2e:desktop:reference-feedback
       - name: Packaged explicit external source smoke
         run: npm run e2e:packaged:thread-external
       - name: Packaged observer smoke
@@ -160,6 +164,8 @@ jobs:
             .verify/skill-policy/
             .verify/extraction/
             .verify/idea-extraction/
+            .verify/experience-loop/
+            .verify/reference-feedback/
           if-no-files-found: warn
           retention-days: 14
       - name: Monty packaged smoke

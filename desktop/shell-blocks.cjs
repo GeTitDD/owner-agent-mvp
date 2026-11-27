@@ -48,6 +48,13 @@
   const isObject = (value) =>
     Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 
+  const feedbackIdentityOf = value => isObject(value) ? {
+    turnId: str(value.turnId), sessionId: str(value.sessionId), projectId: str(value.projectId),
+    kind: value.kind === 'knowledge' ? 'knowledge' : 'lesson', id: str(value.id),
+    revision: value.kind === 'knowledge' && Number.isSafeInteger(value.revision) ? value.revision : null,
+    referenceHash: str(value.referenceHash) || null
+  } : null;
+
   /** 文本字段的统一口径：undefined / null 变空串，其余转字符串并去掉首尾空白。 */
   const str = (value) => (value === undefined || value === null ? '' : String(value).trim());
 
@@ -243,6 +250,9 @@
       .filter((action) => action.id && action.label)
       .slice(0, 2),
     // 动作要能找回那条灵感：id 写在块上，点击时不必从「结果」文案里解析。
+    referenceTurnId: str(data.referenceTurnId), referenceTask: str(data.referenceTask),
+    referenceItems: list(data.referenceItems).slice(0,50).map(item=>({id:str(item.id),kind:item.kind==='knowledge'?'knowledge':'lesson',title:str(item.title)})),
+    feedbackIdentity: feedbackIdentityOf(data.feedbackIdentity),
     ideaId: str(data.ideaId),
     materialToken: str(data.materialToken), sourceRecordId: str(data.sourceRecordId), projectId: str(data.projectId), lessonId: str(data.lessonId)
   });
@@ -319,7 +329,7 @@
    * 候选改写与 `/记决策` 是同一张卡，不另建第二套表单。
    */
   const normalizeReview = (data) => {
-    const kind = data.kind === 'candidate' || data.kind === 'decision' ? data.kind : 'lesson';
+    const kind = ['candidate','decision','feedback'].includes(data.kind) ? data.kind : 'lesson';
     const rows = list(data.rows)
       .map((row) => list(row).map(str).filter(Boolean))
       .filter((row) => row.length > 0)
@@ -355,7 +365,9 @@
       lessonId: str(data.lessonId),
       expectedReferenceHash: str(data.expectedReferenceHash),
       ideaId: str(data.ideaId),
-      editKind: ['idea','candidate'].includes(data.editKind)?data.editKind:'',
+      editKind: ['idea','candidate','feedback'].includes(data.editKind)?data.editKind:'',
+      feedbackIdentity: feedbackIdentityOf(data.feedbackIdentity),
+      expectedFeedbackRevision: Number.isSafeInteger(data.expectedFeedbackRevision) && data.expectedFeedbackRevision>=0 ? data.expectedFeedbackRevision : 0,
       expectedHash: str(data.expectedHash),
       editValues: isObject(data.editValues)?Object.fromEntries(Object.entries(data.editValues).map(([key,value])=>[key,str(value)])):{},
       proposalId: str(data.proposalId),

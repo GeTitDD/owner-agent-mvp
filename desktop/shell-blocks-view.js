@@ -738,7 +738,15 @@
       input.dataset.experienceField=key;input.value=values[key]||'';input.maxLength=max;
       row.append(input);form.append(row);return row;
     };
-    if(model.editKind==='idea'){
+    if(model.editKind==='feedback'){
+      form.append(el('p','block-note',`提供版本：${model.rows.find(row=>row[0]==='提供版本')?.[1]||'未知'}`));
+      const choose=(label,key,options)=>{const row=el('label','review-field');row.append(el('span','review-field-label',label));const select=el('select','review-input');select.dataset.experienceField=key;for(const [value,title]of options){const option=el('option','',title);option.value=value;select.append(option);}select.value=values[key]||'unknown';row.append(select);form.append(row);};
+      choose('本次是否实际采用','adoption',[['unknown','尚未决定'],['adopted','已采用'],['not_adopted','未采用']]);
+      field('实际任务 · 采用了什么、用在哪里','task',2000,2);
+      choose('收益观察 · 与采用分别记录','observedBenefit',[['unknown','未知 / 尚无依据'],['positive','人工观察：正面'],['negative','人工观察：负面']]);
+      field('反馈理由 · 正面或负面收益须说明','rationale',2000,3);
+      field('可追溯依据 · 每行一条记录或结果引用','evidenceRefs',20000,3);
+    }else if(model.editKind==='idea'){
       field('现象（短标题）','phenomenon',160);
       field('机制 · 为什么发生','mechanism',1000,2);
       field('对策 · 下次怎么做','countermeasure',1000,3);
@@ -772,7 +780,7 @@
     if (model.mode === 'compose') node.dataset.decisionMode = 'compose';
     if (model.editable) node.dataset.decisionEditable = '1';
 
-    const kindLabel = model.kind === 'candidate'
+    const kindLabel = model.kind === 'feedback' ? '复用反馈' : model.kind === 'candidate'
       ? (model.answered ? '已处理' : '待审核')
       : (model.kind === 'decision'
         ? (model.mode === 'compose' ? '记决策' : '决策候选')
@@ -791,7 +799,7 @@
         item.append(el('dd', '', row.slice(1).join(' ')));
         rows.append(item);
       }
-      if(model.editKind){const detail=el('details','experience-source');detail.append(el('summary','','来源、证据与验证状态（只读）'),rows);node.append(detail);}else node.append(rows);
+      if(model.editKind){const detail=el('details','experience-source');detail.append(el('summary','',model.editKind==='feedback'?'当轮引用与反馈历史（只读）':'来源、证据与验证状态（只读）'),rows);node.append(detail);}else node.append(rows);
     }
 
     if (model.answered) {

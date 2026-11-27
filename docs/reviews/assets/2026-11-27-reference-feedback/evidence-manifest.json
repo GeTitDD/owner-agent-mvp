@@ -1,0 +1,165 @@
+{
+  "scope": "explicit human adoption/benefit feedback engineering; not independent semantic benefit acceptance",
+  "developmentAssertions": 40,
+  "packagedAssertions": 40,
+  "screenshotsPerJourney": 12,
+  "realModelCalls": 0,
+  "files": [
+    {
+      "file": "development-01-feedback-default.png",
+      "sha256": "c77f1abd55d81c68c81c7e1fb7aa4248e109635d960cf55515a8ce4b236b65be"
+    },
+    {
+      "file": "development-02-feedback-actions.png",
+      "sha256": "e8b925ac6fc8902032e1d3805c92710920ea98271858cf682366cba4aae9b9ee"
+    },
+    {
+      "file": "development-03-adopted-benefit-unknown.png",
+      "sha256": "523a0422b8d803fa74b8626c58fa153ef91e7865876231ee50487e0b412b76f0"
+    },
+    {
+      "file": "development-04-benefit-needs-evidence.png",
+      "sha256": "776dc83cc95194a343c250fe844fa5e855ab5009539a6fa3dac8435ceb1caff6"
+    },
+    {
+      "file": "development-05-human-positive-observation.png",
+      "sha256": "36925a3bc5a653cdc51cf9b2eac3bfd411483c72b2c59b07adc5088965619487"
+    },
+    {
+      "file": "development-06-stale-feedback-preserves-input.png",
+      "sha256": "fd6aecc9f793344220993c65dcb0f210e65be0e4c3f3d7b01de679470ea496ff"
+    },
+    {
+      "file": "development-07-stale-feedback-dark.png",
+      "sha256": "03289c286e929cb1290c1dd3f4b25674a0c7e1cc9e71fa2fa94157744a636fce"
+    },
+    {
+      "file": "development-08-draft-after-restart.png",
+      "sha256": "68fa2ef5df7db654bab8ad771da3458d9e5eae2c457374c53f30024d17d1c169"
+    },
+    {
+      "file": "development-09-save-failure.png",
+      "sha256": "b9f971236af7d7ce04fab1f91bb301ccbf01145ee9d17e4252138bc1a9923b5b"
+    },
+    {
+      "file": "development-10-feedback-history.png",
+      "sha256": "aa28379839da1348967d5b14a65b3ce32856086f57ee44fe300d6bfe111b919c"
+    },
+    {
+      "file": "development-11-feedback-narrow.png",
+      "sha256": "34d233dd23ee5b56e8e2d67447afd159d3a241ed4f56501449b41371a03d9162"
+    },
+    {
+      "file": "development-12-feedback-narrow-dark.png",
+      "sha256": "23dee22f176644021097504e33e4a3dcb1259b6ae2d87fc6b12f59017fee896a"
+    },
+    {
+      "file": "development-journey.txt",
+      "sha256": "00201ed1f66ee7bfe066ada16bca31f62ed2819a844590211f97acda343b38b0"
+    },
+    {
+      "file": "development-result.json",
+      "sha256": "d6aeda03a5223d77b6cdf7bcc2468112913bfdaef9ed170805a38ebbfd153448"
+    },
+    {
+      "file": "e2e-desktop-card-projects.txt",
+      "sha256": "f724415daff03e155fd1f2da59e05e6979b20215ca187d997a95aaa37b467dd7"
+    },
+    {
+      "file": "e2e-desktop-card-shell.txt",
+      "sha256": "a88e5d17fb8ca6521b9977a052882e835d62aebbdbcf8598685c95bd0f6dcde6"
+    },
+    {
+      "file": "e2e-desktop-chat-history.txt",
+      "sha256": "477d8d71ec3d43da8a278e9e05f65540e954a723f1258b4649233ef42cb822ae"
+    },
+    {
+      "file": "e2e-desktop-config-box.txt",
+      "sha256": "168fe5cbeee5a9a878fcb2a466f53383e2c8d91ba27e5b013b8c5ea86b195661"
+    },
+    {
+      "file": "e2e-desktop-evidence-quality.txt",
+      "sha256": "4a5ab9d7b0be572a03049385aa79712275a6a6ee1a6bd4dfe09eaff3d06973ae"
+    },
+    {
+      "file": "e2e-desktop-experience-loop.txt",
+      "sha256": "9d1836cffe5a2d1f9a987bbdee4618568acd7b625dba53d46811c94401da92cf"
+    },
+    {
+      "file": "e2e-desktop-slash.txt",
+      "sha256": "1ead8124146e200ec000057de7f6e3c0cb9dde619c26d789bd44ca11d5deac84"
+    },
+    {
+      "file": "focused-tests.txt",
+      "sha256": "0afc72181761136668a34da796bcebea08fc4ee64ff5bff00df2d14c8691a58f"
+    },
+    {
+      "file": "full-tests.txt",
+      "sha256": "652ac74db8400a95581dfe0875b007cdc402d3fbe187ceb1d3ab51f26e04528a"
+    },
+    {
+      "file": "package-proof.json",
+      "sha256": "6881707308d298db5f77dddf4b22015cc78e9db22b153ec5782e4b2b35395500"
+    },
+    {
+      "file": "packaged-01-feedback-default.png",
+      "sha256": "686305e49437bfa5726a1db5ef07957b725784ba3f02ed7a56ef5f9ba82aefcd"
+    },
+    {
+      "file": "packaged-02-feedback-actions.png",
+      "sha256": "e8b925ac6fc8902032e1d3805c92710920ea98271858cf682366cba4aae9b9ee"
+    },
+    {
+      "file": "packaged-03-adopted-benefit-unknown.png",
+      "sha256": "523a0422b8d803fa74b8626c58fa153ef91e7865876231ee50487e0b412b76f0"
+    },
+    {
+      "file": "packaged-04-benefit-needs-evidence.png",
+      "sha256": "776dc83cc95194a343c250fe844fa5e855ab5009539a6fa3dac8435ceb1caff6"
+    },
+    {
+      "file": "packaged-05-human-positive-observation.png",
+      "sha256": "36925a3bc5a653cdc51cf9b2eac3bfd411483c72b2c59b07adc5088965619487"
+    },
+    {
+      "file": "packaged-06-stale-feedback-preserves-input.png",
+      "sha256": "fd6aecc9f793344220993c65dcb0f210e65be0e4c3f3d7b01de679470ea496ff"
+    },
+    {
+      "file": "packaged-07-stale-feedback-dark.png",
+      "sha256": "03289c286e929cb1290c1dd3f4b25674a0c7e1cc9e71fa2fa94157744a636fce"
+    },
+    {
+      "file": "packaged-08-draft-after-restart.png",
+      "sha256": "68fa2ef5df7db654bab8ad771da3458d9e5eae2c457374c53f30024d17d1c169"
+    },
+    {
+      "file": "packaged-09-save-failure.png",
+      "sha256": "b9f971236af7d7ce04fab1f91bb301ccbf01145ee9d17e4252138bc1a9923b5b"
+    },
+    {
+      "file": "packaged-10-feedback-history.png",
+      "sha256": "1dec1bb1d62e651443f2293a8229fe8f3d802fed2faeeb90313c8bf651e90687"
+    },
+    {
+      "file": "packaged-11-feedback-narrow.png",
+      "sha256": "34d233dd23ee5b56e8e2d67447afd159d3a241ed4f56501449b41371a03d9162"
+    },
+    {
+      "file": "packaged-12-feedback-narrow-dark.png",
+      "sha256": "4aedf24a304a99510ce8c54be8cda5258ba44a3137741512b5ac780d373aa4c7"
+    },
+    {
+      "file": "packaged-journey.txt",
+      "sha256": "9d7c3873d75824c768a7e84c7251acf74812831ec3cb84e2db90d2601cd772e4"
+    },
+    {
+      "file": "packaged-result.json",
+      "sha256": "4e03b5ca4ec9544f3ab2f94bd4b682f3b463fc07ebef60610f97e9b34c774bfe"
+    },
+    {
+      "file": "syntax-check.txt",
+      "sha256": "08a9cf3f9d6b69a68c9e5a2f9d809078fa4405766d0895ca70d19ebb1d09ecfb"
+    }
+  ]
+}
