@@ -1,0 +1,20 @@
+{
+  "recordedAt": "2026-11-27T23:50:34.679Z",
+  "oldRecoveryBaselinePreserved": true,
+  "results": [
+    {
+      "target": "windows",
+      "asarSha256": "f987c8997e60cb3fedf9f7b933ca1c4bedd4176e56cd4251bb1f285d9431c2bf",
+      "productionScriptsMatched": 213,
+      "targetNativePackage": "win32-x64-msvc",
+      "windowsRuntimeTested": false
+    },
+    {
+      "target": "macos",
+      "asarSha256": "d377186c14c16d669cf4aedf7aa277c3311be7a1069baac73b86de91e01f9bef",
+      "productionScriptsMatched": 213,
+      "targetNativePackage": "darwin-arm64",
+      "windowsRuntimeTested": false
+    }
+  ]
+}

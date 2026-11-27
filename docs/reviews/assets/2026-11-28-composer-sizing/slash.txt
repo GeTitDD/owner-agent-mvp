@@ -1,0 +1,60 @@
+
+> owner-agent-mvp@1.0.0 e2e:desktop:slash
+> node scripts/e2e/desktop-slash-panel.mjs
+
+[SLASH-#108] OK   card shell loads
+[SLASH-#108] OK   a session exists before invoking skills
+[SLASH-#108] OK   typing / opens the skill panel
+[SLASH-#108] OK   panel is visible
+[SLASH-#108] OK   catalog loads without an error
+[SLASH-#108] OK   three sections are rendered: built-in commands, number slots, all skills (应用命令 · 15 · 展开 ▾ | 数字快捷 · 9 | 全部技能 · 29)
+[SLASH-#108] OK   application commands are collapsed so skills are visible first
+[SLASH-#108] OK   the expanded section lists /setup with an application-command badge (["/线程","/记灵感","/记忆同步","/setup","/提炼经验","/提炼决策","/记决策","/经验","/整理记忆","/项目库","/变化","/发布","/发布 确认","/监控","/同步到项目"])
+[SLASH-#108] OK   all three section headers are present and can be scrolled into view ({"count":3,"texts":["应用命令 · 15 · 收起 ▴","数字快捷 · 9","全部技能 · 29"],"all":true})
+[SLASH-#108] OK   quick section has nine numbered rows (1:domain:software-engineering@1.0.0:skills/reliable-retries 2:pstack:alpha-01 3:pstack:alpha-02 4:pstack:alpha-03 5:pstack:alpha-04 6:pstack:alpha-05 7:pstack:alpha-06 8:pstack:alpha-07 9:pstack:alpha-08)
+[SLASH-#108] OK   quick rows come from the scan (not hardcoded) (domain:software-engineering@1.0.0:skills/reliable-retries)
+[SLASH-#108] OK   every row shows a source badge ([["线程","应用命令"],["记灵感","应用命令"],["记忆同步","应用命令"]])
+[SLASH-#108] OK   descriptions are the scanned English text (Panel fixture alpha-01 description.)
+[SLASH-#108] OK   the full scan is listed, not only the first group (29 rows / 可用 22 / 38 · 快捷 9)
+[SLASH-#108] OK   the panel scrolls to the end ({"top":2094.5,"max":2094,"lastId":"plugin:cindy-relay:skills/relay","lastVisible":true})
+[SLASH-#108] OK   the last scanned skill is reachable (plugin:cindy-relay:skills/relay)
+[SLASH-#108] OK   search by id filters to that skill ([{"kind":"skill","id":"pstack:alpha-12","cmd":"/alpha-12","desc":"Panel fixture alpha-12 description.","src":"pstack","missing":false,"conflict":false,"number":"·"}])
+[SLASH-#108] OK   the filtered header says it is filtered (应用内置命令 · 0（已过滤） | 匹配 · 1（已过滤）)
+[SLASH-#108] OK   search by description also matches ([{"kind":"command","id":"pstack:alpha-07","cmd":"/alpha-07","desc":"Panel fixture with a unique needle zebra-stripe.","src":"pstack","missing":false,"conflict":false,"number":"8"}])
+[SLASH-#108] OK   the description keeps its original English text (Panel fixture with a unique needle zebra-stripe.)
+[SLASH-#108] OK   no match shows an explicit empty state (没有匹配「definitely-no-such-skill」的技能。换个词，或者只打一个 / 看全部。)
+[SLASH-#108] OK   the matt fixture is found by search (matt:productivity/matt-plan)
+[SLASH-#108] OK   clicking a skill row is accepted
+[SLASH-#108] OK   clicking a skill shows it as a chip (/matt-plan · Matt Pocock)
+[SLASH-#108] OK   the composer holds only the question
+[SLASH-#108] OK   clicking a skill does not send a scripted card (0)
+[SLASH-#108] OK   typing the question after a skill keeps the panel closed
+[SLASH-#108] OK   reopening / shows the panel again
+[SLASH-#108] OK   ArrowDown is consumed by the panel
+[SLASH-#108] OK   Enter is handled by the panel
+[SLASH-#108] OK   the numeric row shows the skill as a chip (/alpha-01 · pstack)
+[SLASH-#108] OK   the numeric row leaves the composer empty
+[SLASH-#108] OK   the numeric row does not send anything (0)
+[SLASH-#108] OK   reopening / for aliasing
+[SLASH-#108] OK   occupied alias swaps both rows without duplicates ([{"kind":"command","id":"domain:software-engineering@1.0.0:skills/reliable-retries","cmd":"/reliable-retries","desc":"Review retry, idempotency, and failure recovery designs in coding tasks","src":"域包","missing":false,"conflict":false,"number":"2"},{"kind":"command","id":"pstack:alpha-01","cmd":"/alpha-01","desc":"Panel fixture alpha-01 description.","src":"pstack","missing":false,"conflict":false,"number":"1"}])
+[SLASH-#108] OK   swapping does not leave a conflict banner
+[SLASH-#108] OK   swapping the numbers clears the conflict
+[SLASH-#108] OK   the customized numbers are shown after finishing (1:pstack:alpha-01 2:domain:software-engineering@1.0.0:skills/reliable-retries)
+[SLASH-#108] OK   only the changed numbers are persisted ({"pstack:alpha-01":1,"domain:software-engineering@1.0.0:skills/reliable-retries":2})
+[SLASH-#108] OK   the new number filters to its skill ([{"kind":"command","id":"domain:software-engineering@1.0.0:skills/reliable-retries","cmd":"/reliable-retries","desc":"Review retry, idempotency, and failure recovery designs in coding tasks","src":"域包","missing":false,"conflict":false,"number":"2"}])
+[SLASH-#108] OK   clicking the renumbered row is accepted
+[SLASH-#108] OK   the renumbered row shows the skill as a chip (/reliable-retries · 域包)
+[SLASH-#108] OK   shell reloads
+[SLASH-#108] OK   the session still exists after reload
+[SLASH-#108] OK   the session is selected after reload
+[SLASH-#108] OK   the panel opens after reload
+[SLASH-#108] OK   custom numbers survive a reload (1:pstack:alpha-01 2:domain:software-engineering@1.0.0:skills/reliable-retries)
+[SLASH-#108] OK   skill clicks never wrote history (0)
+[SLASH-#108] OK   selected skill is restored with the session draft
+[SLASH-#108] OK   Enter is still handled by the composer
+[SLASH-#108] OK   no match + Enter closes the panel
+[SLASH-#108] OK   unknown skill stays in the draft with an explanation
+[SLASH-#108] OK   unknown skill does not become a normal model turn
+[SLASH-#108] OK   console is clean
+[SLASH-#108] screenshots: /Users/evansevans/Codex CLI/owner-agent-mvp/.verify/composer-sizing-final/slash
+[SLASH-#108] PASS

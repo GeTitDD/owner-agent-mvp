@@ -50,6 +50,7 @@
     "e2e:desktop:mascots": "node scripts/e2e/desktop-mascots.mjs",
     "e2e:legacy:desktop:projects": "node scripts/e2e/desktop-projects.mjs",
     "e2e:desktop:card-shell": "node scripts/e2e/desktop-card-shell.mjs",
+    "e2e:desktop:composer-sizing": "node scripts/e2e/desktop-composer-sizing.mjs",
     "e2e:desktop:card-projects": "node scripts/e2e/desktop-card-projects.mjs",
     "e2e:desktop:sync-offline": "node scripts/e2e/desktop-sync-offline.mjs",
     "e2e:desktop:blocks": "node scripts/e2e/desktop-blocks.mjs",

@@ -760,8 +760,11 @@
 
     /** 输入框高度跟着内容走，上限三行（CSS 里 max-height 兜底）。 */
     const resizeInput = () => {
+      const scrollTop = input.scrollTop;
       input.style.height = 'auto';
-      input.style.height = `${Math.min(input.scrollHeight, 84)}px`;
+      const border = input.offsetHeight - input.clientHeight;
+      input.style.height = `${Math.min(input.scrollHeight + border, 84)}px`;
+      input.scrollTop = scrollTop;
     };
 
     // ── `/` 技能面板：数字快捷 + 全部技能 ────────────────────────────
@@ -1150,8 +1153,6 @@
         skillChipLabel.textContent = pickedSkill ? `/${skill?.commandName||skillNameOf(pickedSkill)}${skill?` · ${skill.sourceLabel}`:''}` : '';
         skillChipLabel.title=pickedSkill||'';
       }
-      if (!pickedSkill) return;
-      input.placeholder = '问这个技能要做什么…';
     };
 
     const composeSkill = (id) => {
@@ -1168,7 +1169,6 @@
       setSlashOpen(false);
       renderSkillChip();
       syncComposer();
-      input.placeholder = '问这个技能要做什么…';
       saveDraftInBackground();
       input.focus();
     };
@@ -1235,9 +1235,11 @@
       input.disabled = !open;
       // 全局模式不是「不能说话」，而是「不写项目」：消息仍落本机自有库，所以输入框不锁；
       // 提示里说清落点为空，要写项目先选项目。
+      const previousPlaceholder = input.placeholder;
       input.placeholder = pickedSkill
         ? '问这个技能要做什么…'
         : (otherTurn ? '另一会话正在回复，可以先写好草稿…' : composerPlaceholder({ open, viewProjectId: ctx.ui.header.viewProjectId() }));
+      if (input.placeholder !== previousPlaceholder) resizeInput();
       // 流式中按钮是「停止」：输入框已经清空，但按钮必须可点。
       sendButton.textContent = otherTurn ? '等待' : ((activeTurn || starting) ? '停止' : '发送');
       sendButton.disabled = otherTurn ? true : ((activeTurn || starting) ? false : (!open || !threadApi.canSend(input.value)));
@@ -2099,6 +2101,9 @@
     };
 
     // ── 事件 ──────────────────────────────────────────────────────────
+
+    // 缩放会改变占位文案和草稿的换行数，不等下一次打字才修正高度。
+    window.addEventListener('resize', resizeInput);
 
     // `/` 面板也一样：点别处收起，但点输入框本身不算「别处」。
     document.addEventListener('mousedown', (event) => {

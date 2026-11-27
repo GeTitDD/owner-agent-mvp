@@ -201,6 +201,7 @@
   "desktop/shell-copy.cjs",
   "scripts/e2e/desktop-copy-export.mjs",
   "scripts/e2e/desktop-card-shell.mjs",
+  "scripts/e2e/desktop-composer-sizing.mjs",
   "scripts/e2e/desktop-blocks.mjs",
   "src/watch/heartbeat.mjs",
   "src/watch/heartbeat-run.mjs",

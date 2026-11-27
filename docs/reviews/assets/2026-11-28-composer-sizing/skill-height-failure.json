@@ -1,0 +1,185 @@
+{
+  "passed": false,
+  "checks": [
+    "无模型启动且输入可用",
+    "窗口宽度 640",
+    "宽窗全局占位完整",
+    "窗口宽度 360",
+    "窄窗全局占位完整",
+    "窗口宽度 640",
+    "宽窗不保留窄窗空行",
+    "放宽后占位完整且输入框收回",
+    "窗口宽度 360",
+    "三行中文草稿完整",
+    "窗口宽度 640",
+    "缩放保留中文草稿",
+    "缩放不改正文、选区或焦点",
+    "切换后的会话与输入已就绪",
+    "项目空占位完整",
+    "项目多行草稿完整",
+    "切换后的会话与输入已就绪",
+    "切回全局恢复原草稿",
+    "窗口宽度 360",
+    "全局恢复后按窄窗撑高",
+    "长草稿保持高度上限与内部滚动",
+    "技能菜单可用",
+    "技能选择改变占位但不发送",
+    "技能短占位完整"
+  ],
+  "metrics": [
+    {
+      "name": "宽窗全局占位完整",
+      "value": "",
+      "placeholder": "全局：能问，不读项目文件。/ 技能，@@ 方法",
+      "clientHeight": 34,
+      "scrollHeight": 34,
+      "height": 36,
+      "scrollTop": 0,
+      "selection": [
+        0,
+        0
+      ],
+      "focused": true,
+      "width": 640
+    },
+    {
+      "name": "窄窗全局占位完整",
+      "value": "",
+      "placeholder": "全局：能问，不读项目文件。/ 技能，@@ 方法",
+      "clientHeight": 54,
+      "scrollHeight": 54,
+      "height": 56,
+      "scrollTop": 0,
+      "selection": [
+        0,
+        0
+      ],
+      "focused": true,
+      "width": 360
+    },
+    {
+      "name": "放宽后占位完整且输入框收回",
+      "value": "",
+      "placeholder": "全局：能问，不读项目文件。/ 技能，@@ 方法",
+      "clientHeight": 34,
+      "scrollHeight": 34,
+      "height": 36,
+      "scrollTop": 0,
+      "selection": [
+        0,
+        0
+      ],
+      "focused": true,
+      "width": 640
+    },
+    {
+      "name": "三行中文草稿完整",
+      "value": "第一行中文🙂\n第二行保留理由\n第三行待判断",
+      "placeholder": "全局：能问，不读项目文件。/ 技能，@@ 方法",
+      "clientHeight": 74,
+      "scrollHeight": 74,
+      "height": 76,
+      "scrollTop": 0,
+      "selection": [
+        22,
+        22
+      ],
+      "focused": true,
+      "width": 360
+    },
+    {
+      "name": "缩放保留中文草稿",
+      "value": "第一行中文🙂\n第二行保留理由\n第三行待判断",
+      "placeholder": "全局：能问，不读项目文件。/ 技能，@@ 方法",
+      "clientHeight": 74,
+      "scrollHeight": 74,
+      "height": 76,
+      "scrollTop": 0,
+      "selection": [
+        3,
+        9
+      ],
+      "focused": true,
+      "width": 640
+    },
+    {
+      "name": "项目空占位完整",
+      "value": "",
+      "placeholder": "说点什么。/ 技能，@@ 方法",
+      "clientHeight": 34,
+      "scrollHeight": 34,
+      "height": 36,
+      "scrollTop": 0,
+      "selection": [
+        0,
+        0
+      ],
+      "focused": false,
+      "width": 640
+    },
+    {
+      "name": "项目多行草稿完整",
+      "value": "项目独立草稿\n不要与全局混淆",
+      "placeholder": "说点什么。/ 技能，@@ 方法",
+      "clientHeight": 54,
+      "scrollHeight": 54,
+      "height": 56,
+      "scrollTop": 0,
+      "selection": [
+        14,
+        14
+      ],
+      "focused": true,
+      "width": 640
+    },
+    {
+      "name": "全局恢复后按窄窗撑高",
+      "value": "第一行中文🙂\n第二行保留理由\n第三行待判断",
+      "placeholder": "全局：能问，不读项目文件。/ 技能，@@ 方法",
+      "clientHeight": 74,
+      "scrollHeight": 74,
+      "height": 76,
+      "scrollTop": 0,
+      "selection": [
+        22,
+        22
+      ],
+      "focused": false,
+      "width": 360
+    },
+    {
+      "name": "技能短占位完整",
+      "value": "",
+      "placeholder": "问这个技能要做什么…",
+      "clientHeight": 54,
+      "scrollHeight": 54,
+      "height": 56,
+      "scrollTop": 0,
+      "selection": [
+        0,
+        0
+      ],
+      "focused": true,
+      "width": 360
+    },
+    {
+      "failure": "AssertionError [ERR_ASSERTION]: 技能短占位不保留长占位空行",
+      "value": "",
+      "placeholder": "问这个技能要做什么…",
+      "clientHeight": 54,
+      "scrollHeight": 54,
+      "height": 56,
+      "scrollTop": 0,
+      "selection": [
+        0,
+        0
+      ],
+      "focused": true,
+      "width": 360
+    }
+  ],
+  "modelConfigured": false,
+  "modelRequests": 0,
+  "packagedExecutable": "",
+  "fixtureBoundary": "独立临时项目/会话；不调用模型，真实 Electron、IPC 与 SQLite；不代表操作系统输入法或 Windows 人工验收。"
+}
