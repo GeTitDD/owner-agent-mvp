@@ -129,6 +129,12 @@ jobs:
           exit 1
       - name: Windows observation journey
         run: npm run e2e:desktop:observation-reliability
+      - name: Windows thread recovery journey
+        run: npm run e2e:desktop:development-threads
+      - name: Windows explicit external source journey
+        run: npm run e2e:desktop:thread-external
+      - name: Packaged explicit external source smoke
+        run: npm run e2e:packaged:thread-external
       - name: Packaged observer smoke
         run: node scripts/e2e/observer-packaged-smoke.mjs
       - name: Packaged observer real-minute journey
@@ -142,6 +148,9 @@ jobs:
             .verify/observation-reliability/
             .verify/packaged-observer/
             .verify/packaged-observer-ui/
+            .verify/development-threads/
+            .verify/thread-external/
+            .verify/packaged-thread-external/
           if-no-files-found: warn
           retention-days: 14
       - name: Monty packaged smoke

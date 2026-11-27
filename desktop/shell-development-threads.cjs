@@ -164,7 +164,11 @@
         }
         const unknowns = el('details', 'thread-unknowns'); unknowns.append(el('summary', '', '未知与覆盖边界'));
         for (const warning of [...data.warnings, ...data.unknowns, data.coverage]) unknowns.append(el('p', 'block-note', warning));
-        section.append(unknowns, recordForm(thread), el('h5', '', '关联会话'));
+        section.append(unknowns);
+        const external = el('section', 'thread-external'); section.append(external);
+        ctx.ui.threadExternal.mount(external, { thread, items: data.external ?? [], available: data.externalAvailable !== false,
+          key, onChanged: () => refresh({ selected: thread.id }) });
+        section.append(recordForm(thread), el('h5', '', '关联会话'));
         for (const session of thread.sessions) {
           const row = el('div', 'thread-session'); row.append(el('span', '', `${session.title}${session.deletedAt ? '（已归档）' : ''}`));
           if (!session.deletedAt) row.append(button(`继续会话 · ${thread.projectName}`, () => {

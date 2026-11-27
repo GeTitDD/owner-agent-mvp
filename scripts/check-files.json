@@ -332,5 +332,9 @@
   "src/development-threads.mjs",
   "tests/development-threads.test.mjs",
   "desktop/shell-development-threads.cjs",
-  "scripts/e2e/desktop-development-threads.mjs"
+  "scripts/e2e/desktop-development-threads.mjs",
+  "src/thread-external-sources.mjs",
+  "desktop/shell-thread-external.cjs",
+  "tests/thread-external-sources.test.mjs",
+  "scripts/e2e/desktop-thread-external.mjs"
 ]

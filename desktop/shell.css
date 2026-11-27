@@ -3973,3 +3973,10 @@ button.session-name { cursor: pointer; }
 .thread-link label { flex: 1 1 180px; min-width: 0; }
 .thread-session > span { flex: 1 1 180px; }
 .thread-error { color: var(--danger, #c2410c); white-space: pre-wrap; }
+.thread-external { border-top: 1px solid var(--line); margin-top: 14px; padding-top: 12px; min-width: 0; }
+.external-source, .external-preview { border: 1px solid var(--line); border-radius: 10px; margin: 12px 0; padding: 10px; }
+.external-source h5, .external-preview h5 { margin: 0 0 6px; }
+.external-check { display: flex; align-items: flex-start; gap: 8px; margin: 12px 0; cursor: pointer; }
+.external-check input { flex: 0 0 auto; margin: 5px 0 0; }
+.external-history, .external-file-details { margin: 10px 0; }
+.external-history summary, .external-file-details summary { cursor: pointer; }

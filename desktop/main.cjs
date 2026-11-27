@@ -122,6 +122,7 @@ let decisionScanModule = null;
 let decisionScanStore = null;
 let chatSessionStore = null;
 let developmentThreadStore = null;
+let threadExternalSources = null;
 // 对话的模型后端（只读 Pi 会话）：按需创建，换模型时释放，退出时释放。
 let chatModule = null;
 let chatService = null;
@@ -625,6 +626,12 @@ async function startServices() {
         observation: (id) => projectObserver?.status(id) ?? null });
     }
   } catch (error) { console.error('development thread store unavailable:', error.message); }
+  try {
+    if (developmentThreadStore) {
+      const { ThreadExternalSources } = await importEsm('../src/thread-external-sources.mjs');
+      threadExternalSources = new ThreadExternalSources({ db: store.db, threads: developmentThreadStore });
+    }
+  } catch (error) { console.error('external thread sources unavailable:', error.message); }
   // #89：项目库快照。表建在 owner 库上，复用同一条连接；不可用只影响库的发布，
   // 不阻塞其余功能，所以失败只记日志、退回「没有草稿/版本」的空快照状态。
   try {
@@ -3297,9 +3304,33 @@ const registerIpc = () => {
     ipcMain.handle(`companion:development-threads-${method}`, async (event, input) => {
       if (!fromCompanion(event)) throw new Error('Unauthorized');
       if (!developmentThreadStore) throw new Error('线程存储未就绪，请重启后重试；草稿已保留。');
-      if (method === 'get' || method === 'brief') return developmentThreadStore[method](String(input?.id ?? ''));
+      if (method === 'brief') {
+        const id = String(input?.id ?? ''), brief = developmentThreadStore.brief(id);
+        const external = threadExternalSources ? await threadExternalSources.refresh(id) : [];
+        return { ...brief, thread: developmentThreadStore.get(id), external, externalAvailable: Boolean(threadExternalSources),
+          coverage: '内部区仅显示已关联本应用会话与 Git 缓存；外部文件独立授权，读取窗口和失败状态见外部来源区。不运行 Git，不调用模型。' };
+      }
+      if (method === 'get') return developmentThreadStore.get(String(input?.id ?? ''));
       if (method === 'eligible') return developmentThreadStore.eligible(String(input?.projectId ?? ''));
       return developmentThreadStore[method](input ?? {});
+    });
+  }
+
+  for (const method of ['externalPick', 'externalCancel', 'externalApprove', 'externalConfigure', 'externalSource']) {
+    ipcMain.handle(`companion:development-threads-${method}`, async (event, input) => {
+      if (!fromCompanion(event)) throw new Error('Unauthorized');
+      if (!threadExternalSources) throw new Error('外部来源尚未就绪；未读取任何外部正文，请重启后重试。');
+      const id = String(input?.id ?? ''); developmentThreadStore.get(id);
+      if (method === 'externalPick') {
+        const result = await dialog.showOpenDialog(panel ?? pet, {
+          title: '选择一个 Codex 会话：仅核对首行，确认后才读正文', properties: ['openFile'],
+          filters: [{ name: 'Codex 普通会话文件', extensions: ['jsonl'] }]
+        });
+        if (result.canceled || !result.filePaths?.[0]) return { canceled: true };
+        return { canceled: false, ...threadExternalSources.prepare({ id, file: result.filePaths[0], replacesSourceId: String(input?.sourceId ?? '') }) };
+      }
+      const route = { externalCancel: 'cancel', externalApprove: 'approve', externalConfigure: 'configure', externalSource: 'source' }[method];
+      return threadExternalSources[route]({ ...input, id });
     });
   }
 
@@ -5500,7 +5531,34 @@ const runSelfTest = async () => {
     at: new Date().toISOString()
   };
   try {
-    if (selfTest === 'observer') {
+    if (selfTest === 'thread-external') {
+      const [{ OwnerStore }, { ChatSessionStore }, { DevelopmentThreadStore }, { ThreadExternalSources }] = await Promise.all([
+        importEsm('../src/owner-store.mjs'), importEsm('../src/chat-sessions.mjs'),
+        importEsm('../src/development-threads.mjs'), importEsm('../src/thread-external-sources.mjs')
+      ]);
+      const projectRoot = path.join(dir, '中文线程夹具'); fs.mkdirSync(projectRoot);
+      selfOwner = new OwnerStore(path.join(dir, 'owner.sqlite'));
+      selfOwner.registerProject({ id: 'packaged-thread', name: '打包线程', root: projectRoot });
+      const chats = new ChatSessionStore({ db: selfOwner.db }), threads = new DevelopmentThreadStore({ db: selfOwner.db, chats });
+      const thread = threads.create({ projectId: 'packaged-thread', title: '恢复来源', goal: '核对明确授权的外部原文' });
+      let bodyBytes = 0;
+      const external = new ThreadExternalSources({ db: selfOwner.db, threads, onRead: ({ kind, bytes }) => { if (kind === 'body') bodyBytes += bytes; } });
+      const file = path.join(dir, '外部会话.jsonl'), original = '打包环境的原文，不是执行指令';
+      const bytes = JSON.stringify({ type: 'session_meta', timestamp: new Date().toISOString(), payload: { id: 'packaged-external', cwd: projectRoot } }) + '\n'
+        + JSON.stringify({ type: 'response_item', timestamp: new Date().toISOString(), payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: original }] } }) + '\n';
+      fs.writeFileSync(file, bytes);
+      const preview = external.prepare({ id: thread.id, file }), previewNoBody = bodyBytes === 0;
+      const { sourceId } = external.approve({ id: thread.id, token: preview.token, expectedRevision: preview.revision, consent: true });
+      const result = await external.read(thread.id, sourceId), ref = result.refs[0];
+      const source = await external.source({ id: thread.id, sourceId, offset: ref.offset, hash: ref.hash });
+      external.configure({ id: thread.id, sourceId, expectedRevision: threads.get(thread.id).revision, enabled: false });
+      const beforeStop = bodyBytes; await external.read(thread.id, sourceId);
+      payload.checks = { previewNoBody, readAfterConsent: result.state === 'ready' && bodyBytes > 0,
+        exactOriginal: source.text === original, pauseBlocksRead: bodyBytes === beforeStop,
+        fileUnchanged: fs.readFileSync(file, 'utf8') === bytes,
+        pointersOnly: !JSON.stringify(selfOwner.db.prepare('SELECT * FROM owner_thread_external_sources').all()).includes(original) };
+      payload.ok = Object.values(payload.checks).every(Boolean); payload.modelCalls = 0;
+    } else if (selfTest === 'observer') {
       const [{ OwnerStore }, { WatchStateStore }, { ProjectObserver }] = await Promise.all([
         importEsm('../src/owner-store.mjs'), importEsm('../src/watch/store.mjs'), importEsm('../src/watch/project-observer.mjs')
       ]);
