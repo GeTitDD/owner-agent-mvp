@@ -369,6 +369,8 @@
   "src/knowledge/memory-versions.mjs",
   "src/knowledge/active-memory.mjs",
   "src/knowledge/memory-evidence.mjs",
+  "src/knowledge/memory-desktop.mjs",
+  "tests/memory-desktop.test.mjs",
   "scripts/e2e/desktop-active-memory.mjs",
   "tests/memory-versions.test.mjs",
   "tests/fixtures/memory-version-race-worker.mjs"

@@ -55,6 +55,7 @@
     referenceHash: str(value.referenceHash) || null
   } : null;
   const dreamingOf = value => !isObject(value) ? null : {
+    versionId:str(value.versionId),headRevision:Number.isSafeInteger(value.headRevision)?value.headRevision:0,
     runId: str(value.runId), candidateId: str(value.candidateId), token: str(value.token),
     homeProjectId: str(value.homeProjectId), sessionId: str(value.sessionId), warning: str(value.warning),
     state: str(value.state), status: str(value.status), includeDecided: value.includeDecided === true,
@@ -377,7 +378,7 @@
       lessonId: str(data.lessonId),
       expectedReferenceHash: str(data.expectedReferenceHash),
       ideaId: str(data.ideaId),
-      editKind: ['idea','candidate','feedback','dreaming','dreaming-setup'].includes(data.editKind)?data.editKind:'',
+      editKind: ['idea','candidate','feedback','dreaming','dreaming-setup','dreaming-activation','dreaming-rollback'].includes(data.editKind)?data.editKind:'',
       dreaming: dreamingOf(data.dreaming),
       feedbackIdentity: feedbackIdentityOf(data.feedbackIdentity),
       expectedFeedbackRevision: Number.isSafeInteger(data.expectedFeedbackRevision) && data.expectedFeedbackRevision>=0 ? data.expectedFeedbackRevision : 0,

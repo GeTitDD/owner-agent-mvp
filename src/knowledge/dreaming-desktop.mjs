@@ -2,6 +2,7 @@
 import { canonical, sha256, requireId } from '../utils.mjs';
 import { DreamingStore } from './dreaming-store.mjs';
 import { DreamingRunner } from './dreaming-runner.mjs';
+import { MemoryDesktop } from './memory-desktop.mjs';
 import { MemoryVersions } from './memory-versions.mjs';
 import { createMemoryEvidenceResolver } from './memory-evidence.mjs';
 import { readActiveMemory } from './active-memory.mjs';
@@ -24,6 +25,7 @@ export class DreamingDesktop {
     this.owner = ownerStore; this.personal = personalStore; this.chats = chats; this.getModel = getModel; this.clock = clock; this.onError = onError;
     this.store = new DreamingStore({ personalStore, clock });
     this.versions=new MemoryVersions({personalStore,dreamingStore:this.store,projectExists:id=>Boolean(ownerStore.getProject(id)),resolveEvidence:createMemoryEvidenceResolver({ownerStore}),clock});
+    this.memory=new MemoryDesktop({versions:this.versions,ownerStore});
     this.runner = new DreamingRunner({ store: this.store, cwd, getModel, clock, ...(factory ? { factory } : {}), validateRequest: request => {
       const home = request.contextKey?.split(':')[0];
       check(this.owner.getProject(home) && request.material.projectIds.every(id => this.owner.getProject(id)), '所选项目已移除，未继续整理；请重新选择范围');
@@ -121,17 +123,19 @@ export class DreamingDesktop {
         AND json_extract(d.payload_json,'$.decision') IN ('accepted','rejected'))`}`;
     const total = this.personal.db.prepare(`SELECT COUNT(*) n FROM knowledge_dreaming_candidates c WHERE ${condition}`).get(prefix.length, prefix).n;
     const ids = this.personal.db.prepare(`SELECT c.id FROM knowledge_dreaming_candidates c WHERE ${condition} ORDER BY c.created_at DESC,c.id LIMIT ?`).all(prefix.length, prefix, includeDecided ? 20 : 5);
-    return { text: includeDecided ? '本机整理决定历史；接受的结果仍未启用。' : '整理只产生待人工比较的建议。默认最多显示五条，不需要每日清空；历史决定可随时核对。', blocks: [
+    return { text: includeDecided ? '本机整理决定历史；接受与启用分别记录，请核对当前活跃版本。' : '整理只产生待人工比较的建议。默认最多显示五条，不需要每日清空；历史决定可随时核对。', blocks: [
       { type: 'kv', title: '整理记忆', projectId: context.projectId, rows: [['项目', this.#names([context.projectId])], ['建议', `${total} 条${includeDecided ? '（含已处理）' : '待比较'}；本次显示 ${ids.length} 条`]],
         actions: [{ id: 'dreaming-setup', label: '选择材料开始整理' }, { id: 'dreaming-history', label: includeDecided ? '查看待比较建议' : '查看决定历史' }], dreaming: { includeDecided } },
+      this.memory.entry(context),
       ...runIds.map(row => this.#runView(this.store.getRun(row.id), context).block),
       ...ids.map(row => { const card = this.store.candidate(row.id); return { type: 'kv', title: card.draft.title, projectId: context.projectId,
         dreaming: { candidateId: card.id }, rows: [['类型', kinds[card.draft.kind]], ['决定', decisions[card.decision]], ['建议', card.draft.reason]],
-        actions: [{ id: 'dreaming-compare', label: '比较原文 / 核对决定' }] }; })
+        actions: [{ id: 'dreaming-compare', label: '比较原文 / 核对决定' },...(card.decision==='accepted'?[{id:'dreaming-memory-preview',label:'启用前检查'}]:[])] }; })
     ] };
   }
   async request(action, input = {}) {
     const context = this.#context(input);
+    if(action.startsWith('memory-')){if(['memory-preview','memory-activate'].includes(action))this.#candidate(input.candidateId,context);return this.memory.request(action,input,context);}
     if (action === 'sources') return { page: this.#sources(context, input) };
     if (action === 'overview') return { reply: this.#overview(context, input.includeDecided === true) };
     if (action === 'setup') return { reply: this.#setup(context) };
@@ -193,7 +197,7 @@ export class DreamingDesktop {
       const saved = this.store.decide({ id: card.id, decision: input.decision, expectedHash: input.expectedHash, expectedRevision: input.expectedRevision, edits, actor: 'local-user' });
       return { reply: { text: input.decision === 'accepted' ? '已接受为待启用整理结果；当前知识、原始版本和验证状态未改变。' : '已拒绝本次建议；原记忆和历史版本保留。', blocks: [{ type: 'kv', title: saved.draft.title,
         projectId: context.projectId, dreaming: { candidateId: saved.id }, rows: [['决定', decisions[saved.decision]], ['决定版本', `r${saved.expectedRevision}`], ['启用', '尚未启用'], ['拟议正文', saved.draft.proposal]],
-        actions: [{ id: 'dreaming-compare', label: '核对历史 / 更正决定' }] }] } };
+        actions: [{ id: 'dreaming-compare', label: '核对历史 / 更正决定' },...(saved.decision==='accepted'?[{id:'dreaming-memory-preview',label:'启用前检查'}]:[])] }] } };
     }
     throw Error('未知整理操作');
   }

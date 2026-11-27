@@ -6,6 +6,14 @@
   const request=async(action,context,values={})=>{const bridge=window.companion?.knowledge?.dreaming;if(!bridge)throw Error('整理接口未就绪，请重新打开应用');const result=await bridge({action,...context,...values});if(!result?.ok)throw Error(result?.reason||'整理操作未完成，输入保留');return result;};
   function renderForm(model,form,field){
     const values=model.editValues||{};
+    if(model.editKind==='dreaming-activation'||model.editKind==='dreaming-rollback'){
+      form.append(el('p','block-note',`项目：${model.rows.find(row=>row[0]==='项目')?.[1]||model.projectId}。本次操作只影响后续新提问。`));
+      if(model.editKind==='dreaming-activation')for(const[key,title]of [['reviewedContent','已比较完整原文和拟启用正文'],['conditions','已核对适用条件、例外和未知'],['scope','已核对主项目及本次替代/共存范围']]){
+        const row=el('label','review-field');row.append(el('span','review-field-label',title));const select=el('select','review-input');select.dataset.experienceField=key;
+        for(const[value,label]of [['','尚未核对'],['yes','已核对']]){const option=el('option','',label);option.value=value;select.append(option);}select.value=values[key]||'';row.append(select);form.append(row);
+      }
+      field(model.editKind==='dreaming-activation'?'人工核对说明 · 为什么适合在本项目启用':'回退理由 · 为什么恢复切换前依据','reason',2000,4);return;
+    }
     if(model.editKind==='dreaming'){
       if(model.dreaming?.warning){const warning=el('p','experience-error',model.dreaming.warning);warning.dataset.dreamingWarning='1';warning.setAttribute('role','alert');form.append(warning);}
       form.append(el('p','block-note','完整原文和证据在上方折叠卡中；先展开比较，再核对下方拟议结果。'));
@@ -76,6 +84,12 @@
   async function review({action,card,node,context}){
     if(card.projectId!==context.projectId)throw Error('先切回整理所属项目，当前输入保留');
     await node.experienceDraft?.flush?.();
+    if(action==='dreaming-memory-later')return{label:'稍后核对',reply:{text:'人工说明已保留为本机草稿；没有启用或回退，可从原卡继续核对。',blocks:[]}};
+    if(action==='dreaming-memory-activate'||action==='dreaming-memory-rollback'){
+      const result=await request(action==='dreaming-memory-activate'?'memory-activate':'memory-rollback',context,{candidateId:card.proposalId,expectedHash:card.expectedHash,versionId:card.dreaming?.versionId,headRevision:card.dreaming?.headRevision,values:fieldsOf(node)});
+      try{await node.experienceDraft?.clear?.();}catch{/* 已落盘回执不能被草稿清理故障伪装成失败。 */}
+      return{label:action==='dreaming-memory-activate'?'已明确启用':'已明确回退',reply:result.reply};
+    }
     if(action==='dreaming-later')return{label:'稍后处理',reply:{text:'已保留本机草稿；没有发送资料或保存接受/拒绝决定。可从 /整理记忆 继续。',blocks:[]}};
     if(action==='dreaming-preview'){
       const values=fieldsOf(node);if(values.notBefore){const date=new Date(values.notBefore);if(!Number.isFinite(date.getTime()))throw Error('运行开始时间无效');values.notBefore=date.toISOString();}
@@ -93,7 +107,8 @@
   }
   async function receipt({action,card,context}){
     const value=card.dreaming||{};let name='';const input={};
-    if(action==='dreaming-setup')name='setup';else if(action==='dreaming-history'){name='overview';input.includeDecided=!value.includeDecided;}
+    if(action.startsWith('dreaming-memory-')){name=action.slice('dreaming-'.length);Object.assign(input,{candidateId:value.candidateId,versionId:value.versionId,headRevision:value.headRevision,offset:value.offset||0});}
+    else if(action==='dreaming-setup')name='setup';else if(action==='dreaming-history'){name='overview';input.includeDecided=!value.includeDecided;}
     else if(action==='dreaming-compare'){name='compare';input.candidateId=value.candidateId;}
     else if(action==='dreaming-decisions'){name='decisions';input.candidateId=value.candidateId;input.offset=value.offset||0;}
     else if(['dreaming-status','dreaming-pause','dreaming-resume','dreaming-cancel-run'].includes(action)){name='run';input.runId=value.runId;input.operation=({'dreaming-pause':'pause','dreaming-resume':'resume','dreaming-cancel-run':'cancel'})[action]||'';}

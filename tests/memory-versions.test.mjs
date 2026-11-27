@@ -317,3 +317,11 @@ test('被替代正式知识背后的旧经验不能在召回中重新冒出，�
  assert.equal(readActiveMemory({personalStore:f.personal,projectIds:['a']}).records.some(({kind})=>kind==='lesson'),false);
  f.rollback();const restored=recallAll(f,owner);assert.ok(restored.items.some(row=>row.id===f.first.id));assert.equal(f.personal.listLessons().length,lessons.length);
 });
+
+test('启用创建正文后进程硬退出，重开 SQLite 保留旧活跃版本且可重新启用',{timeout:20000},async t=>{
+ const f=setup(t,{onDisk:true}),plan=f.prepare(),child=raceWorker(t,f.filename,{operation:'activate',crashAt:'after-derived',projectId:'a',candidateId:f.card.id,expectedHash:plan.previewHash,attestation:reviewed});
+ await child.ready;child.child.send('start');await assert.rejects(()=>child.done,/提前退出 74/u);await child.closed;
+ const reopened=new PersonalKnowledgeStore(f.filename);f.cleanups.push(()=>reopened.close());const versions=new MemoryVersions({personalStore:reopened,projectExists:id=>['a','b'].includes(id)});
+ assert.equal(versions.head('a').revision,0);assert.equal(reopened.list().length,4);assert.equal(versions.history('a').length,0);
+ assert.equal(reopened.db.prepare('SELECT COUNT(*) n FROM knowledge_memory_generated').get().n,0);assert.equal(f.activate(plan).headRevision,1);
+});

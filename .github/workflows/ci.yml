@@ -147,14 +147,14 @@ jobs:
         run: npm run e2e:desktop:experience-closed-loop
       - name: Windows asynchronous dreaming and comparison journey
         run: npm run e2e:desktop:dreaming
-      - name: Windows active memory projection integration
-        run: npm run e2e:desktop:active-memory
-      - name: Packaged Windows active memory projection integration
+      - name: Windows active memory activation and rollback journey
+        run: npm run e2e:desktop:memory-activation
+      - name: Packaged Windows active memory activation and rollback journey
         shell: pwsh
         run: |
           $env:OWNER_AGENT_PACKAGED_EXECUTABLE = Join-Path $pwd "dist-companion/win-unpacked/Owner Companion.exe"
-          $env:SHOTS_DIR = ".verify/active-memory-projection-packaged"
-          npm run e2e:desktop:active-memory
+          $env:SHOTS_DIR = ".verify/memory-activation-packaged"
+          npm run e2e:desktop:memory-activation
       - name: Packaged Windows dreaming journey
         shell: pwsh
         run: |
@@ -187,8 +187,8 @@ jobs:
             .verify/experience-closed-loop/
             .verify/dreaming/
             .verify/dreaming-packaged/
-            .verify/active-memory-projection/
-            .verify/active-memory-projection-packaged/
+            .verify/memory-activation/
+            .verify/memory-activation-packaged/
           if-no-files-found: warn
           retention-days: 14
       - name: Monty packaged smoke

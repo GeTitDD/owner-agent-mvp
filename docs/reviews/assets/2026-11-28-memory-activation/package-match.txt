@@ -1,0 +1,13 @@
+{
+  "archive": "dist-companion/mac-arm64/Owner Companion.app/Contents/Resources/app.asar",
+  "sha256": "b5809f50defe401465e3695cd2df514f0f326029b47a48000c88ad4d5db6d074",
+  "matchedProductionFiles": 212,
+  "runtimeFields": [
+    "name",
+    "version",
+    "main",
+    "type",
+    "dependencies"
+  ],
+  "platform": "macOS arm64, unsigned and not notarized"
+}

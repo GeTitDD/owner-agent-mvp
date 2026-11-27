@@ -744,7 +744,7 @@
       input.dataset.experienceField=key;input.value=values[key]||'';input.maxLength=max;
       row.append(input);form.append(row);return row;
     };
-    if(model.editKind==='dreaming'||model.editKind==='dreaming-setup'){
+    if(model.editKind.startsWith('dreaming')){
       window.OwnerShellDreaming.renderForm(model,form,field);
     }else if(model.editKind==='feedback'){
       form.append(el('p','block-note',`提供版本：${model.rows.find(row=>row[0]==='提供版本')?.[1]||'未知'}`));
@@ -788,7 +788,7 @@
     if (model.mode === 'compose') node.dataset.decisionMode = 'compose';
     if (model.editable) node.dataset.decisionEditable = '1';
 
-    const kindLabel = model.kind === 'dreaming' ? '整理建议' : model.kind === 'feedback' ? '复用反馈' : model.kind === 'candidate'
+    const kindLabel = model.editKind==='dreaming-activation'?'启用确认':model.editKind==='dreaming-rollback'?'回退确认':model.kind === 'dreaming' ? '整理建议' : model.kind === 'feedback' ? '复用反馈' : model.kind === 'candidate'
       ? (model.answered ? '已处理' : '待审核')
       : (model.kind === 'decision'
         ? (model.mode === 'compose' ? '记决策' : '决策候选')
@@ -807,7 +807,7 @@
         item.append(el('dd', '', row.slice(1).join(' ')));
         rows.append(item);
       }
-      if(model.editKind){const detail=el('details','experience-source');detail.append(el('summary','',model.editKind==='feedback'?'当轮引用与反馈历史（只读）':'来源、证据与验证状态（只读）'),rows);node.append(detail);}else node.append(rows);
+      if(model.editKind){const detail=el('details','experience-source');detail.append(el('summary','',model.editKind==='feedback'?'当轮引用与反馈历史（只读）':model.editKind==='dreaming-activation'||model.editKind==='dreaming-rollback'?'本次切换范围（只读）':'来源、证据与验证状态（只读）'),rows);node.append(detail);}else node.append(rows);
     }
 
     if (model.answered) {

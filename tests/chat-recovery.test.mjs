@@ -35,3 +35,8 @@ test('缺少原消息时不能盲目重试；只读校验失败不提供继续�
   assert.deepEqual(recovery.normalize({ category: 'readonly-violation', sourceSeq: 4, actions: [{ id: 'retry' }] }).actions, []);
   assert.deepEqual(recovery.normalize({ category: 'question-too-long', sourceSeq: 4 }).actions.map((a) => a.id), ['restore']);
 });
+
+test('活跃记忆读取失败给出本地恢复路径，不误导人修改模型配置',()=>{
+ const card=recovery.normalize({category:'memory-unavailable',sourceSeq:8,projectId:'alpha'});
+ assert.equal(card.title,'当前活跃记忆不可用');assert.deepEqual(card.actions.map(row=>row.id),['retry','restore']);assert.equal(card.actions[0].label,'处理记忆后重试');
+});

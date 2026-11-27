@@ -3571,7 +3571,10 @@ const registerIpc = () => {
       const active = chatTurns.get(turnId);
       if (active?.controller === controller) active.service = service;
       const { recallQueryOf } = await importEsm('../src/knowledge/recall-query.mjs');
-      const memory = await recallFor({ projectId, query: recallQueryOf(question), linkedProjects: input?.linkedProjects });
+      let memory;
+      try{memory=await recallFor({projectId,query:recallQueryOf(question),linkedProjects:input?.linkedProjects});}
+      catch(error){return{ok:false,status:'error',category:'memory-unavailable',projectId,
+        answer:`本轮活跃记忆无法读取：${String(error?.message||'固定来源不可用').slice(0,600)}。尚未向模型发送本轮问题。请从 /整理记忆 核对当前版本或回退，处理后可重试原问题。`};}
       const result = await service.askStream({
         memory,
         project: target,
