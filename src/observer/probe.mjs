@@ -21,11 +21,13 @@ export class ObserverProbeError extends Error {
 const gitEnv = () => ({
   ...process.env,
   GIT_OPTIONAL_LOCKS: '0',
-  GIT_TERMINAL_PROMPT: '0'
+  GIT_TERMINAL_PROMPT: '0',
+  GIT_NO_LAZY_FETCH: '1'
 });
 
 // 固定参数向量 + 只读全局选项；返回 stdout（保留原始换行，由调用方 trim）。
-const runGit = (gitBin, root, args) => execFileSync(gitBin, ['--no-optional-locks', '-C', root, ...args], {
+// 查询也须禁用仓库指定的 fsmonitor，避免读取状态变成执行来源代码。
+const runGit = (gitBin, root, args) => execFileSync(gitBin, ['--no-optional-locks', '-c', 'core.fsmonitor=false', '-C', root, ...args], {
   encoding: 'utf8',
   stdio: ['ignore', 'pipe', 'pipe'],
   timeout: GIT_TIMEOUT_MS,

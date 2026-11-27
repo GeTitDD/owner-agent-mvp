@@ -30,7 +30,8 @@ const FIELD = '\x1f';
 const gitEnv = () => ({
   ...process.env,
   GIT_OPTIONAL_LOCKS: '0',
-  GIT_TERMINAL_PROMPT: '0'
+  GIT_TERMINAL_PROMPT: '0',
+  GIT_NO_LAZY_FETCH: '1'
 });
 
 /**
@@ -42,7 +43,7 @@ const gitEnv = () => ({
  */
 export const defaultGitRunner = ({ root, args }) => execFileSync(
   'git',
-  ['--no-optional-locks', '-C', root, ...args],
+  ['--no-optional-locks', '-c', 'core.fsmonitor=false', '-C', root, ...args],
   {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'pipe'],
@@ -83,7 +84,7 @@ const commitsOf = (output, sinceMs) => String(output ?? '')
  *   deps?:{git?:({root:string,args:string[]})=>string}} [options]
  * @returns {Promise<object>} 统一结果形状（见 collect-result.mjs）
  */
-export async function collectProject(target, { since = null, now = new Date(), deps = {} } = {}) {
+export async function collectProject(target, { since = null, now = new Date(), deps = {}, includeCount = false } = {}) {
   const { type, ref, projectId, root } = normalizeWatchTarget(target);
   if (type !== 'project') {
     throw new WatchTargetError(`项目采集器只接受 project 对象，收到 ${type}`, 'target-type-mismatch');
@@ -148,8 +149,9 @@ export async function collectProject(target, { since = null, now = new Date(), d
     });
   }
   // 只看有无：porcelain 有一行就是脏，行里的路径与状态码都不带出去。
-  const dirty = String(status.out ?? '').split(/\r?\n/u).some((line) => line.trim() !== '');
-  items.push({ kind: 'workingTree', dirty });
+  const count = String(status.out ?? '').split(/\r?\n/u).filter((line) => line.trim() !== '').length;
+  const dirty = count > 0;
+  items.push({ kind: 'workingTree', dirty, ...(includeCount ? { count } : {}) });
 
   return okResult({ type, ref, items, now });
 }

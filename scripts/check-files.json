@@ -319,5 +319,8 @@
   "desktop/shell-appearance.cjs",
   "scripts/e2e/desktop-appearance.mjs",
   "tests/appearance.test.mjs",
-  "tests/petdex-assets.test.mjs"
+  "tests/petdex-assets.test.mjs",
+  "src/watch/project-observer.mjs",
+  "tests/project-observer.test.mjs",
+  "scripts/e2e/desktop-project-observer.mjs"
 ]

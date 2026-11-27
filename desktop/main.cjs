@@ -54,6 +54,11 @@ let workbench = null;
 let mobileServer = null;
 let worker = null;
 let workerTimer = null;
+let projectObserver = null;
+let projectWatchStore = null;
+// 桌面授权随应用数据目录隔离；验收与多配置实例不能误用个人观察权限。
+const projectWatchDirectory = () => path.resolve(String(process.env.OWNER_AGENT_WATCH_DIR ?? '').trim()
+  || path.join(app.getPath('userData'), 'watch'));
 let baseUrl = '';
 let workbenchUrl = '';
 let readToken = '';
@@ -274,14 +279,7 @@ const configBoxFacts = async () => {
     // 同上：拿不到就按未配置。
   }
 
-  // 监控状态库的默认位置由 src/watch/store.mjs 决定（OWNER_AGENT_WATCH_DIR 可改指）。
-  let watchDir = path.join(os.homedir(), '.owner-agent', 'watch');
-  try {
-    const watchStore = await importEsm('../src/watch/store.mjs');
-    watchDir = watchStore.defaultWatchDir();
-  } catch {
-    // 用上面那份默认路径兜底，与 store.mjs 的默认一致。
-  }
+  const watchDir = projectWatchDirectory();
 
   return {
     paths: {
@@ -745,6 +743,16 @@ async function startServices() {
   } catch (error) {
     logError('mobile-server', error);
   }
+
+  // 自动观察只处理逐个开启的项目，不读取会话正文，也不触发旧自动提炼链。
+  try {
+    const { WatchStateStore } = await importEsm('../src/watch/store.mjs');
+    const { ProjectObserver } = await importEsm('../src/watch/project-observer.mjs');
+    projectWatchStore = new WatchStateStore({ dir: projectWatchDirectory() });
+    projectObserver = new ProjectObserver({ ownerStore: store, watchStore: projectWatchStore,
+      onError: (error) => logError('project-observer', error) });
+    projectObserver.start();
+  } catch (error) { logError('project-observer.start', error); }
 
   // 常驻 Worker：批准后的步骤自动推进；没有批准对象时保持空闲。
   workerTimer = setInterval(() => {
@@ -1736,10 +1744,14 @@ const knowledgeDetail = ({ id } = {}) => {
    * 单个项目的未读预览：只读水位，读不到 git / 观察员事件的那一类记 null（未知），
    * 绝不写成 0。定位屏刷新与行内「标记已读」共用这一份口径。
    */
-  const attentionOfProject = async ({ id, root, locate, sinceModule, probe }) => {
+  const attentionOfProject = async ({ id, root, locate, sinceModule, probe, cachedOnly = false }) => {
     let commits = null;
     let dirty = null;
-    if (root) {
+    const observed = cachedOnly ? projectObserver?.status(id) : null;
+    const snapshot = ['ready', 'running'].includes(observed?.state)
+      && Date.now() - Date.parse(observed.lastSuccessAt) <= observed.intervalMs * 3 ? observed.snapshot : null;
+    if (snapshot) commits = snapshot.commits;
+    if (root && !cachedOnly) {
       try {
         commits = probe.readCommitList({ root, limit: 50 });
         const working = probe.readWorkingTreeChanges({ root });
@@ -1762,6 +1774,12 @@ const knowledgeDetail = ({ id } = {}) => {
           dirty,
           events: observerEventsFor(id)
         });
+        // 背景快照只保存计数，不伪造文件清单；具体文件仍由显式 /变化 查询。
+        if (snapshot && snapshot.dirtyCount !== null) {
+          preview.view.counts.dirty = snapshot.dirtyCount;
+          preview.view.probes.dirty = { ok: true };
+          preview.view.unknownText = '部分来源或已读边界未知，请查看变化详情。';
+        }
         unread = locate.unreadCountsOf(preview.view);
         lastReadAt = preview.lastReadAt;
       } catch (error) {
@@ -1780,7 +1798,8 @@ const knowledgeDetail = ({ id } = {}) => {
    *   那几类计数是 null，界面显示「未知」。
    * - 一个项目读不到不能拖垮整屏：逐项兜底，项目行照常保留。
    */
-  const locateAttentionFor = async () => {
+  const locateAttentionCache = new Map();
+  const locateAttentionFor = async ({ cachedOnly = false } = {}) => {
     const projects = (store?.listProjects() ?? [])
       .map((project) => ({
         id: String(project.id ?? ''),
@@ -1818,9 +1837,11 @@ const knowledgeDetail = ({ id } = {}) => {
 
     const attention = {};
     for (const project of projects) {
-      const { unread, lastReadAt } = await attentionOfProject({
-        id: project.id, root: project.root, locate, sinceModule, probe
-      });
+      const observed = cachedOnly ? projectObserver?.status(project.id) : null;
+      const { unread, lastReadAt } = cachedOnly && !observed?.enabled && locateAttentionCache.has(project.id)
+        ? locateAttentionCache.get(project.id)
+        : await attentionOfProject({ id: project.id, root: project.root, locate, sinceModule, probe, cachedOnly });
+      locateAttentionCache.set(project.id, { unread, lastReadAt });
       attention[project.id] = {
         unread,
         lastReadAt,
@@ -3593,9 +3614,35 @@ const registerIpc = () => {
 
   // #139 定位屏（只读）：不选项目时的项目行。
   // 读水位、git 与观察员事件，但不推进水位、不扫描、不写任何项目；切换项目走原有的会话视图通道。
-  ipcMain.handle('companion:locate-attention', async (event) => {
+  ipcMain.handle('companion:locate-attention', async (event, input) => {
     if (!fromCompanion(event)) throw new Error('Unauthorized');
-    return locateAttentionFor();
+    return locateAttentionFor({ cachedOnly: input?.cachedOnly === true });
+  });
+
+  // 观察授权与采集分别走受控通道；只读轮询只读持久状态，不运行 Git。
+  const observationView = () => ({
+    available: Boolean(projectObserver),
+    projects: (projectObserver?.list() ?? []).map((row) => ({ ...row,
+      sessions: requireChatSessions().listSessions({ projectId: row.projectId }).slice(0, 3)
+        .map((session) => ({ id: session.id, title: session.title, updatedAt: session.updatedAt }))
+    }))
+  });
+  ipcMain.handle('companion:observation-status', async (event) => {
+    if (!fromCompanion(event)) throw new Error('Unauthorized');
+    return observationView();
+  });
+  ipcMain.handle('companion:observation-configure', async (event, input) => {
+    if (!fromCompanion(event)) throw new Error('Unauthorized');
+    if (!projectObserver) throw new Error('自动观察尚未就绪，请重启应用后重试');
+    projectObserver.configure(String(input?.projectId ?? ''), input?.enabled);
+    return observationView();
+  });
+  ipcMain.handle('companion:observation-retry', async (event, input) => {
+    if (!fromCompanion(event)) throw new Error('Unauthorized');
+    const id = String(input?.projectId ?? '');
+    if (!projectObserver?.status(id)?.enabled) throw new Error('请先开启这个项目的自动观察');
+    await projectObserver.scan(id);
+    return observationView();
   });
 
   // #140 行内「标记已读」：显式动作，只把这一个项目的水位推到当下并返回刷新后的定位屏。
@@ -5465,6 +5512,7 @@ app.on('before-quit', (event) => {
     return;
   }
   quitting = true;
+  projectObserver?.stop();
   if (dragTimer) clearInterval(dragTimer);
   if (workerTimer) clearInterval(workerTimer);
   saveConfig();
@@ -5481,5 +5529,6 @@ app.on('will-quit', () => {
   try { if (workbench) void workbench.close(); } catch { /* best effort */ }
   try { if (sidecar) void sidecar.close(); } catch { /* best effort */ }
   try { personalStore?.close(); } catch { /* best effort */ }
+  try { projectWatchStore?.close(); } catch { /* best effort */ }
   try { store?.close(); } catch { /* best effort */ }
 });

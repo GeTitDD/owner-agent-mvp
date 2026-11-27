@@ -406,15 +406,16 @@ export class WatchStateStore {
       `SELECT seq,target_key,target_type,kind,ref,at,detail FROM ${WATCH_TABLES.changes} WHERE seq=?`
     );
     const appended = [];
-    this.db.exec('BEGIN IMMEDIATE');
+    // 心跳可以参加观察器的外层事务；保存点让队列、水位和快照一起提交。
+    this.db.exec('SAVEPOINT watch_append_changes');
     try {
       for (const row of prepared) {
         const result = insert.run(key, type, row.kind, row.ref, row.at, row.detail, key, row.kind, row.ref, row.at);
         if (Number(result.changes) > 0) appended.push(changeRowOf(read.get(result.lastInsertRowid)));
       }
-      this.db.exec('COMMIT');
+      this.db.exec('RELEASE watch_append_changes');
     } catch (error) {
-      this.db.exec('ROLLBACK');
+      this.db.exec('ROLLBACK TO watch_append_changes; RELEASE watch_append_changes');
       throw error;
     }
     return appended;

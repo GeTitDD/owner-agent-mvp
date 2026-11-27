@@ -34,6 +34,11 @@
     const projectStore = window.companion?.cardProjects ?? null;
     // #139：定位屏只读取数；切换项目仍走会话的 view 通道，不经过这里。
     const locateStore = window.companion?.locate ?? null;
+    const observationApi = window.companion?.observation ?? null;
+    let observationData = null;
+    const observationBusy = new Set();
+    let observationLoading = false;
+    const observationErrors = new Map();
     // 写范围判定来自 card-scope-host.mjs（模块脚本晚于本脚本），挂载前用静态兜底文案。
     let scopeApi = window.OwnerCardScope ?? null;
 
@@ -367,8 +372,106 @@
       const meta = el('p', 'locate-meta', row.lastReadLabel);
       const decision = el('p', 'locate-decision', row.decisionLabel);
       if (row.latestDecision?.reason) decision.append(el('span', 'locate-decision-reason', `理由：${row.latestDecision.reason}`));
-      item.append(head, counts, meta, decision);
+      const observation = el('div', 'project-observation');
+      observation.dataset.observationProject = row.projectId;
+      item.append(head, counts, meta, decision, observation);
       return item;
+    };
+
+    const observationTime = (at) => at ? new Date(at).toLocaleString('zh-CN', { hour12: false }) : '尚未成功采集';
+    const renderObservation = () => {
+      if (!observationApi || !observationData) return;
+      const states = { off: '自动观察未开启', paused: '已暂停观察', waiting: '等待首次采集', running: '正在只读采集…',
+        ready: '自动观察中', error: '本次采集失败', unavailable: '观察位置不可用', stale: '资料已过期，等待更新' };
+      for (const node of locateList.querySelectorAll('[data-observation-project]')) {
+        const row = observationData.projects?.find((p) => p.projectId === node.dataset.observationProject);
+        const localError = observationErrors.get(node.dataset.observationProject) || '';
+        const key = JSON.stringify([row, observationBusy.has(node.dataset.observationProject), localError]);
+        if (node.__observationKey === key) continue;
+        node.__observationKey = key;
+        const opened = node.querySelector('details')?.open;
+        const focused = node.contains(document.activeElement) ? document.activeElement.dataset.observeAction : '';
+        const focusedSession = node.contains(document.activeElement) ? document.activeElement.dataset.observeSession : '';
+        const summaryFocused = document.activeElement === node.querySelector('summary');
+        node.replaceChildren();
+        if (!row) { node.append(el('p', 'observation-status', '自动观察不可用，请重启应用后重试。')); continue; }
+        node.dataset.state = row.state;
+        const bar = el('div', 'observation-bar');
+        const status = el('span', 'observation-status', states[row.state] || '观察状态未知');
+        status.setAttribute('role', 'status');
+        const action = el('button', 'observation-action', row.enabled ? '暂停' : row.state === 'paused' ? '恢复观察' : '开启自动观察');
+        action.type = 'button'; action.dataset.observeAction = row.enabled ? 'pause' : 'enable';
+        action.disabled = !row.enabled && observationBusy.has(row.projectId);
+        action.setAttribute('aria-label', `${action.textContent}：${locateData?.projects?.find((p) => p.projectId === row.projectId)?.name ?? row.projectId}`);
+        bar.append(status, action);
+        if (row.enabled && row.state !== 'unavailable') {
+          const retry = el('button', 'observation-action', row.state === 'error' ? '重试采集' : '立即检查');
+          retry.type = 'button'; retry.dataset.observeAction = 'retry';
+          retry.disabled = observationBusy.has(row.projectId) || row.state === 'running';
+          bar.append(retry);
+        }
+        node.append(bar);
+        if (!row.enabled) node.append(el('p', 'observation-scope', '开启后每分钟读取本地 Git 分支、提交标题、工作区状态与文件计数。不读源码与会话正文、不联网；退出应用即停止。'));
+        if (row.error || localError) { const error = el('p', 'observation-error', localError || row.error); error.setAttribute('role', 'alert'); node.append(error); }
+        if (row.lastSuccessAt) node.append(el('p', 'observation-freshness', `上次成功：${observationTime(row.lastSuccessAt)}${row.state === 'error' || row.state === 'paused' || row.state === 'stale' ? ' · 以下是当时的资料' : ''}`));
+        if (row.snapshot) {
+          const facts = el('p', 'observation-facts', `分支 ${row.snapshot.branch || '未知'} · ${row.snapshot.dirty ? '有未提交改动' : '工作区干净'}`);
+          const last = row.snapshot.commits[0];
+          if (last) facts.append(el('span', 'observation-quote', `最近提交原文：${last.subject}（${last.sha.slice(0, 8)}）`));
+          else facts.append(el('span', 'observation-quote', 'Git 中尚无提交。'));
+          node.append(facts);
+        }
+        const details = el('details', 'observation-details'); details.open = Boolean(opened);
+        const summary = el('summary', '', '恢复线索与读取范围');
+        details.append(summary);
+        if (row.sessions?.length) {
+          details.append(el('p', 'observation-scope', '最近本应用会话（标题是线索，不代表工作已完成）：'));
+          for (const session of row.sessions) {
+            const button = el('button', 'observation-session', session.title || '未命名会话');
+            button.type = 'button'; button.dataset.observeSession = session.id;
+            button.title = `恢复这个项目的会话 · ${observationTime(session.updatedAt)}`;
+            details.append(button);
+          }
+        } else details.append(el('p', 'observation-scope', '这个项目尚无本应用会话；可以从项目名进入。'));
+        details.append(el('p', 'observation-scope', row.coverage), el('p', 'observation-scope', row.unknowns),
+          el('p', 'observation-scope', '首次采集建立基线；分钟采样不保证捕获瞬时变化。持续未提交状态的内部编辑不逐条计数。'));
+        node.append(details);
+        if (summaryFocused) summary.focus({ preventScroll: true });
+        else if (focused) (node.querySelector(`[data-observe-action="${focused}"]`)
+          || node.querySelector('[data-observe-action="enable"], [data-observe-action="pause"]'))?.focus({ preventScroll: true });
+        else if (focusedSession) node.querySelector(`[data-observe-session="${focusedSession}"]`)?.focus({ preventScroll: true });
+      }
+    };
+
+    const loadObservation = async ({ force = false } = {}) => {
+      if (!observationApi || observationLoading || viewProjectId || (!force && document.hidden)) return;
+      observationLoading = true;
+      try {
+        observationData = await observationApi.status();
+        if (!viewProjectId && locateData && !locateBusy && !locateOpening) {
+          const view = await locateStore.attention({ cachedOnly: true });
+          if (!viewProjectId && JSON.stringify(view?.projects) !== JSON.stringify(locateData.projects)) {
+            locateData = view; renderLocate();
+          }
+        }
+        renderObservation();
+      }
+      catch (error) {
+        for (const node of locateList.querySelectorAll('[data-observation-project]')) {
+          node.__observationKey = ''; node.dataset.state = 'error';
+          node.replaceChildren(el('p', 'observation-error', `无法读取观察状态：${error?.message ?? error}。点定位屏刷新重试。`));
+        }
+      } finally { observationLoading = false; }
+    };
+
+    const changeObservation = async (projectId, action) => {
+      if (!observationApi || (observationBusy.has(projectId) && action !== 'pause')) return;
+      observationBusy.add(projectId); observationErrors.delete(projectId); renderObservation();
+      try {
+        observationData = await (action === 'retry' ? observationApi.retry({ projectId })
+          : observationApi.configure({ projectId, enabled: action === 'enable' }));
+      } catch (error) { observationErrors.set(projectId, String(error?.message ?? error)); }
+      finally { observationBusy.delete(projectId); renderObservation(); }
     };
 
     /**
@@ -394,7 +497,25 @@
         locateEmpty.hidden = true;
         return;
       }
+      const opened = new Set([...locateList.querySelectorAll('.project-observation details[open]')]
+        .map((node) => node.closest('[data-observation-project]').dataset.observationProject));
+      const focused = document.activeElement;
+      const focusedProject = focused?.closest?.('[data-project]')?.dataset.project
+        || focused?.closest?.('[data-observation-project]')?.dataset.observationProject;
+      const focusKey = focused?.dataset?.observeAction ? `[data-observe-action="${focused.dataset.observeAction}"]`
+        : focused?.dataset?.observeSession ? `[data-observe-session="${focused.dataset.observeSession}"]`
+          : focused?.dataset?.locateIntent ? `[data-locate-intent="${focused.dataset.locateIntent}"]`
+            : focused?.dataset?.markRead ? '[data-mark-read]' : focused?.tagName === 'SUMMARY' ? 'summary' : null;
       locateList.replaceChildren(...(locateData.projects ?? []).map(renderLocateRow));
+      renderObservation();
+      for (const node of locateList.querySelectorAll('[data-observation-project]')) {
+        if (opened.has(node.dataset.observationProject) && node.querySelector('details')) node.querySelector('details').open = true;
+      }
+      if (focusedProject && focusKey) {
+        const row = locateList.querySelector(`.locate-row[data-project="${focusedProject}"]`);
+        (row?.querySelector(focusKey) || (focused?.dataset?.observeAction
+          ? row?.querySelector('[data-observe-action="enable"], [data-observe-action="pause"]') : null))?.focus({ preventScroll: true });
+      }
       const empty = locateData.empty;
       locateEmpty.hidden = !empty || first;
       locateEmpty.textContent = empty ? `${empty.title}：${empty.detail}` : '';
@@ -421,6 +542,7 @@
         locateBusy = false;
       }
       renderLocate();
+      void loadObservation({ force: true });
     };
 
     /**
@@ -966,6 +1088,13 @@
 
     // 定位屏恢复项目独立会话；只有明确点击变化或标记已读才推进水位。
     locateList.addEventListener('click', (event) => {
+      const observe = event.target.closest?.('[data-observe-action]');
+      if (observe) {
+        void changeObservation(observe.closest('[data-observation-project]').dataset.observationProject, observe.dataset.observeAction);
+        return;
+      }
+      const session = event.target.closest?.('[data-observe-session]');
+      if (session) { void report('恢复会话', () => selectSession(session.dataset.observeSession)); return; }
       const mark = event.target.closest?.('button[data-mark-read]');
       if (mark) {
         void markLocateRead(mark.dataset.markRead ?? '');
@@ -989,6 +1118,10 @@
       locateReceipt = '';
       void loadLocate();
     });
+    // 仅轮询已保存的观察状态；这里不会触发 Git、提炼或已读推进。
+    const observationTimer = setInterval(() => void loadObservation(), 5000);
+    window.addEventListener('beforeunload', () => clearInterval(observationTimer), { once: true });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) void loadObservation(); });
 
     // 判定模块晚于本脚本：挂载后补画写范围这一格（与旧面板读 write-gate 同一套时序，钩子仍叫 card-scope）。
     window.addEventListener('owner-card-scope-ready', () => {

@@ -1986,6 +1986,42 @@ button.session-name { cursor: pointer; }
 }
 .locate-decision-reason { display: block; margin-top: 2px; }
 
+/* 来源与新鲜度就地展示，长中文与来源原文换行，不把事实隐藏在省略号里。 */
+.project-observation {
+  margin-top: 8px;
+  padding-top: 7px;
+  border-top: 1px solid var(--line-soft);
+  min-width: 0;
+  color: var(--muted);
+  font-size: 10.5px;
+  overflow-wrap: anywhere;
+}
+.observation-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.observation-status { margin-right: auto; }
+.observation-action {
+  border: 1px solid var(--line); border-radius: 6px; padding: 4px 7px;
+  background: var(--panel); color: var(--text); font: inherit; cursor: pointer;
+}
+.observation-action:disabled { opacity: .5; cursor: default; }
+.observation-action:focus-visible, .observation-session:focus-visible, .observation-details summary:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px;
+}
+.observation-action:hover:not(:disabled) { border-color: var(--accent); }
+.observation-scope, .observation-freshness, .observation-facts, .observation-error { margin: 6px 0 0; line-height: 1.6; }
+.observation-facts { color: var(--text); }
+.observation-quote { display: block; margin-top: 3px; }
+.observation-error, .project-observation[data-state="stale"] .observation-status { color: var(--warn); }
+.observation-details { margin-top: 7px; }
+.observation-details summary { cursor: pointer; width: fit-content; max-width: 100%; }
+.observation-session {
+  display: block; width: 100%; text-align: left; margin-top: 4px; border: 0; padding: 4px 0;
+  background: transparent; color: var(--text); font: inherit; cursor: pointer; overflow-wrap: anywhere;
+}
+.observation-session:hover { text-decoration: underline; }
+.locate-row:has(.project-observation[data-state="ready"]),
+.locate-row:has(.project-observation[data-state="error"]),
+.locate-row:has(.project-observation[data-state="unavailable"]) { opacity: 1; }
+
 /* ── #107 切项目确认：四条后果 + 两个出口 ────────────────────────── */
 .confirm-backdrop {
   position: fixed;

@@ -94,7 +94,8 @@
     "e2e:desktop:evidence-quality": "node scripts/e2e/desktop-evidence-quality.mjs",
     "e2e:desktop:github-project": "node scripts/e2e/desktop-github-project.mjs",
     "e2e:desktop:appearance": "node scripts/e2e/desktop-appearance.mjs",
-    "assets:petdex": "python3 scripts/import-petdex.py"
+    "assets:petdex": "python3 scripts/import-petdex.py",
+    "e2e:desktop:project-observer": "node scripts/e2e/desktop-project-observer.mjs"
   },
   "main": "desktop/main.cjs",
   "build": {
