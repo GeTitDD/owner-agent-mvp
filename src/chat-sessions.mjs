@@ -11,6 +11,7 @@
 // - 删除会话只动自己与消息，项目数据不受影响；#106 的软删除只写 deleted_at，
 //   记录与消息都留着，按 id 能找回。
 import { randomUUID } from 'node:crypto';
+import { parseOwnWriteCommand } from './own-write.mjs';
 
 /** 会话标题上限：面板一行能放下，也能从首个问题自动截取。 */
 export const CHAT_TITLE_MAX = 60;
@@ -636,7 +637,10 @@ export class ChatSessionStore {
     `).all(...(before ? [key, before, safeLimit] : [key, safeLimit]));
     return rows.reverse().map((row) => ({
       role: row.role,
-      text: String(row.text ?? '').slice(0, 600)
+      // 本机记录许可不等于模型外发许可；预览/原文块也不进入这条仅文本投影。
+      text: row.role === 'user' && parseOwnWriteCommand(row.text)
+        ? '/记灵感（原文仅本机记录；未纳入对话上下文）'
+        : String(row.text ?? '').slice(0, 600)
     }));
   }
 }

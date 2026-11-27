@@ -243,7 +243,8 @@
       .filter((action) => action.id && action.label)
       .slice(0, 2),
     // 动作要能找回那条灵感：id 写在块上，点击时不必从「结果」文案里解析。
-    ideaId: str(data.ideaId)
+    ideaId: str(data.ideaId),
+    materialToken: str(data.materialToken), sourceRecordId: str(data.sourceRecordId), projectId: str(data.projectId), lessonId: str(data.lessonId)
   });
 
   const normalizeCode = (data) => {

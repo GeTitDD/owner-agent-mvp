@@ -1064,6 +1064,51 @@
       }
     });
 
+    // 资料预览、外发确认与原文核对复用回执卡；操作绑定原会话，异步切换不串入当前会话。
+    const materialReceiptActions = new Set();
+    const actMaterialReceipt = async ({ button, block, target, blockIndex, sessionId }) => {
+      const action = button.dataset.receiptAction;
+      if (!['preview-extraction', 'confirm-extraction', 'cancel-extraction', 'open-extraction-source'].includes(action)) return false;
+      const projectId = String(ctx.ui.header.viewProjectId?.() || '');
+      if (!projectId || (block.projectId && block.projectId !== projectId)) { notify('请先切回这张卡的来源项目，再核对或确认。', 'warn'); return true; }
+      const key = `${sessionId}:${target.seq}:${blockIndex}`;
+      if (materialReceiptActions.has(key)) return true;
+      materialReceiptActions.add(key); button.disabled = true;
+      const append = async reply => {
+        await store.append({ id: sessionId, role: 'assistant', text: reply.text, blocks: reply.blocks || [] });
+        if (currentId() === sessionId) await ctx.refreshThread();
+      };
+      const answered = async label => {
+        if (Number.isInteger(target.seq)) await store.answers({ id: sessionId, seq: target.seq, answers: { ...(target.answers || {}), [blockIndex]: label } });
+      };
+      try {
+        const bridge = window.companion?.knowledge;
+        if (action === 'preview-extraction') {
+          const preview = await bridge.materialPreview({ projectId, ideaId: block.ideaId });
+          await append(window.OwnerShellCompose.materialPreviewReply(preview));
+        } else if (action === 'confirm-extraction') {
+          const result = await ctx.ui.compose.extractMaterial({ projectId, ideaId: block.ideaId, token: block.materialToken });
+          if (result !== false && result !== undefined) { await answered('已使用本次确认；重试需重新预览'); if (currentId() === sessionId) await ctx.refreshThread(); }
+        } else if (action === 'cancel-extraction') {
+          const result = await bridge.materialCancel({ projectId, token: block.materialToken });
+          if (!result.ok) throw Error(result.reason);
+          await answered('已取消，资料未发送');
+          await append({ text: '已取消本次预览，未调用模型，也没有写入经验。可回到原始回执重新选择。' });
+        } else {
+          const source = await bridge.materialSource({ projectId, lessonId: block.lessonId, sourceRecordId: block.sourceRecordId });
+          if (!source.ok) throw Error(source.reason);
+          await append({ text: source.matches ? '当前原文与提炼时的完整来源版本一致。人工原文不等于独立运行证据。' : '原文已变化：下方是当前版本，不能当作提炼时的旧来源。原经验及当时的节选仍保留。', blocks: [
+            { type: 'kv', title: '原文版本核对', rows: [['提炼时 SHA-256', source.expectedHash], ['当前 SHA-256', source.currentHash]] },
+            { type: 'kv', title: source.matches ? '原始工作记录' : '当前工作记录（已变化）', rows: [['原文', source.original]] },
+            ...(!source.matches ? [{ type: 'kv', title: '提炼时保留的引用节选', rows: source.evidence.map(row => [row.ref, row.excerpt]) }] : [])
+          ] });
+        }
+      } catch (error) {
+        await append({ text: `没有完成这次操作：${error?.message || error}。原始资料与输入仍保留。` });
+      } finally { materialReceiptActions.delete(key); if (button.isConnected) button.disabled = false; }
+      return true;
+    };
+
     /**
      * 灵感回执上的「提升为 Lesson」（#137）：把这条灵感提升成当前项目的一条经验，
      * 随后把普通的经验卡追加进流里，人可以继续「提升为候选」。
@@ -1082,9 +1127,10 @@
       const target = messages[messageIndex];
       const block = target?.blocks?.[blockIndex];
       const ideaId = String(cardNode.dataset.ideaId || block?.ideaId || '');
-      if (!target || !block || !ideaId) return;
+      if (!target || !block) return;
       if (target.answers?.[blockIndex] !== undefined) return;
-      if ((button.dataset.receiptAction ?? '') !== 'promote-lesson') return;
+      if (await actMaterialReceipt({ button, block, target, blockIndex, sessionId })) return;
+      if (!ideaId || (button.dataset.receiptAction ?? '') !== 'promote-lesson') return;
 
       let answerLabel = '';
       let reply = { text: '', blocks: [] };

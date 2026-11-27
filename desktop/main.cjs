@@ -1158,7 +1158,7 @@ const lessonListItem = (lesson) => ({
   countermeasure: lesson.countermeasure ?? '',
   applicability: lesson.applicability ?? [], exceptions: lesson.exceptions ?? [],
   facts: lesson.facts ?? [], inferences: lesson.inferences ?? [], unknowns: lesson.unknowns ?? [],
-  extractions: lesson.extractions ?? [],
+  extractions: lesson.extractions ?? [], sourceRecord: lesson.sourceRecord ?? {},
   scopeLayer: lesson.scope?.layer === 'domain' ? 'domain' : 'project',
   projectId: lesson.scope?.projectId ?? lesson.projectId ?? null,
   verificationStatus: lesson.verificationStatus ?? 'inferred',
@@ -4438,6 +4438,31 @@ const registerIpc = () => {
   });
 
   const distillTurns = new Map();
+  let materialPreviews;
+  const materialService = async () => {
+    if (!materialPreviews) {
+      const { IdeaExtractionPreviews } = await importEsm('../src/knowledge-loop/idea-extraction.mjs');
+      materialPreviews ??= new IdeaExtractionPreviews({ ownerStore: store });
+    }
+    return materialPreviews;
+  };
+  ipcMain.handle('companion:distill-material-preview', async (event, input) => {
+    if (!fromCompanion(event)) throw new Error('Unauthorized');
+    try { return (await materialService()).preview({ projectId: String(input?.projectId || ''), ideaId: String(input?.ideaId || ''), model: config.model || '' }); }
+    catch (error) { return { ok: false, reason: error.message }; }
+  });
+  ipcMain.handle('companion:distill-material-cancel', async (event, input) => {
+    if (!fromCompanion(event)) throw new Error('Unauthorized');
+    try { return (await materialService()).cancel({ projectId: String(input?.projectId || ''), token: input?.token }); }
+    catch (error) { return { ok: false, reason: error.message }; }
+  });
+  ipcMain.handle('companion:distill-material-source', async (event, input) => {
+    if (!fromCompanion(event)) throw new Error('Unauthorized');
+    try {
+      const { openIdeaExtractionSource } = await importEsm('../src/knowledge-loop/idea-extraction.mjs');
+      return openIdeaExtractionSource({ ownerStore: store, personalStore, projectId: String(input?.projectId || ''), lessonId: String(input?.lessonId || ''), sourceRecordId: String(input?.sourceRecordId || '') });
+    } catch (error) { return { ok: false, reason: error.message }; }
+  });
   const distillProject = input => {
     const projectId = String(input?.projectId ?? '').trim();
     return projectId ? (store?.listProjects?.() ?? []).find(item => item.id === projectId) : null;
@@ -4479,10 +4504,30 @@ const registerIpc = () => {
       if (!distiller) return { ok: false, reason: '知识库未就绪' };
       const limit = Math.min(20, Math.max(1, Math.floor(Number(input?.limit) || 5)));
       if (controller.signal.aborted) return { ok: true, canceled: true, attempted: 0, created: 0, pending: distiller.queue({ projectId }).total, lessons: [], failed: [] };
-      if (!distiller.queue({ projectId }).total) return { ok: true, attempted: 0, created: 0, pending: 0, lessons: [], failed: [] };
+      const selectedMaterial = input?.materialToken !== undefined;
+      if (!selectedMaterial && !distiller.queue({ projectId }).total) return { ok: true, attempted: 0, created: 0, pending: 0, lessons: [], failed: [] };
       if (!config.model) return { ok: false, reason: '尚未配置模型，请先在设置中选择模型；未完成记录仍待提炼' };
       if (input?.expectedModel && input.expectedModel !== config.model) return { ok: false, reason: '模型设置已变化，请重新预览后提炼' };
       const { createLessonExtractor } = await importEsm('../src/knowledge-loop/distill-extractor.mjs');
+      if (selectedMaterial) {
+        const service = await materialService();
+        const picked = service.prepare({ projectId, token: input.materialToken, confirmed: input.confirmed, model: config.model });
+        const { readIdeaExtractionSource } = await importEsm('../src/knowledge-loop/idea-extraction.mjs');
+        const read = () => readIdeaExtractionSource({ ownerStore: store, projectId, ideaId: picked.source.ideaId });
+        const sourceEvidence = new WeakMap([[picked.record, picked.evidence]]);
+        selectedSkill = picked.selectedSkill;
+        extractor = createLessonExtractor({ model: config.model, cwd: project.root, signal: controller.signal,
+          expectedVersion: selectedSkill.version, expectedPolicyVersion: selectedSkill.policyVersion });
+        const outcome = await distiller.distillRecord(picked.record, { signal: controller.signal, extractor: data => extractor.extract(data),
+          currentRecord: () => { const latest = read(); sourceEvidence.set(latest.record, latest.evidence); return latest.record; },
+          evidenceFor: record => sourceEvidence.get(record) });
+        return { ok: true, selectedSkill, projectId, materialSource: picked.source, canceled: controller.signal.aborted,
+          attempted: 1, created: outcome.ok && !outcome.already ? 1 : 0, inferred: outcome.ok && outcome.inferred ? 1 : 0,
+          pending: outcome.ok ? 0 : 1, skipped: outcome.already ? [{ recordId: picked.record.id, lessonId: outcome.lesson.id }] : [],
+          failed: outcome.ok ? [] : [{ recordId: picked.record.id, code: outcome.code, reason: outcome.reason }],
+          extractions: outcome.extraction ? [{ lessonId: outcome.lesson.id, ...outcome.extraction }] : [],
+          lessons: outcome.ok ? [lessonListItem(outcome.lesson)] : [] };
+      }
       extractor = createLessonExtractor({ model: config.model, cwd: project.root,
         expectedVersion: String(input?.expectedVersion || ''), expectedPolicyVersion: String(input?.expectedPolicyVersion || ''), signal: controller.signal });
       selectedSkill = extractor.skillInfo();

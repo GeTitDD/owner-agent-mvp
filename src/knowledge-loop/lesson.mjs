@@ -170,7 +170,7 @@ export class LessonDistiller {
    * 提炼一条执行记录。
    * 成功返回 {ok:true, lesson, inferred}；失败返回 {ok:false, code, reason}，并且不写库。
    */
-  async distillRecord(record, { extractor = this.extractor, currentRecord = () => record, signal } = {}) {
+  async distillRecord(record, { extractor = this.extractor, currentRecord = () => record, evidenceFor = current => this.evidenceFor(current), signal } = {}) {
     if (!record || typeof record !== 'object') {
       return { ok: false, code: 'invalid-record', reason: '执行记录为空，无法提炼' };
     }
@@ -189,7 +189,7 @@ export class LessonDistiller {
         reason: '没有可用的经验提炼器：请注入 extractor，或显式启用模型后重试'
       };
     }
-    const evidence = this.evidenceFor(record);
+    const evidence = evidenceFor(record);
     const sourceHash = sha256(canonical({ record, evidence }));
     let raw;
     try {
@@ -214,7 +214,7 @@ export class LessonDistiller {
     if (signal?.aborted) return { ok: false, code: 'canceled', reason: '已停止，未完成记录仍待提炼' };
     try {
       const latest = currentRecord();
-      if (!latest || sha256(canonical({ record: latest, evidence: this.evidenceFor(latest) })) !== sourceHash) return { ok: false, code: 'source-changed', reason: '执行记录或证据已变化，请核对最新来源后重试' };
+      if (!latest || sha256(canonical({ record: latest, evidence: evidenceFor(latest) })) !== sourceHash) return { ok: false, code: 'source-changed', reason: '执行记录或证据已变化，请核对最新来源后重试' };
     } catch { return { ok: false, code: 'source-unavailable', reason: '无法重新核对执行来源，未写入本条草稿，请稍后重试' }; }
     const already = completed();
     if (already) return { ok: true, already: true, lesson: already, inferred: already.verificationStatus === 'inferred' };
@@ -227,7 +227,9 @@ export class LessonDistiller {
     const evidenceRefs = draft.evidenceRefs.filter((ref) => traceable.has(ref));
     const untraceableRefs = draft.evidenceRefs.filter((ref) => !traceable.has(ref));
     if (untraceableRefs.length) return { ok: false, code: 'invalid-evidence', reason: '提炼引用了不属于本次记录的证据，未写入经验' };
-    const verificationStatus = evidenceRefs.length ? 'unverified' : 'inferred';
+    const manual = record.sourceKind === 'manual-note';
+    if (manual && (draft.mechanism || draft.facts.length || !draft.unknowns.length)) return { ok: false, code: 'manual-source-overclaim', reason: '人工原文未经独立核对：不能声明已证实机制或事实，须保留未知。未写入经验，请重新预览后重试。' };
+    const verificationStatus = manual ? 'inferred' : evidenceRefs.length ? 'unverified' : 'inferred';
     const cited = evidence.filter((item) => evidenceRefs.includes(item.ref));
     let stored;
     try {
@@ -249,6 +251,7 @@ export class LessonDistiller {
         exceptions: draft.exceptions,
         ...(receipt ? { extractions: [receipt] } : {}),
         sourceRecord: {
+          ...(manual ? { kind: 'manual-note', sourceId: record.sourceId, sourceHash: record.sourceHash } : {}),
           status: record.status ?? null,
           testStatus: record.testStatus ?? null,
           occurredAt: record.occurredAt ?? null,

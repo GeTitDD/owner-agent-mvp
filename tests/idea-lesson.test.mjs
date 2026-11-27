@@ -1,4 +1,4 @@
-// #137 灵感回执上的「提升为 Lesson」：回执带 id、只有一个动作；提升只写经验、不写知识库。
+// #137 灵感回执上的「提升为 Lesson」：回执带 id、人工整理与技能提炼分开；提升只写经验、不写知识库。
 //
 // 这里验纯函数与存储层：回执形状、原文 → 现象 / 证据的映射、重复提升、没有项目时拒绝。
 // 界面上的点击（按钮只出现一次、点完出经验卡）由 dom 渲染与 e2e 覆盖；本文件只锁模型。
@@ -11,7 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { PersonalKnowledgeStore } from '../src/personal-store.mjs';
 import { promoteLessonToCandidate } from '../src/knowledge-loop/promotion.mjs';
 import { promoteIdeaToLesson } from '../src/idea-lesson.mjs';
-import { IDEA_LESSON_ACTION, runOwnWrite } from '../src/own-write.mjs';
+import { IDEA_LESSON_ACTION, IDEA_EXTRACT_ACTION, runOwnWrite } from '../src/own-write.mjs';
 
 const require = createRequire(import.meta.url);
 const blocks = require('../desktop/shell-blocks.cjs');
@@ -64,7 +64,7 @@ test('同一想法在两个项目整理成经验，不得仅凭灵感来源标�
   }
 }));
 
-test('灵感回执带 id，并且只有一个「提升为 Lesson」动作', async () => {
+test('灵感回执带 id，提供人工整理与技能提炼两个明确入口', async () => {
   const result = await runOwnWrite({
     kind: 'idea',
     text: IDEA.rawText,
@@ -79,13 +79,13 @@ test('灵感回执带 id，并且只有一个「提升为 Lesson」动作', asyn
   assert.equal(rows.get('结果'), IDEA.id, '回执照旧带结果');
   assert.equal(rows.get('灵感'), IDEA.id, '回执另外写明这是哪条灵感');
 
-  // 只出现一次：模型里恰好一个动作，就是「提升为 Lesson」。
-  assert.deepEqual(block.actions, [IDEA_LESSON_ACTION]);
+  // 人工整理和模型提炼分别选择，不能让点开整理隐式调用模型。
+  assert.deepEqual(block.actions, [IDEA_LESSON_ACTION, IDEA_EXTRACT_ACTION]);
   const model = blocks.normalizeReply(result.receipt).blocks[0];
   assert.equal(model.type, 'kv');
   assert.equal(model.ideaId, IDEA.id);
-  assert.deepEqual(model.actions, [IDEA_LESSON_ACTION]);
-  assert.equal(model.actions.length, 1);
+  assert.deepEqual(model.actions, [IDEA_LESSON_ACTION, IDEA_EXTRACT_ACTION]);
+  assert.equal(model.actions.length, 2);
 });
 
 test('其他写入回执不带提升动作；灵感回执缺 id 时也不假装能提升', async () => {

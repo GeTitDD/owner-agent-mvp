@@ -165,6 +165,9 @@ contextBridge.exposeInMainWorld('companion', Object.freeze({
     // 显式提炼：执行记录 → Lesson（会调用模型；失败逐条返回原因）。
     distill: (input) => invoke('companion:distill-lessons', input),
     distillPreview: (input) => invoke('companion:distill-preview', input),
+    materialPreview: (input) => invoke('companion:distill-material-preview', input),
+    materialCancel: (input) => invoke('companion:distill-material-cancel', input),
+    materialSource: (input) => invoke('companion:distill-material-source', input),
     distillAbort: (turnId) => invoke('companion:distill-abort', { turnId }),
     lessonList: (input) => invoke('companion:lesson-list', input),
     candidateDraft: (input) => invoke('companion:candidate-draft', input),

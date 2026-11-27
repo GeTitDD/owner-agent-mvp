@@ -579,6 +579,11 @@ export class OwnerStore {
   }
   // #94 灵感收件箱：读写仍落在 owner_project_queue，只认 kind=idea 的条目。
   // 项目可以为空（全局收件箱），状态走 idea_status 一列，不复用任务的 status。
+  // 提炼前先核对归属，避免读取其它项目的原文列。
+  getIdeaSourceHeader(id){
+    const row=this.db.prepare("SELECT id,project_id FROM owner_project_queue WHERE id=? AND kind='idea'").get(id);
+    return row?{id:row.id,projectId:row.project_id}:null;
+  }
   getIdeaItem(id){
     const item=this.getProjectQueueItem(id);
     return item&&item.kind==='idea'?item:null;

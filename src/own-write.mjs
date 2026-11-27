@@ -40,6 +40,7 @@ export const OWN_WRITE_COMMAND = '/记灵感';
  * 只有记灵感的成功回执带它；其他写入动作的回执不带动作，界面上也就不会多出按钮。
  */
 export const IDEA_LESSON_ACTION = Object.freeze({ id: 'promote-lesson', label: '整理经验' });
+export const IDEA_EXTRACT_ACTION = Object.freeze({ id: 'preview-extraction', label: '用技能提炼' });
 const COMMAND_PATTERN = /^\/(?:记灵感|idea)(?:\s+([\s\S]*))?$/u;
 
 const stamp = () => new Date().toISOString();
@@ -206,7 +207,7 @@ export async function runOwnWrite({
         wrote: String(outcome?.wrote ?? '').trim(),
         result: String(outcome?.result ?? '').trim(),
         ideaId,
-        actions: ideaId ? [IDEA_LESSON_ACTION] : [],
+        actions: ideaId ? [IDEA_LESSON_ACTION, IDEA_EXTRACT_ACTION] : [],
         at
       })
     };

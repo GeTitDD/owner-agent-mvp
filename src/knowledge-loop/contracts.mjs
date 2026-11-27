@@ -182,6 +182,8 @@ export function normalizeLesson(input) {
     inferences: strings(input.inferences ?? [], 'lesson inferences', 40, 500),
     unknowns: strings(input.unknowns ?? [], 'lesson unknowns', 40, 500),
     sourceRecord: {
+      ...(input.sourceRecord?.kind === 'manual-note' ? { kind: 'manual-note', sourceId: id(input.sourceRecord.sourceId, 'manual source id'),
+        sourceHash: (() => { const value = input.sourceRecord.sourceHash; if (!/^[a-f0-9]{64}$/u.test(value ?? '')) throw Error('Invalid manual source hash'); return value; })() } : {}),
       status: input.sourceRecord?.status ?? null,
       testStatus: input.sourceRecord?.testStatus ?? null,
       occurredAt: input.sourceRecord?.occurredAt ?? null,

@@ -1,0 +1,112 @@
+{
+  "platform": "darwin-arm64",
+  "electron": "45.2.3",
+  "signed": false,
+  "notarized": false,
+  "archive": "dist-companion/mac-arm64/Owner Companion.app/Contents/Resources/app.asar",
+  "appAsarSha256": "8e8da779be9ef7d0976511beea077ef27fa8db77c5e87a24f50d759f5853d0c5",
+  "files": [
+    {
+      "file": "desktop/main.cjs",
+      "sourceSha256": "d0c5737cddc553e4443920a0197cb4bb65d8a9b9e4209ebf54e439bcbb3ad4bb",
+      "packagedSha256": "d0c5737cddc553e4443920a0197cb4bb65d8a9b9e4209ebf54e439bcbb3ad4bb",
+      "match": true
+    },
+    {
+      "file": "desktop/preload.cjs",
+      "sourceSha256": "ca2a472015a00c15ce95aea8284398e53e92b3ce8643bb491a4d09e0fd673ffa",
+      "packagedSha256": "ca2a472015a00c15ce95aea8284398e53e92b3ce8643bb491a4d09e0fd673ffa",
+      "match": true
+    },
+    {
+      "file": "desktop/shell-compose.cjs",
+      "sourceSha256": "7f417ec32cc52e0cfa733a79b972c6e746c0ffb63cdb71084527a79dcf7df5ca",
+      "packagedSha256": "7f417ec32cc52e0cfa733a79b972c6e746c0ffb63cdb71084527a79dcf7df5ca",
+      "match": true
+    },
+    {
+      "file": "desktop/shell-stream.cjs",
+      "sourceSha256": "805f65c33856945d1c21a4005f3c36b8e3f5c9df1de92190bc53b890686297e2",
+      "packagedSha256": "805f65c33856945d1c21a4005f3c36b8e3f5c9df1de92190bc53b890686297e2",
+      "match": true
+    },
+    {
+      "file": "desktop/shell-blocks.cjs",
+      "sourceSha256": "0026037465752914b7d5fde26322b0ae2a42b449712df1931abc703553973046",
+      "packagedSha256": "0026037465752914b7d5fde26322b0ae2a42b449712df1931abc703553973046",
+      "match": true
+    },
+    {
+      "file": "src/chat-sessions.mjs",
+      "sourceSha256": "5cf785c67a58f1f8bc33b48277ec750e479a218ea679bf8cbf6ac0dea8f0a30b",
+      "packagedSha256": "5cf785c67a58f1f8bc33b48277ec750e479a218ea679bf8cbf6ac0dea8f0a30b",
+      "match": true
+    },
+    {
+      "file": "src/owner-store.mjs",
+      "sourceSha256": "6cb22ed68b29316da38446f0ce4df68a8611ceee87611f89f5aab45372b51b74",
+      "packagedSha256": "6cb22ed68b29316da38446f0ce4df68a8611ceee87611f89f5aab45372b51b74",
+      "match": true
+    },
+    {
+      "file": "src/own-write.mjs",
+      "sourceSha256": "89b0e2331a4dbb2c7e25e4f465e49ae700e8c57cf5108e6d5dedcb28d71103cc",
+      "packagedSha256": "89b0e2331a4dbb2c7e25e4f465e49ae700e8c57cf5108e6d5dedcb28d71103cc",
+      "match": true
+    },
+    {
+      "file": "src/knowledge-loop/idea-extraction.mjs",
+      "sourceSha256": "c33b84bd7d8777981a92c9b5cd3bf23e52477a97aea0e9ade80a6b513392e477",
+      "packagedSha256": "c33b84bd7d8777981a92c9b5cd3bf23e52477a97aea0e9ade80a6b513392e477",
+      "match": true
+    },
+    {
+      "file": "src/knowledge-loop/contracts.mjs",
+      "sourceSha256": "6f50f6dc994a32b9e5a76d3da183a7d3d15160e4e79cc04fd1adac6e888acb37",
+      "packagedSha256": "6f50f6dc994a32b9e5a76d3da183a7d3d15160e4e79cc04fd1adac6e888acb37",
+      "match": true
+    },
+    {
+      "file": "src/knowledge-loop/distill-extractor.mjs",
+      "sourceSha256": "d9f5135765d6c7de0198010de44c5412ff6505d91e25ebe4df2a63a7400aa3ae",
+      "packagedSha256": "d9f5135765d6c7de0198010de44c5412ff6505d91e25ebe4df2a63a7400aa3ae",
+      "match": true
+    },
+    {
+      "file": "src/knowledge-loop/lesson.mjs",
+      "sourceSha256": "96c5773f485edaa9f25aea637da5367b22b488a0fbd677e235b40a2b422dfe12",
+      "packagedSha256": "96c5773f485edaa9f25aea637da5367b22b488a0fbd677e235b40a2b422dfe12",
+      "match": true
+    },
+    {
+      "file": "src/pi-session-factory.mjs",
+      "sourceSha256": "8c9419cf4b610d37ae18fee74eac221cb68f8a40a6278232c6e62c66560e7fd2",
+      "packagedSha256": "8c9419cf4b610d37ae18fee74eac221cb68f8a40a6278232c6e62c66560e7fd2",
+      "match": true
+    },
+    {
+      "file": "resources/skills/pstack/skills/principle-prove-it-works/SKILL.md",
+      "sourceSha256": "ec79a15025bac8d33d62011c54f3b612733fd2a024e623b531b3637aa75070e2",
+      "packagedSha256": "ec79a15025bac8d33d62011c54f3b612733fd2a024e623b531b3637aa75070e2",
+      "match": true
+    }
+  ],
+  "packageMetadata": [
+    {
+      "key": "name",
+      "match": true
+    },
+    {
+      "key": "version",
+      "match": true
+    },
+    {
+      "key": "main",
+      "match": true
+    },
+    {
+      "key": "dependencies",
+      "match": true
+    }
+  ]
+}

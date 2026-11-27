@@ -203,3 +203,18 @@ test('撤回上一轮：只删最后一条用户消息及其回复，返回原�
   assert.equal(store.removeLastTurn({ sessionId: session.id }).text, '第一问');
   assert.equal(store.removeLastTurn({ sessionId: session.id }), null);
 });
+
+test('本地记灵感不因后续普通提问进入模型历史；原始记录与普通对话仍保留', () => {
+  const db = makeDb(); const store = new ChatSessionStore({ db, now });
+  const session = store.createSession({ title: '人工资料与模型外发隔离' });
+  try {
+    for (const command of ['/记灵感 私有原文-CN', '  /idea 私有原文-EN\n第二行']) store.appendMessage({ sessionId: session.id, role: 'user', text: command });
+    store.appendMessage({ sessionId: session.id, role: 'assistant', text: '资料尚未发送', blocks: [{ type: 'kv', rows: [['节选', '私有原文-BLOCK']] }] });
+    store.appendMessage({ sessionId: session.id, role: 'user', text: '普通问题保留' });
+    const history = store.historyForPrompt(session.id, { limit: 10 });
+    assert.doesNotMatch(JSON.stringify(history), /私有原文/u);
+    assert.match(JSON.stringify(history), /原文仅本机记录/u);
+    assert.equal(history.at(-1).text, '普通问题保留');
+    assert.match(JSON.stringify(store.getSession(session.id).messages), /私有原文-CN|私有原文-EN|私有原文-BLOCK/u);
+  } finally { db.close(); }
+});

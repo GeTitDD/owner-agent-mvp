@@ -135,6 +135,8 @@ jobs:
         run: npm run e2e:desktop:thread-external
       - name: Windows skill execution permission journey
         run: npm run e2e:desktop:skill-policy
+      - name: Windows selected work material extraction journey
+        run: npm run e2e:desktop:idea-extraction
       - name: Windows extraction evidence journey
         run: npm run e2e:desktop:extraction
       - name: Packaged explicit external source smoke
@@ -157,6 +159,7 @@ jobs:
             .verify/packaged-thread-external/
             .verify/skill-policy/
             .verify/extraction/
+            .verify/idea-extraction/
           if-no-files-found: warn
           retention-days: 14
       - name: Monty packaged smoke

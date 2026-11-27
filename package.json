@@ -88,6 +88,7 @@
     "e2e:desktop:project-navigation": "node scripts/e2e/desktop-project-navigation.mjs",
     "e2e:desktop:memory-sync": "node scripts/e2e/desktop-memory-sync.mjs",
     "e2e:desktop:bundled-skills": "node scripts/e2e/desktop-bundled-skills.mjs",
+    "e2e:desktop:idea-extraction": "node scripts/e2e/desktop-idea-extraction.mjs",
     "e2e:desktop:extraction": "node scripts/e2e/desktop-extraction.mjs",
     "e2e:desktop:skill-policy": "node scripts/e2e/desktop-skill-policy.mjs",
     "e2e:desktop:skill-invocation": "node scripts/e2e/desktop-skill-invocation.mjs",

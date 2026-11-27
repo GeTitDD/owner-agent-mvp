@@ -305,22 +305,42 @@
    * 失败逐条给原因，未尝试就说明「没有待提炼」。
    */
   const lessonStatusText = lesson => String(lesson.statusLabel || ({ unverified: '待验证', inferred: '推断', verified: '已验证', disputed: '争议', superseded: '已被取代' })[lesson.verificationStatus] || '未知');
+  const materialPreviewReply = preview => {
+    if (!preview?.ok) return { text: `没有准备发送：${preview?.reason || '预览失败，请重试。'}`, blocks: [] };
+    const { source, selectedSkill: method, material } = preview;
+    return { text: '资料尚未发送。核对下面的节选和项目，确认后才会调用模型；取消不写经验。', blocks: [
+      { type: 'kv', title: '所选提炼方法', detailsLabel: `${method.name} · ${method.source} · 查看版本`, rows: [
+        ['技能', method.id], ['版本 SHA-256', method.version], ['调用规则版本', method.policyVersion],
+        ['说明', '复用内置证据核对原则；仅有人工资料，不能声称已独立运行验证。'] ] },
+      { type: 'kv', title: '将发送的资料节选', rows: [ ...(material.record.taskTitle === material.evidence.map(row => row.excerpt).join('') ? [] : [['标题', material.record.taskTitle]]),
+        ...material.evidence.map((row, index) => [`节选 ${index + 1}`, row.excerpt]) ] },
+      { type: 'kv', title: '原文与资料版本', detailsLabel: '展开记录身份、完整版本与有效期', rows: [['来源记录', source.sourceRecordId], ['来源版本 SHA-256', source.sourceHash], ['有效期', preview.expiresAt], ['完整结构化资料', JSON.stringify(material, null, 2)]] },
+      { type: 'kv', title: '发送资料前确认', ideaId: source.ideaId, projectId: source.projectId, materialToken: preview.token,
+        rows: [ ['输出项目', preview.projectName], ['模型', preview.model || '未配置；请先在设置中选择模型，再重新预览'],
+          ['来源', `${source.globalIdea ? '全局灵感，本次明确归入所选项目；原文归属不变' : '当前项目的灵感原文'}`],
+          ['性质', '人工工作记录，尚未独立核对；提炼结果保持推断，不会自动标为已验证。'], ['发送范围', `标题及记录身份/项目、未知测试状态、${material.evidence.length} 段原文节选和来源摘要；原文空白已归一。${source.truncated ? `只发送开头 ${source.sentCharacters} 字符，其余未发送。` : `正文共 ${source.sentCharacters} 字符，未截断。`}不抓链接、不附带文件。`],
+          ['有效期', '10 分钟内单次确认；重试或重启后需重新预览。'] ],
+        actions: [{ id: 'confirm-extraction', label: '确认发送并提炼' }, { id: 'cancel-extraction', label: '取消' }] }
+    ] };
+  };
+
   const distillReply = (result) => {
+    const retry = result?.materialIdeaId ? [{ type: 'kv', title: '重新选择这条原文', ideaId: result.materialIdeaId, projectId: result.projectId, rows: [['说明', '重试会重新核对资料并再次确认发送范围。']], actions: [{ id: 'preview-extraction', label: '重新预览' }] }] : [];
     const method = result?.selectedSkill;
     const methodBlocks = method ? [{ type: 'kv', title: '本次选择的提炼方法', detailsLabel: `${method.name} · ${method.source} · 查看版本`, rows: [
-      ['技能', method.id], ['方式', '显式命令 /提炼经验'], ['来源文件', method.sourcePath], ['版本 SHA-256', method.version],
+      ['技能', method.id], ['方式', result.materialIdeaId ? '流内明确确认发送并提炼' : '显式命令 /提炼经验'], ['来源文件', method.sourcePath], ['版本 SHA-256', method.version],
       ['说明', '复用随应用分发的现有技能；提供技能正文不代表已执行独立验证，结果仍需审阅。']
     ] }] : [];
     if (!result || result.ok !== true) {
-      return { text: `没提炼成：${result?.reason || '原因未知'}`, blocks: methodBlocks };
+      return { text: `没提炼成：${result?.reason || '原因未知'}`, blocks: [...methodBlocks, ...retry] };
     }
     if (result.attempted === 0 && !result.canceled) {
-      return { text: '没有待提炼的执行记录。这里仅处理本应用已完成的执行记录，不会把 Git 提交或普通聊天当作执行证据。外部经验可用 /记灵感 粘贴原文，再在回执上整理并确认；已提炼记录不会重复。', blocks: [] };
+      return { text: '没有待提炼的执行记录。这里仅处理本应用已完成的执行记录，不会把 Git 提交或普通聊天当作执行证据。外部经验可用 /记灵感 粘贴原文，再在回执上选择「用技能提炼」并确认发送范围；已提炼记录不会重复。', blocks: [] };
     }
     const rows = [
       ['尝试', `${result.attempted} 条`],
       ['写入', `${result.created} 条经验`],
-      ['推断', `${result.inferred ?? 0} 条（没有引用可追溯证据）`],
+      ['推断', `${result.inferred ?? 0} 条（人工资料或缺少独立执行依据）`],
       ['失败', `${result.failed?.filter(item => item.code !== 'canceled').length ?? 0} 条`],
       ['剩余待提炼', `${result.pending} 条`]
     ];
@@ -328,9 +348,9 @@
     const stoppedRecords = (result.failed ?? []).filter(item => item.code === 'canceled');
     if (errors.length) {
       rows.push(['失败原因', errors.slice(0, 3)
-        .map((item) => `${item.recordId}: ${item.reason}`).join('；')]);
+        .map((item) => `${result.materialSource ? '所选原文' : item.recordId}: ${item.reason}`).join('；')]);
     }
-    if (stoppedRecords.length) rows.push(['停止记录', stoppedRecords.slice(0, 3).map(item => item.recordId).join('；')]);
+    if (stoppedRecords.length) rows.push(['停止记录', result.materialSource ? '所选人工原文；需重新预览后继续' : stoppedRecords.slice(0, 3).map(item => item.recordId).join('；')]);
     const table = Array.isArray(result.lessons) && result.lessons.length
       ? result.lessons.slice(0, 5).map((lesson) => ({
         type: 'review',
@@ -350,11 +370,13 @@
       }))
       : [];
     return {
-      text: result.canceled ? `已停止提炼，保留已完成的 ${result.created} 条经验草稿；未完成记录仍待提炼。` : `提炼了 ${result.created} 条经验草稿（尝试 ${result.attempted}，失败 ${result.failed?.length ?? 0}）；仍需审阅，不会自动成为正式知识。`,
+      text: result.canceled ? `已停止提炼，保留已完成的 ${result.created} 条经验草稿；未完成记录仍待提炼。` : result.skipped?.length ? '这版资料已有经验，未再次调用模型或重复写入；可继续审阅已有经验。' : `提炼了 ${result.created} 条经验草稿（尝试 ${result.attempted}，失败 ${result.failed?.length ?? 0}）；仍需审阅，不会自动成为正式知识。`,
       blocks: [{ type: 'kv', title: '提炼回执', rows }, ...methodBlocks,
         ...((result.extractions?.length) ? [{ type: 'kv', title: '本次实际提炼来源', detailsLabel: `${result.extractions.length} 条记录 · 查看方法与输入版本`, rows: result.extractions.flatMap(item => [
           ['来源记录', `${item.projectId} / ${item.sourceRecordId}`], ['方法与版本', `${item.skill.id}\n${item.skill.version}`], ['输入 SHA-256', item.inputHash], ['模型 / 时间', `${item.model} · ${item.providedAt}`]
-        ]) }] : []), ...table]
+        ]) }] : []), ...table,
+        ...((result.materialSource && result.lessons?.length) ? [{ type: 'kv', title: '人工原文与版本核对', projectId: result.projectId, lessonId: result.lessons[0].id, sourceRecordId: result.materialSource.sourceRecordId, rows: [['来源', result.materialSource.ideaId], ['版本 SHA-256', result.materialSource.sourceHash], ['说明', '原文是人工资料，不计为独立执行复现。']], actions: [{ id: 'open-extraction-source', label: '查看原文' }] }] : []),
+        ...((result.failed?.length || result.canceled) ? retry : [])]
     };
   };
 
@@ -1350,7 +1372,8 @@
      * `/提炼经验`：显式触发一次蒸馏（执行记录 → Lesson），回执落进流。
      * 不选项目时由主进程拒绝并给出原因；不后台跑、不重复提炼。
      */
-    const runDistillTurn = async (raw, limit) => {
+    const runDistillTurn = async (raw, limit, materialSelection = null) => {
+      if (materialSelection && (busy || activeTurn || materialSelection.projectId !== ctx.ui.header.viewProjectId())) { ctx.notify?.('请等当前操作结束，并切回预览所属项目后再确认。', 'warn'); return false; }
       const sentDraft = snapshotDraft();
       const bridge = window.companion?.knowledge;
       if (typeof bridge?.distill !== 'function') {
@@ -1367,13 +1390,19 @@
       pendingAbort = false;
       try {
         await store.append({ id: sessionId, role: 'user', text: raw });
-        await clearSentDraft(sentDraft);
+        if (!materialSelection) await clearSentDraft(sentDraft);
         resizeInput();
         activeTurn = { turnId, ...context, kind: 'distill', stop: () => { stopped = true; void Promise.resolve(bridge.distillAbort?.(turnId)).catch(() => ctx.notify?.('停止请求未确认，请保留当前记录并核对结果。', 'warn')); } };
         if (pendingAbort) { pendingAbort = false; activeTurn.stop(); }
         await ctx.refreshThread();
         if (visible()) { stream.beginStream(); stream.appendText('正在核对当前项目与提炼方法…'); }
         setStreamingUi(true); syncComposer();
+        if (materialSelection) {
+          if (visible()) stream.appendText('\n正在按已确认的资料范围提炼；可停止，新草稿会保留。');
+          result = stopped ? { ok: true, canceled: true, attempted: 0, created: 0, pending: 1, failed: [], lessons: [] }
+            : await bridge.distill({ projectId: context.projectId, turnId, materialToken: materialSelection.token, confirmed: true });
+          result = { ...result, projectId: context.projectId, materialIdeaId: materialSelection.ideaId };
+        } else {
         const preview = typeof bridge.distillPreview === 'function'
           ? await bridge.distillPreview({ projectId: context.projectId }) : { ok: false, reason: '提炼预览接口不可用，请重新打开应用后重试' };
         if (!preview.ok) result = preview;
@@ -1383,10 +1412,11 @@
           result = await bridge.distill({ projectId: context.projectId, limit, turnId,
             expectedVersion: preview.selectedSkill.version, expectedPolicyVersion: preview.selectedSkill.policyVersion, expectedModel: preview.model });
         }
+        }
         const reply = distillReply(result);
         await appendReply(sessionId, reply);
       } catch (error) {
-        result = { ok: false, reason: `连接中断或提炼失败：${error.message}；未完成记录仍可重试` };
+        result = { ok: false, projectId: context.projectId, materialIdeaId: materialSelection?.ideaId, reason: `连接中断或提炼失败：${error.message}；未完成记录仍可重试` };
         await appendReply(sessionId, distillReply(result));
       } finally {
         stream.endStream();
@@ -1395,10 +1425,11 @@
         setStreamingUi(false);
         await ctx.refreshThread();
         if (visible()) {
-          if ((!result?.ok || result?.canceled || result?.failed?.length) && !input.value.trim()) { input.value = raw; saveDraftInBackground(); resizeInput(); }
+          if (!materialSelection && (!result?.ok || result?.canceled || result?.failed?.length) && !input.value.trim()) { input.value = raw; saveDraftInBackground(); resizeInput(); }
           syncComposer(); input.focus();
         }
       }
+      return result;
     };
 
     /**
@@ -2230,6 +2261,7 @@
     ctx.rewindLast = rewindLast;
 
     return {
+      extractMaterial: selection => runDistillTurn('确认发送所选原文，使用内置方法提炼经验', 1, selection),
       resize: resizeInput,
       sync: syncComposer,
       focus: () => input.focus(),
@@ -2245,5 +2277,5 @@
     };
   };
 
-  return { composerPlaceholder, composerKeyAction, parseCapabilityCommand, libraryReply, sinceReply, publishReply, distillReply, candidateReviewBlock, replyParts, lessonsReply, decisionCandidateBlocks, decisionComposeReply, decisionReply, isExactBuiltinCommand, BUILTIN_COMMANDS, skillNameOf, modelFailureReply, modelQuestionOf, sameDraftContent, create };
+  return { composerPlaceholder, composerKeyAction, parseCapabilityCommand, libraryReply, sinceReply, publishReply, distillReply, materialPreviewReply, candidateReviewBlock, replyParts, lessonsReply, decisionCandidateBlocks, decisionComposeReply, decisionReply, isExactBuiltinCommand, BUILTIN_COMMANDS, skillNameOf, modelFailureReply, modelQuestionOf, sameDraftContent, create };
 });

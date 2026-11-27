@@ -342,5 +342,8 @@
   "tests/skill-execution-policy.test.mjs",
   "scripts/e2e/desktop-skill-policy.mjs",
   "tests/extraction-boundaries.test.mjs",
-  "scripts/e2e/desktop-extraction.mjs"
+  "scripts/e2e/desktop-extraction.mjs",
+  "src/knowledge-loop/idea-extraction.mjs",
+  "tests/idea-extraction.test.mjs",
+  "scripts/e2e/desktop-idea-extraction.mjs"
 ]
