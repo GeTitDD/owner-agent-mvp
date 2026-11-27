@@ -61,7 +61,7 @@ const listDirs = (dir) => {
  * 只认最简单的 `key: value` 行；格式不对就当作没有元数据，不抛错。
  */
 export function parseSkillFrontMatter(text) {
-  const raw = String(text ?? '').replace(/\r\n/gu, '\n');
+  const raw = String(text ?? '').replace(/^\uFEFF/u, '').replace(/\r\n/gu, '\n');
   if (!raw.startsWith('---\n')) return {};
   const end = raw.indexOf('\n---', 4);
   if (end < 0) return {};

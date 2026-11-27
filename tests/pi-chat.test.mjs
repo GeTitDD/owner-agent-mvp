@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createSkillTurn } from '../src/knowledge/skill-policy.mjs';
 import {
   CHAT_TOOLS,
   DEFAULT_SKILL_IDS,
@@ -163,8 +164,7 @@ test('会话工厂只注册只读工具并做二次核对', async () => {
   assert.deepEqual(seen.options.tools, ['read', 'grep', 'find', 'ls', 'skill']);
   assert.deepEqual(seen.options.excludeTools, ['write', 'edit', 'bash', 'powershell']);
   // 技能正文靠自定义只读工具取，不走 SDK 原生技能加载（保持会话隔离）。
-  assert.equal(seen.options.customTools.length, 1);
-  assert.equal(seen.options.customTools[0].name, 'skill');
+  assert.deepEqual(seen.options.customTools.map(tool => tool.name).sort(), [...CHAT_TOOLS].sort());
   assert.equal(seen.options.cwd, project.root);
   assert.equal(seen.loader.noExtensions, true);
   assert.equal(seen.loader.noContextFiles, true);
@@ -390,11 +390,11 @@ test('skill 工具：按 id 读正文、去 front-matter、拒绝未知 id', asy
   fs.writeFileSync(file, '---\nname: how\ndescription: 这段代码怎么工作\n---\n\n# How\n\n第二节：先读入口。\n', 'utf8');
 
   const tool = createSkillTool({
-    skills: [{ id: 'how', name: 'how', description: '', path: file, origin: 'pstack' }]
+    getTurn: () => createSkillTurn({ skills: [{ id: 'how', path: file, origin: 'pstack' }], implicitIds: ['how'] })
   });
   assert.equal(tool.name, 'skill');
 
-  const ok = await tool.execute('call-1', { id: 'how' });
+  const ok = await tool.execute('call-1', { id: 'how', reason: '解释代码工作方式' });
   assert.match(ok.content[0].text, /第二节：先读入口/u);
   assert.doesNotMatch(ok.content[0].text, /^---/u);
 

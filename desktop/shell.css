@@ -1481,6 +1481,17 @@ button.session-name { cursor: pointer; }
   white-space: pre-wrap;
 }
 
+.block-kv-details > summary {
+  cursor: pointer;
+  padding: 8px 11px 12px;
+  font-size: 11.5px;
+  overflow-wrap: anywhere;
+}
+.block-kv-details > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+
 /* ── 代码 / diff：长行在块内横向滚动或折行 ───────────────────── */
 .block-code {
   margin: 0;

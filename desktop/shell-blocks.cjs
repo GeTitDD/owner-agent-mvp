@@ -231,6 +231,7 @@
   const normalizeKv = (data) => ({
     type: 'kv',
     title: str(data.title),
+    ...(data.detailsLabel ? { detailsLabel: str(data.detailsLabel).slice(0, 300) } : {}),
     // 两种写法都收：[键, 值] 与 { key, value }。
     rows: list(data.rows).map((row) => (Array.isArray(row)
       ? { key: str(row[0]), value: str(row[1]) }

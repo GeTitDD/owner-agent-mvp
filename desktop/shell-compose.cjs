@@ -25,12 +25,33 @@
     const body = prefix && value.startsWith(prefix) ? value.slice(prefix.length) : value;
     return `/skill:${skillId} ${body}`;
   };
+  const skillUsageBlocks = result => {
+    const groups = new Map();
+    for (const item of result?.skillUses ?? []) {
+      const key = `${item.id}@${item.version}:${item.mode}`;
+      if (!groups.has(key)) groups.set(key, { ...item, resources: [] });
+      if (item.resource) groups.get(key).resources.push(item);
+    }
+    return [...groups.values()].map(item => ({
+    type: 'kv', title: '本轮提供的技能',
+    detailsLabel: `${item.name || item.id} · ${item.mode === 'explicit' ? '显式选择' : '隐式请求'} · 查看依据与版本`, rows: [
+      ['技能', String(item.id)], ['来源', String(item.source)],
+      ['调用方式', item.mode === 'explicit' ? '显式选择 · 仅限本轮' : '隐式请求 · 配置允许'],
+      ['依据', String(item.reason)],
+      ...(item.sourcePath ? [['来源文件', String(item.sourcePath)]] : []),
+      ...(item.selectionReason ? [['选择说明（模型）', String(item.selectionReason)]] : []),
+      ['版本 SHA-256', String(item.version)],
+      ...item.resources.flatMap(resource => [['配套资料', String(resource.resource)], ['资料版本 SHA-256', String(resource.resourceVersion)]]),
+      ['说明', '仅记录实际提供的内容，执行质量与收益尚未据此验证。']
+    ], note: '记录宿主实际提供的技能正文，不代表模型已正确执行或产生收益。'
+    }));
+  };
   const modelFailureReply = (result = {}, context = {}) => ({
     status: 'error',
     text: [String(result.answer || '这次没有完成回答，原问题已保留，可以重试。'),
       result.partial ? `已产出的部分（未完成）：\n${result.partial}` : ''].filter(Boolean).join('\n\n'),
     blocks: [recoveryApi.normalize({ category: result.category, sourceSeq: context.sourceSeq,
-      projectId: context.projectId, skillId: context.skillId, skillPrefix: context.skillPrefix })]
+      projectId: context.projectId, skillId: context.skillId, skillPrefix: context.skillPrefix }), ...skillUsageBlocks(result)]
   });
 
   /**
@@ -1707,7 +1728,7 @@
           const partial = String(result.answer ?? '').trim();
           return {
             text: partial ? `${partial}\n\n（已停止）` : '（已停止：这次没有产出内容）',
-            blocks: [],
+            blocks: skillUsageBlocks(result),
             aborted: true
           };
         }
@@ -1720,6 +1741,7 @@
         if (missing.length) rows.push(['未找到', missing.slice(0, 6).join('、')]);
         const refs=(result?.memory?.items??[]).map(item=>[`${item.kind==='knowledge'?'知识':'经验'} · ${item.statusLabel}`,`[${item.ref}] ${item.title}\n${item.reason} · ${item.matchReason}\n${item.content}\n证据：${item.evidenceRefs.join('；')||'未提供'}`]);
         const blocks=rows.length?[{type:'kv',title:'文件引用',rows}]:[];
+        blocks.push(...skillUsageBlocks(result));
         blocks.push({type:'kv',title:'本轮经验引用（只读）',rows:refs.length?refs:[['说明',result?.memory?.reason||'本轮没有命中本地经验或知识；不能把通用回答当作已保存经验。']]});
         if (refs.length) blocks.push({ type:'kv', title:'引用计量', rows:[['说明',
           result?.memory?.referenceTracking?.status === 'failed'

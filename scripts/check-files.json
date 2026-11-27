@@ -336,5 +336,9 @@
   "src/thread-external-sources.mjs",
   "desktop/shell-thread-external.cjs",
   "tests/thread-external-sources.test.mjs",
-  "scripts/e2e/desktop-thread-external.mjs"
+  "scripts/e2e/desktop-thread-external.mjs",
+  "src/knowledge/skill-policy.mjs",
+  "src/chat-project-tools.mjs",
+  "tests/skill-execution-policy.test.mjs",
+  "scripts/e2e/desktop-skill-policy.mjs"
 ]

@@ -133,6 +133,8 @@ jobs:
         run: npm run e2e:desktop:development-threads
       - name: Windows explicit external source journey
         run: npm run e2e:desktop:thread-external
+      - name: Windows skill execution permission journey
+        run: npm run e2e:desktop:skill-policy
       - name: Packaged explicit external source smoke
         run: npm run e2e:packaged:thread-external
       - name: Packaged observer smoke
@@ -151,6 +153,7 @@ jobs:
             .verify/development-threads/
             .verify/thread-external/
             .verify/packaged-thread-external/
+            .verify/skill-policy/
           if-no-files-found: warn
           retention-days: 14
       - name: Monty packaged smoke

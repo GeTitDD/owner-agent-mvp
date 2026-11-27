@@ -9,6 +9,12 @@ const require = createRequire(import.meta.url);
 const blocks = require('../desktop/shell-blocks.cjs');
 const thread = require('../desktop/shell-thread.cjs');
 
+test('键值详情是可选披露，正文和完整版本仍保留在块模型中', () => {
+  const model = blocks.normalizeBlock({ type: 'kv', detailsLabel: '查看依据与版本', rows: [['版本', 'a'.repeat(64)]] });
+  assert.equal(model.detailsLabel, '查看依据与版本'); assert.equal(model.rows[0].value.length, 64);
+  assert.equal(blocks.normalizeBlock({ type: 'kv', rows: [] }).detailsLabel, undefined);
+});
+
 test('回复形状：只有文字、只有块、两者都有都合法；非数组的块按没有块处理', () => {
   assert.deepEqual(blocks.normalizeReply('只说一句'), { text: '只说一句', blocks: [] });
   assert.deepEqual(blocks.normalizeReply(null), { text: '', blocks: [] });

@@ -250,7 +250,11 @@
       item.append(el('dt', '', row.key), el('dd', '', row.value));
       rows.append(item);
     });
-    node.append(rows);
+    if (model.detailsLabel) {
+      const details = el('details', 'block-kv-details');
+      details.append(el('summary', '', model.detailsLabel), rows);
+      node.append(details);
+    } else node.append(rows);
 
     // 点过动作就收起按钮，只留记录：与提问块、确认卡同一套口径。
     if (model.answered) {

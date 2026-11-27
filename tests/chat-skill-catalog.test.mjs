@@ -3,6 +3,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import fs f
 import {chatSkillRegistry,resolveChatSkill,skillBodyOf} from '../src/knowledge/chat-catalog.mjs';
 import {scanPluginSkills} from '../src/knowledge/skills.mjs';
 import {PiChatService,createSkillTool,loadChatSkillCatalogue,buildSkillSection} from '../src/pi-chat.mjs';
+import {createSkillTurn} from '../src/knowledge/skill-policy.mjs';
 const fixture=t=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),'owner-skill-registry-'));t.after(()=>fs.rmSync(root,{recursive:true,force:true}));const make=(id,body)=>{const file=path.join(root,id,'SKILL.md');fs.mkdirSync(path.dirname(file),{recursive:true});fs.writeFileSync(file,body);return file;};return{root,make};};
 
 test('四处来源均有稳定可调用身份，重复短名只允许精确选定',t=>{
@@ -16,9 +17,13 @@ test('缺失、Playbook、空正文和不可读文件保留原因但不允许调
 });
 test('技能工具支持目录刷新后的同一身份，并且不读取另一个来源',async t=>{
   const f=fixture(t);let skills=chatSkillRegistry([{id:'pstack:same',path:f.make('a/same','PSTACK-SENTINEL')}]).skills;
-  const tool=createSkillTool({skills:()=>skills});assert.ok((await tool.execute('a',{id:'pstack:same'})).content[0].text.includes('PSTACK-SENTINEL'));
+  let turn=createSkillTurn({skills:()=>skills,explicitId:'pstack:same'});
+  const tool=createSkillTool({getTurn:()=>turn});assert.ok((await tool.execute('a',{id:'pstack:same'})).content[0].text.includes('PSTACK-SENTINEL'));
   skills=chatSkillRegistry([{id:'matt:same',path:f.make('b/same','MATT-SENTINEL')}]).skills;
-  assert.equal((await tool.execute('b',{id:'pstack:same'})).isError,true);assert.equal((await tool.execute('c',{id:'same'})).content[0].text,'MATT-SENTINEL');
+  assert.equal((await tool.execute('b',{id:'pstack:same'})).isError,true);
+  assert.equal((await tool.execute('c',{id:'same'})).isError,true);
+  turn.close();turn=createSkillTurn({skills:()=>skills,explicitId:'matt:same'});
+  assert.equal((await tool.execute('d',{id:'same'})).content[0].text,'MATT-SENTINEL');
 });
 test('隐式短名只在唯一时解析，不把所有域包与插件变为默认隐式技能',t=>{
   const f=fixture(t);const r=chatSkillRegistry([{id:'pstack:why',path:f.make('why','为什么')},{id:'plugin:explicit',path:f.make('explicit','仅显式调用')}]);
@@ -42,7 +47,8 @@ test('正文读取支持 Windows 换行与 BOM，元数据不会混入正文',()
 
 test('超长技能说明明确标注截断，不把片段冒充完整正文',async t=>{
  const f=fixture(t);const file=f.make('long','a'.repeat(6100));const {readSkillBody}=await import('../src/pi-chat.mjs');assert.match(readSkillBody(file),/已截断至 6000 字/u);
- const tool=createSkillTool({skills:[{id:'long',path:file}],maxChars:12});assert.match((await tool.execute('a',{id:'long'})).content[0].text,/已截断至 12 字/u);
+ const turn=createSkillTurn({skills:[{id:'long',path:file}],explicitId:'long'});
+ const tool=createSkillTool({getTurn:()=>turn,maxChars:12});assert.match((await tool.execute('a',{id:'long'})).content[0].text,/已截断至 12 字/u);
 });
 
 test('重复声明同一文件去重，不同正文争用身份时明确禁用',t=>{

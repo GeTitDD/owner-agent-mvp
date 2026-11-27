@@ -5,6 +5,7 @@ import path from 'node:path';
 
 export async function startModelFixture() {
   let mode = 'ok';
+  let responder = null;
   const requests = [];
   const server = http.createServer(async (request, response) => {
     let body = '';
@@ -20,6 +21,11 @@ export async function startModelFixture() {
       id: 'fixture-response', object: 'chat.completion.chunk', created: 1795700000, model: 'check',
       choices: [{ index: 0, delta, finish_reason }]
     })}\n\n`);
+    if (responder) {
+      await responder({ body: requests.at(-1).body, event });
+      response.end('data: [DONE]\n\n');
+      return;
+    }
     event({ role: 'assistant', content: '模型连接正常。' });
     const finish = () => { if (response.destroyed) return; event({ content: '这是一条本机协议验收回复。' }); event({}, 'stop'); response.end('data: [DONE]\n\n'); };
     if (mode === 'slow') {
@@ -30,6 +36,7 @@ export async function startModelFixture() {
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   return { baseUrl: `http://127.0.0.1:${server.address().port}/v1`, requests,
     setMode: (value) => { mode = value; },
+    setResponder: value => { responder = value; },
     close: async () => { server.closeAllConnections(); await new Promise((resolve) => server.close(resolve)); } };
 }
 

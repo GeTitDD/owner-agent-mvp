@@ -14,14 +14,16 @@ import { resolvePiModel } from './pi-model-catalog.mjs';
 import { READONLY_TOOLS, FORBIDDEN_TOOLS } from './pstack/playbooks.mjs';
 import { scanMattSkills, scanPstackSkills } from './knowledge/skills.mjs';
 import { Type } from 'typebox';
-import { resolveChatSkill, skillBodyOf } from './knowledge/chat-catalog.mjs';
+import { resolveChatSkill, skillBodyOf, readSkillDeclaration } from './knowledge/chat-catalog.mjs';
+import { createSkillTurn } from './knowledge/skill-policy.mjs';
+import { createChatProjectTools } from './chat-project-tools.mjs';
 
 /** 对话模式允许使用的工具：只读白名单 + 取技能正文的 skill。 */
 export const CHAT_TOOLS = Object.freeze([...READONLY_TOOLS, 'skill']);
 
 /**
  * 对话模式默认带全文的技能：诊断、设计、术语、自省、查证，加上 pstack 的「怎么工作 / 为什么」。
- * 其余技能不在索引里详写，但仍可用 skill(id) 取到。
+ * 其余技能必须本轮显式选择，不能自行通过 skill 或文件工具取得正文。
  */
 export const DEFAULT_SKILL_IDS = Object.freeze([
   'diagnosing-bugs',
@@ -105,7 +107,7 @@ export function loadChatSkillCatalogue({ pstackSkillsDir = '', mattSkillsDir = '
   for (const entry of entries) {
     if (seen.get(entry.id) > 1) entry.id = entry.catalogId;
   }
-  return entries;
+  return entries.map(entry => { try { return { ...entry, ...readSkillDeclaration(entry.path) }; } catch { return { ...entry, explicitOnly: true }; } });
 }
 
 /** 一分钟缓存，避免每次提问都扫盘。 */
@@ -124,7 +126,7 @@ export function chatSkillCatalogue(options = {}) {
 export function buildSkillSection(skills = [], implicitIds = DEFAULT_SKILL_IDS) {
   if (!Array.isArray(skills) || skills.length === 0) return [];
   const implicit = Array.isArray(implicitIds) && implicitIds.length ? implicitIds : DEFAULT_SKILL_IDS;
-  const common = [...new Set(implicit.map(id=>resolveChatSkill(skills,id)).filter(Boolean))];
+  const common = [...new Set(implicit.map(id=>resolveChatSkill(skills,id)).filter(item => item && !item.explicitOnly))];
   const rest = skills.filter(item=>!common.includes(item));
 
   const lines = ['', '可用技能（只读；需要全文时用 skill(id) 取）：'];
@@ -142,7 +144,7 @@ export function buildSkillSection(skills = [], implicitIds = DEFAULT_SKILL_IDS) 
     for (const [origin, ids] of byOrigin) lines.push(`- ${origin}: ${ids.join(', ')}`);
   }
 
-  lines.push('规则：先判断需不需要技能；需要时取一次全文，按它的步骤做，不要凭印象复述技能内容。');
+  lines.push('规则：先判断需不需要技能；需要时用 skill(id, reason) 请求全文，reason 说明与当前问题的关系；配套资料用 skill(id, resource, reason) 读取。只能使用本轮许可，不要通过 read/grep/find/ls 读取技能目录。');
   return lines;
 }
 
@@ -151,7 +153,8 @@ export function buildForcedSkillSection(skill) {
   if (!skill) return [];
   const body = skill.body ?? readSkillBody(skill.path);
   if (!body) return ['', `【指定技能 ${skill.id}】正文读不到，按下面的问题直接回答即可。`];
-  return ['', `【指定技能 ${skill.id}】以下是它的说明，按它的步骤处理这次提问：`, body];
+  return ['', `【指定技能 ${skill.id}】以下是它的说明，按它的步骤处理这次提问：`, body,
+    `配套文本只可通过 skill(id="${skill.id}", resource="技能目录内相对路径") 读取；本轮许可不会授予额外工具或项目外路径权限。`];
 }
 
 export const MAX_QUESTION = 1200;
@@ -314,28 +317,25 @@ export function assertChatToolSurface(session, allowed = CHAT_TOOLS) {
  * 只按目录里已扫到的条目取，不接受任意路径：id 不在目录里就直接报错，
  * 这样即便模型编一个 id 也读不到项目之外的任何文件。
  */
-export function createSkillTool({ skills = [], maxChars = MAX_SKILL_BODY } = {}) {
-  const catalogue=()=>typeof skills==='function'?skills():skills;
+export function createSkillTool({ maxChars = MAX_SKILL_BODY, getTurn = null } = {}) {
   return {
     name: 'skill',
     label: 'Skill',
-    description: '读取技能说明（SKILL.md，超长会明确标注截断）',
-    parameters: Type.Object({ id: Type.String({ description: '技能 id，例如 diagnosing-bugs' }) }),
+    description: '按本轮许可读取技能说明；resource 可读取该技能目录内的配套文本。隐式请求必须说明 reason，超长明确标注截断。',
+    parameters: Type.Object({ id: Type.String({ description: '技能 id，例如 diagnosing-bugs' }),
+      resource: Type.Optional(Type.String({ description: '技能目录内的相对文件路径，省略则读取 SKILL.md 正文' })),
+      reason: Type.Optional(Type.String({ description: '隐式请求必填：此技能与当前问题的关系' })) }),
     async execute(_callId, params) {
       const id = String(params?.id ?? '').trim();
-      const entry = resolveChatSkill(catalogue(),id);
-      if (!entry) {
-        return {
-          isError: true,
-          content: [{ type: 'text', text: `没有这个技能：${id}。只能用索引里列出的 id。` }]
-        };
-      }
       try {
-        const raw = readFileSync(entry.path, 'utf8');
-        const body = skillBodyOf(raw);
+        const turn = getTurn?.();
+        if (!turn) throw new Error('当前没有有效的本轮技能许可');
+        const entry = turn.provide(id, { resource: params?.resource, reason: params?.reason });
+        const body = entry.body;
         return {
           content: [{ type: 'text', text: body.length>maxChars?`${body.slice(0,maxChars)}\n…（技能正文已截断至 ${maxChars} 字，后续部分尚未注入。）`:body }],
-          details: { id, path: entry.path }
+          details: { id: entry.id, source: entry.source, version: entry.version,
+            ...(entry.resource ? { resource: entry.resource, resourceVersion: entry.resourceVersion } : {}) }
         };
       } catch (error) {
         return {
@@ -362,6 +362,8 @@ export function createChatSessionFactory({ loadSdk = null, skills = null } = {})
       const sdk = await load();
       // 每次会话一个空 agentDir：不加载全局扩展、Skill、项目 .pi 与上下文文件。
       const agentDir = mkdtempSync(path.join(os.tmpdir(), 'owner-chat-agent-'));
+      let turn = null;
+      const checkTurn = () => { if (!turn) throw new Error('本轮读取许可已结束'); turn.check(); };
       const created = (async () => {
         const loader = new sdk.DefaultResourceLoader({
           cwd,
@@ -377,7 +379,11 @@ export function createChatSessionFactory({ loadSdk = null, skills = null } = {})
           const { session } = await sdk.createAgentSession({
             cwd,
             tools: [...CHAT_TOOLS],
-            customTools: [createSkillTool({ skills: catalogue })],
+            customTools: [
+              ...createChatProjectTools({ cwd, sdk, check: checkTurn,
+                protectedPaths: () => [...(turn?.protectedPaths ?? []), ...catalogue().map(item => item.path).filter(Boolean)] }),
+              createSkillTool({ getTurn: () => turn })
+            ],
             excludeTools: [...FORBIDDEN_TOOLS],
             sessionManager: sdk.SessionManager.inMemory(),
             resourceLoader: loader,
@@ -388,6 +394,8 @@ export function createChatSessionFactory({ loadSdk = null, skills = null } = {})
           return {
             sessionId: () => String(session.sessionId ?? ''),
             prompt: (value, options) => session.prompt(value, options),
+            beginTurn: value => { turn = value; },
+            endTurn: () => { turn?.close(); turn = null; },
             abort: () => session.abort?.(),
             // 流式：把 AgentSessionEvent 原样转给调用方；没有 subscribe 的旧版 SDK 返回空函数。
             subscribe: typeof session.subscribe === 'function'
@@ -409,6 +417,7 @@ export function createChatSessionFactory({ loadSdk = null, skills = null } = {})
             dispose() {
               if (disposed) return;
               disposed = true;
+              turn?.close(); turn = null;
               try {
                 session.dispose?.();
               } finally {
@@ -729,8 +738,15 @@ export class PiChatService {
     }
     const root = path.resolve(project.root);
     const key = this.sessionKey({ project: { id: projectId, root }, sessionId, model: resolvedModel });
-    const existing = this.sessions.get(key) ?? null;
+    let existing = this.sessions.get(key) ?? null;
     if (existing?.busy) return this.failure({ projectId, category: 'busy', began, model: resolvedModel });
+
+    const skillTurn = createSkillTurn({ skills: () => typeof this.skills === 'function' ? this.skills() : this.skills ?? chatSkillCatalogue(),
+      implicitIds: this.implicitIds, explicitId: forcedSkill?.id ?? '', signal });
+    if (existing && (existing.skillMaterial || existing.skillPolicy !== skillTurn.fingerprint)) {
+      this.drop(key);
+      existing = null;
+    }
 
     let session = existing?.session ?? null;
     // 只有新建的 Pi 会话才需要落库历史补上下文；活会话已经带着自己的消息。
@@ -771,7 +787,9 @@ export class PiChatService {
         this.keep(key, session, tools);
       }
       const entry = this.sessions.get(key);
+      session.beginTurn?.(skillTurn);
       if (entry) {
+        entry.skillPolicy = skillTurn.fingerprint;
         entry.busy = true;
         entry.lastUsed = Date.now();
         // 这一轮可能被 steer 多次：等所有引导都处理完才算结束。
@@ -822,6 +840,11 @@ export class PiChatService {
       });
 
       if (entry) entry.streaming = true;
+      if (forcedSkill) {
+        const provided = skillTurn.provide(forcedSkill.id);
+        forcedSkill = { ...forcedSkill, body: provided.body.length > MAX_SKILL_BODY
+          ? `${provided.body.slice(0, MAX_SKILL_BODY)}\n…（技能正文已截断至 ${MAX_SKILL_BODY} 字，后续部分尚未注入。）` : provided.body };
+      }
       await Promise.race([
         session.prompt(buildChatPrompt({
           project: { id: projectId, root },
@@ -878,6 +901,7 @@ export class PiChatService {
         // 点名的技能在末尾单独标一行：让 Owner 能核对它有没有照做。
         answer: finalAnswer,
         skill: forcedSkill?.id ?? '',
+        skillUses: skillTurn.records(),
         rawAnswer: raw.trim().slice(0, MAX_ANSWER),
         memory: memory ? { items: memory.items ?? [], omitted: memory.omitted ?? [], reason: memory.reason ?? '' } : null,
         citations,
@@ -911,6 +935,7 @@ export class PiChatService {
           projectId,
           category,
           answer: partial,
+          skillUses: skillTurn.records(),
           citations: [],
           missingCitations: [],
           tools: [],
@@ -934,14 +959,17 @@ export class PiChatService {
         message: partial ? `${failure.answer}\n\n已产出的部分：${partial}` : failure.answer,
         retryable: category !== 'readonly-violation'
       });
-      return { ...failure, partial };
+      return { ...failure, partial, skillUses: skillTurn.records() };
     } finally {
+      skillTurn.close();
+      session?.endTurn?.();
       if (idleTimer) clearTimeout(idleTimer);
       if (hardTimer) clearTimeout(hardTimer);
       if (signal && cancelListener) signal.removeEventListener('abort', cancelListener);
       try { unsubscribe?.(); } catch { /* 取消订阅失败不影响收尾 */ }
       const entry = this.sessions.get(key);
       if (entry) {
+        entry.skillMaterial = skillTurn.records().length > 0;
         entry.busy = false;
         entry.streaming = false;
         if (resolvedModel !== this.model) this.drop(key);
