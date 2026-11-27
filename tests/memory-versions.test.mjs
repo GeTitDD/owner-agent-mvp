@@ -1,16 +1,33 @@
 // 活跃版本底座：真实 SQLite、知识修订与人工决定；无模型和外部文件读取。
 import test from 'node:test';import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
+import fs from 'node:fs';import path from 'node:path';
+import { OwnerStore } from '../src/owner-store.mjs';
+import { ChatSessionStore } from '../src/chat-sessions.mjs';
+import { DreamingDesktop } from '../src/knowledge/dreaming-desktop.mjs';
+import { readActiveMemory } from '../src/knowledge/active-memory.mjs';
+import { createMemoryEvidenceResolver } from '../src/knowledge/memory-evidence.mjs';
+import { readIdeaExtractionSource } from '../src/knowledge-loop/idea-extraction.mjs';
+import { recallExperience } from '../src/knowledge/recall.mjs';
+import { createDomainEngine } from '../src/engine.mjs';
+import { KnowledgeReuse } from '../src/knowledge-loop/reuse.mjs';
+import { PiChatService, CHAT_TOOLS } from '../src/pi-chat.mjs';
+import { recordCompletedChatReferences } from '../src/knowledge/chat-references.mjs';
+import { insertJob,insertWorkspace,insertPatch,insertRun } from '../scripts/knowledge-loop/fixtures.mjs';
 import { PersonalKnowledgeStore } from '../src/personal-store.mjs';
 import { DreamingStore } from '../src/knowledge/dreaming-store.mjs';
 import { MemoryVersions } from '../src/knowledge/memory-versions.mjs';
 import { dreamingFixture,dreamingReply,addSupportedKnowledge } from './helpers/dreaming-fixture.mjs';
 const reviewed={reviewedContent:true,conditions:true,scope:true,reason:'已比较固定原文、适用条件和项目范围；这是人工核对，不声明独立实验通过。'};
-function setup(t,{onDisk=false,kind='duplicate',refKind='knowledge',accepted=true,status='unverified',resolveEvidence=null}={}){
+function setup(t,{onDisk=false,kind='duplicate',refKind='knowledge',accepted=true,status='unverified',resolveEvidence=null,sourceLessons=false}={}){
  const f=dreamingFixture(t,{onDisk}),anchor=f.add('a',{title:'可追溯人工原文',content:'人工原文：读取操作必须核对幂等性，写入不得直接重试。',evidenceRefs:[]});
  const evidenceRef=refKind==='knowledge'?`knowledge:${anchor.id}@1`:'note:unresolved';
  const rows=kind==='cross_project_guide'?['a','b'].map(id=>addSupportedKnowledge(f.personal,id,`run-${id}`).unit):[f.first,f.second];
- for(const source of kind==='cross_project_guide'?[]:rows)f.personal.update(source.id,{...source,evidenceRefs:[refKind==='execution'?`execution:${source.projectId}`:evidenceRef],verificationStatus:status},{expectedRevision:1});
+ for(const source of kind==='cross_project_guide'?[]:rows){
+  const lesson=sourceLessons?f.personal.addLesson({projectId:'a',sourceRecordId:`fixture-${source.id}`,phenomenon:'读取重试旧经验',mechanism:'合成解释',countermeasure:'原读取边界',verificationStatus:'unverified',evidenceRefs:[evidenceRef]},
+   {evidence:[{recordId:`fixture-${source.id}`,ref:evidenceRef,kind:'record',excerpt:'合成旧经验来源，不证明实际执行'}]}):null;
+  f.personal.update(source.id,{...source,evidenceRefs:[refKind==='execution'?`execution:${source.projectId}`:evidenceRef],verificationStatus:status,...(lesson?{sourceRef:`knowledge-loop:lesson:${lesson.id}`}:{})},{expectedRevision:1});
+ }
  const now=()=>new Date('2026-11-28T01:00:00Z'),dreaming=new DreamingStore({personalStore:f.personal,clock:now}),material=f.snapshot(rows,kind==='cross_project_guide'?['a','b']:['a']);
  const run=dreaming.enqueue({material,model:'fixture-local/check',contextKey:'a:version-session'}),claim=dreaming.claim(run.id);dreaming.beginPrompt(run.id,claim.token);
  const done=dreaming.complete(run.id,claim.token,dreamingReply(material,{kind,evidenceRefs:refKind==='execution'?[...new Set(rows.flatMap(row=>kind==='cross_project_guide'?row.evidenceRefs:[`execution:${row.projectId}`]))]:[evidenceRef]}));let card=dreaming.candidate(done.candidateIds[0]);
@@ -112,7 +129,7 @@ test('知识同步可重入事务保持普通创建行为，并拒绝异步事�
 });
 test('没有模型对象也可本地读取和回退，旧的完成引用与反馈保持原版本',t=>{
  const f=setup(t);f.personal.recordChatReferences({turnId:'old-turn',sessionId:'old-session',projectId:'a',contextHash:'a'.repeat(64),items:[{kind:'knowledge',id:f.first.id,revision:2,referenceHash:'b'.repeat(64),payloadHash:null}]});
- const before=f.personal.listChatReferences({id:f.first.id});f.activate();f.rollback();assert.deepEqual(f.personal.listChatReferences({id:f.first.id}),before);
+ const before=f.personal.listChatReferences({knowledgeId:f.first.id});f.activate();f.rollback();assert.deepEqual(f.personal.listChatReferences({knowledgeId:f.first.id}),before);
  assert.ok(f.versions.projectRecords('a').records.some(row=>row.id===f.first.id));
 });
 
@@ -162,4 +179,141 @@ for(const operation of ['activate','rollback'])test(`双独立进程竞争 ${ope
  assert.equal(results.filter(row=>row.ok).length,1);assert.match(results.find(row=>!row.ok).error,/检查已变化|另一处改变/u);
  assert.equal(f.versions.head('a').revision,head.revision+1);assert.equal(f.versions.history('a').length,head.revision+1);assert.equal(f.personal.list().length,5);
  t.diagnostic(JSON.stringify({operation,pidA:ra.pid,pidB:rb.pid,headRevision:f.versions.head('a').revision}));
+});
+
+function attachOwner(f){
+ const owner=new OwnerStore(path.join(f.root,'owner.sqlite'));f.cleanups.push(()=>owner.close());
+ for(const id of ['a','b']){fs.mkdirSync(path.join(f.root,id),{recursive:true});owner.registerProject({id,name:`真实存储夹具 ${id}`,root:path.join(f.root,id),primaryDomain:'software-engineering'});}
+ return owner;
+}
+const recallAll=(f,owner,more={})=>recallExperience({personalStore:f.personal,ownerStore:owner,projectId:'a',includeAll:true,limit:50,...more});
+test('实际召回与关联资料统一切换，回退原修订且完成引用完全不变',t=>{
+ const f=setup(t,{onDisk:true}),owner=attachOwner(f),before=recallAll(f,owner);
+ const result=recordCompletedChatReferences({personalStore:f.personal,memory:before,result:{ok:true,status:'ok'},turnId:'before-activation',sessionId:'session-a',projectId:'a'});
+ assert.equal(result.status,'recorded');const references=f.personal.listChatReferences({knowledgeId:f.first.id});
+ f.activate();const after=recallAll(f,owner),derived=after.items.find(row=>row.sourceRef.startsWith('dreaming:'));
+ assert.ok(derived);assert.deepEqual(derived.applicability,f.card.draft.applicability);assert.deepEqual(derived.exceptions,f.card.draft.exceptions);assert.deepEqual(derived.unknowns,f.card.draft.unknowns);assert.equal(after.items.some(row=>row.id===f.first.id||row.id===f.second.id),false);assert.notEqual(before.activeMemory.fingerprint,after.activeMemory.fingerprint);
+ assert.equal(recallAll(f,owner,{projectId:'b'}).items.some(row=>row.id===derived.id),false);
+ const linked=recallAll(f,owner,{projectId:'b',linkedProjects:[{id:'a',materials:['experience']}]});assert.ok(linked.items.some(row=>row.id===derived.id));assert.equal(linked.items.some(row=>row.id===f.first.id),false);
+ const old=f.personal.get(f.first.id);f.personal.update(old.id,{...old,content:'启用之后编辑，不能冒充回退原文'},{expectedRevision:old.revision});f.rollback();
+ const reverted=recallAll(f,owner),restored=reverted.items.find(row=>row.id===f.first.id);
+ assert.equal(restored.content,old.content);assert.equal(restored.ref,`knowledge:${old.id}@2`);assert.notEqual(reverted.activeMemory.fingerprint,before.activeMemory.fingerprint);
+ assert.deepEqual(f.personal.listChatReferences({knowledgeId:f.first.id}),references);assert.equal(reverted.items.some(row=>row.id===derived.id),false);
+});
+test('真实编译与复用记录使用活跃具体修订，旧快照和旧用量不被改写',async t=>{
+ const f=setup(t,{onDisk:true}),cwd=path.join(f.root,'compile');fs.mkdirSync(cwd);
+ fs.writeFileSync(path.join(cwd,'domain-context.json'),JSON.stringify({project:{id:'a',environment:{},requirements:{}},domainRoot:path.resolve('domains'),domains:[{id:'software-engineering',version:'1.0.0'}],context:{maxTokens:20000},workspace:{enabled:true,includeProject:true,importDomainIds:[]}}));
+ const engine=createDomainEngine({dbPath:f.filename});f.cleanups.push(()=>engine.close());const reuse=new KnowledgeReuse({personalStore:f.personal,engine});
+ const compile=run=>reuse.compileAsync({cwd,task:'幂等 读取 重试 边界',targetRunId:run,projectId:'a'});
+ const before=await compile('before');assert.ok(before.plan.knowledgeRefs.includes(`workspace:${f.first.id}:r2`));
+ f.activate();const after=await compile('after'),derived=f.versions.projectRecords('a').records.find(row=>row.sourceRef?.startsWith('dreaming:'));
+ assert.ok(after.plan.knowledgeRefs.includes(`workspace:${derived.id}:r1`));assert.equal(after.plan.knowledgeRefs.includes(`workspace:${f.first.id}:r2`),false);
+ assert.notEqual(before.plan.projectSnapshotId,after.plan.projectSnapshotId);assert.deepEqual(before.usages.map(row=>row.revision),[2,2]);
+ const old=f.personal.get(f.first.id);f.personal.update(old.id,{...old,content:'错误的新修订，不得替换回退知识'},{expectedRevision:2});f.rollback();
+ const restored=await compile('restored');assert.ok(restored.plan.knowledgeRefs.includes(`workspace:${f.first.id}:r2`));assert.equal(restored.plan.knowledgeRefs.includes(`workspace:${f.first.id}:r3`),false);
+ assert.notEqual(before.plan.projectSnapshotId,restored.plan.projectSnapshotId);assert.ok(restored.usages.some(row=>row.knowledgeId===f.first.id&&row.revision===2));
+ assert.ok(before.plan.dynamicContext.includes(old.content));assert.equal(after.plan.dynamicContext.includes('错误的新修订'),false);
+});
+test('后续整理只列举并发送活跃来源，旧候选不能从隐藏原文继续启用',async t=>{
+ const f=setup(t,{onDisk:true}),owner=attachOwner(f),chats=new ChatSessionStore({db:owner.db}),session=chats.createSession({projectId:'a',title:'接入验证'});
+ const service=new DreamingDesktop({ownerStore:owner,personalStore:f.personal,chats,cwd:f.root,getModel:()=> 'fixture-local/check'});f.cleanups.push(()=>service.dispose());
+ const context={sessionId:session.id,projectId:'a'};f.activate();const derived=f.versions.projectRecords('a').records.find(row=>row.sourceRef?.startsWith('dreaming:'));
+ const page=(await service.request('sources',context)).page;assert.ok(page.items.some(row=>row.id===derived.id));assert.equal(page.items.some(row=>row.id===f.first.id),false);assert.equal(page.items.some(row=>Object.hasOwn(row,'content')),false);
+ assert.throws(()=>f.snapshot(),/不是当前活跃/u);
+ const material=f.snapshot([derived,f.anchor]);assert.ok(material.sources.some(row=>row.id===derived.id&&row.revision===1));
+ f.rollback();const reverted=(await service.request('sources',context)).page;assert.ok(reverted.items.some(row=>row.id===f.first.id));assert.equal(reverted.items.some(row=>row.id===derived.id),false);
+ assert.throws(()=>f.snapshot([derived,f.anchor]),/不是当前活跃/u);
+});
+test('旧条目后来编辑不改变活跃整理发送的原文与修订',t=>{
+ const f=setup(t);f.activate();f.rollback();const source=f.personal.get(f.first.id);f.personal.update(source.id,{...source,content:'比当前活跃版本更新的工作台正文'},{expectedRevision:2});
+ const material=f.snapshot();assert.equal(material.sources.find(row=>row.id===source.id).revision,2);assert.equal(material.sources.find(row=>row.id===source.id).content,source.content);
+});
+test('投影只读取授权范围且没有工作台两千条窗口截断',t=>{
+ const f=setup(t);f.personal.atomicKnowledgeWrite(()=>{for(let i=0;i<2001;i++)f.add('a',{title:`独立条目 ${i}`});});
+ const get=f.personal.get.bind(f.personal);f.personal.get=id=>{assert.notEqual(id,f.other.id,'不读取未授权项目正文');return get(id);};
+ const read=readActiveMemory({personalStore:f.personal,projectIds:['a'],includeLessons:false});assert.equal(read.records.length,2004);
+ assert.equal(readActiveMemory({personalStore:f.personal,projectIds:[],includeLessons:false}).records.length,0);
+});
+test('派生正文即使经同步导入或移为领域条目，也不能绕过本地活跃版本进入模型',t=>{
+ const f=setup(t);f.activate();const unit=f.versions.projectRecords('a').records.find(row=>row.sourceRef?.startsWith('dreaming:'));f.rollback();
+ const peer=new PersonalKnowledgeStore(':memory:');f.cleanups.push(()=>peer.close());
+ peer.importSyncRecord({kind:'knowledge',id:unit.id,payload:unit,expectedStateHash:null});
+ assert.ok(peer.syncRecords().some(({row})=>row.id===unit.id));assert.ok(peer.list().some(row=>row.id===unit.id));
+ assert.equal(readActiveMemory({personalStore:peer,projectIds:['a'],includeLessons:false}).records.length,0);
+ f.personal.update(unit.id,{...unit,scope:'domain',layer:'applied',projectId:null},{expectedRevision:1});
+ assert.equal(readActiveMemory({personalStore:f.personal,domainIds:['software-engineering'],includeLessons:false}).records.some(({row})=>row.id===unit.id),false);
+});
+test('活跃版本损坏或新风险标记时明确失败，不从最新行降级读出其它正文',t=>{
+ const f=setup(t,{kind:'coexist'});f.activate();const row=f.personal.get(f.first.id);f.personal.update(row.id,{...row,verificationStatus:'needs_reverification'},{expectedRevision:row.revision});
+ assert.throws(()=>readActiveMemory({personalStore:f.personal,projectIds:['a']}),/需要重新验证/u);
+ const g=setup(t),head=g.activate();g.personal.db.prepare('UPDATE knowledge_memory_versions SET payload_hash=? WHERE id=?').run('0'.repeat(64),head.versionId);
+ assert.throws(()=>readActiveMemory({personalStore:g.personal,projectIds:['a']}),/摘要不匹配/u);
+});
+test('同一模型会话在启用和回退后重建，稳定版本续用，历史回答保留历史身份',async t=>{
+ const f=setup(t,{onDisk:true}),owner=attachOwner(f),sessions=[];
+ const factory={async create(){const state={prompts:[],disposed:false};sessions.push(state);return{activeTools:()=>[...CHAT_TOOLS],sessionId:()=>`session-${sessions.length}`,model:'fixture-local/check',prompt:async prompt=>{state.prompts.push(prompt);},getLastText:()=> '接入测试回答',abort(){},dispose(){state.disposed=true;}};}};
+ const chat=new PiChatService({sessionFactory:factory,model:'fixture-local/check',skills:[],logger:{error(){}}});f.cleanups.push(()=>{for(const key of [...chat.sessions.keys()])chat.drop(key);});
+ const ask=()=>chat.ask({project:owner.getProject('a'),question:'读取失败如何核对幂等性？',sessionId:'same-session',history:[{role:'assistant',text:'先前的历史回答，保留但不是当前依据。'}],memory:recallAll(f,owner)});
+ assert.equal((await ask()).ok,true);await ask();assert.equal(sessions.length,1);
+ f.activate();assert.equal((await ask()).ok,true);assert.equal(sessions.length,2);assert.equal(sessions[0].disposed,true);assert.match(sessions[1].prompts[0],/a r1/u);
+ assert.match(sessions[1].prompts[0],/先前的历史回答/u);assert.match(sessions[1].prompts[0],/前轮引用是历史/u);
+ f.rollback();assert.equal((await ask()).ok,true);assert.equal(sessions.length,3);assert.equal(sessions[1].disposed,true);assert.match(sessions[2].prompts[0],/a r2/u);
+ await ask();assert.equal(sessions.length,3);
+});
+test('宿主精确解析真实灵感版本及片段，原文变更、伪造片段和跨项目读取均拒绝',t=>{
+ const f=setup(t,{onDisk:true}),owner=attachOwner(f),idea=owner.addIdeaItem({projectId:'a',title:'原文核对',rawText:'读取失败先核对幂等性，这是人工记录不是独立实验。'});
+ const material=readIdeaExtractionSource({ownerStore:owner,projectId:'a',ideaId:idea.id}),resolve=createMemoryEvidenceResolver({ownerStore:owner}),ctx={source:{projectId:'a'},projectIds:['a']};
+ const proof=resolve(material.evidence[0].ref,ctx);assert.equal(proof.kind,'idea');assert.equal(proof.independentExecution,false);
+ assert.throws(()=>resolve(material.evidence[0].ref,{source:{projectId:'b'},projectIds:['b']}),/另一项目/u);
+ assert.throws(()=>resolve(material.record.id+':8',ctx),/片段已变化/u);
+ owner.updateIdeaItem(idea.id,{rawText:'原文已改变'});
+ assert.throws(()=>resolve(material.evidence[0].ref,ctx),/已变化/u);
+});
+test('真实终态审计解析无分页限制；生成任务和假运行不能充当独立执行',t=>{
+ const f=setup(t,{onDisk:true}),owner=attachOwner(f),task=owner.createTask({projectId:'a',title:'隔离审计'}),baseSha='a'.repeat(40);
+ insertJob(owner,{id:'proof-job',projectId:'a',taskId:task.id,title:'合成任务',baseSha});
+ insertWorkspace(owner,{id:'proof-ws',projectId:'a',jobId:'proof-job',baseSha,root:f.root});
+ insertPatch(owner,{id:'proof-patch',projectId:'a',jobId:'proof-job',taskId:task.id,workspaceId:'proof-ws',baseSha,filePath:'src/retry.js',content:'fixture'});
+ insertRun(owner,{id:'proof-run',projectId:'a',jobId:'proof-job',workspaceId:'proof-ws',patchId:'proof-patch',baseSha,testStatus:'pass',root:f.root});
+ const resolve=createMemoryEvidenceResolver({ownerStore:owner}),ctx={source:{projectId:'a'},projectIds:['a']};
+ for(const ref of ['job:proof-job','patch:proof-patch','sandbox:proof-run','evidence:proof-run:stdout',`task:${task.id}`]){const proof=resolve(ref,ctx);assert.equal(proof.independentExecution,false);assert.equal(proof.hash.length,64);}
+ const sandbox=resolve('sandbox:proof-run',ctx);assert.equal(sandbox.recordId,resolve('patch:proof-patch',ctx).recordId);
+ owner.db.prepare("UPDATE owner_sandbox_runs SET provider='docker',started_at=created_at WHERE id='proof-run'").run();
+ assert.equal(resolve('sandbox:proof-run',ctx).independentExecution,true);
+ assert.throws(()=>resolve('sandbox:proof-run',{source:{projectId:'b'},projectIds:['b']}),/未读取正文/u);
+ const prior=resolve('sandbox:proof-run',ctx);owner.db.prepare("UPDATE owner_sandbox_runs SET test_status='fail' WHERE id='proof-run'").run();assert.notEqual(resolve('sandbox:proof-run',ctx).hash,prior.hash);
+ owner.db.prepare("UPDATE owner_sandbox_evidence SET content='tampered' WHERE run_id='proof-run'").run();assert.throws(()=>resolve('sandbox:proof-run',ctx),/摘要不匹配/u);
+});
+
+test('宿主真实原文解析直接参与启用预检，原文修改后旧许可失效',t=>{
+ const f=setup(t,{onDisk:true}),owner=attachOwner(f),idea=owner.addIdeaItem({projectId:'a',title:'整理来源',rawText:'人工资料：读取先核对幂等性，写入必须另外确认。'});
+ const source=readIdeaExtractionSource({ownerStore:owner,projectId:'a',ideaId:idea.id}),refs=source.evidence.map(row=>row.ref);
+ for(const id of [f.first.id,f.second.id]){const row=f.personal.get(id);f.personal.update(id,{...row,evidenceRefs:refs},{expectedRevision:row.revision});}
+ const material=f.snapshot(),run=f.dreaming.enqueue({material,model:'fixture-local/check',contextKey:'a:host-proof'}),claim=f.dreaming.claim(run.id);f.dreaming.beginPrompt(run.id,claim.token);
+ const done=f.dreaming.complete(run.id,claim.token,dreamingReply(material,{evidenceRefs:refs}));let card=f.dreaming.candidate(done.candidateIds[0]);card=f.dreaming.decide({id:card.id,decision:'accepted',expectedHash:card.expectedHash,expectedRevision:0});
+ f.versions.resolveEvidence=createMemoryEvidenceResolver({ownerStore:owner});const plan=f.versions.prepare({projectId:'a',candidateId:card.id});assert.equal(plan.ready,true);assert.ok(plan.proofs.every(row=>row.kind==='idea'&&!row.independentExecution));
+ owner.updateIdeaItem(idea.id,{rawText:'修改后的人工资料'});
+ assert.throws(()=>f.versions.activate({projectId:'a',candidateId:card.id,expectedHash:plan.previewHash,attestation:reviewed}),/检查已变化/u);assert.equal(f.versions.head('a').revision,0);
+});
+test('跨项目指南通过宿主审计重核对，不把知识上自带的执行标签当成实际运行',t=>{
+ const f=setup(t,{onDisk:true,kind:'cross_project_guide',refKind:'execution'}),owner=attachOwner(f),baseSha='a'.repeat(40);
+ f.versions.resolveEvidence=createMemoryEvidenceResolver({ownerStore:owner});assert.equal(f.prepare().ready,false);
+ for(const id of ['a','b']){
+  const task=owner.createTask({projectId:id,title:'合成运行审计，不代表真实质量验收'});
+  insertJob(owner,{id:`job-${id}`,projectId:id,taskId:task.id,title:'隔离夹具',baseSha});insertWorkspace(owner,{id:`ws-${id}`,projectId:id,jobId:`job-${id}`,baseSha,root:f.root});
+  insertPatch(owner,{id:`patch-${id}`,projectId:id,jobId:`job-${id}`,taskId:task.id,workspaceId:`ws-${id}`,baseSha,filePath:'src/retry.js',content:'fixture'});
+  insertRun(owner,{id:`run-${id}`,projectId:id,jobId:`job-${id}`,workspaceId:`ws-${id}`,patchId:`patch-${id}`,baseSha,testStatus:'pass',root:f.root});
+ }
+ assert.equal(f.prepare().ready,false,'fixture 提供商不属于独立实际运行');
+ owner.db.prepare("UPDATE owner_sandbox_runs SET provider='docker',started_at=created_at").run();
+ const plan=f.prepare();assert.equal(plan.ready,true);assert.equal(new Set(plan.proofs.map(row=>row.projectId)).size,2);
+ const before=f.versions.head('b');f.activate(plan);assert.deepEqual(f.versions.head('b'),before);assert.equal(f.versions.head('a').revision,1);
+});
+
+test('被替代正式知识背后的旧经验不能在召回中重新冒出，回退仍保留历史',t=>{
+ const f=setup(t,{onDisk:true,sourceLessons:true}),owner=attachOwner(f),lessons=f.personal.listLessons();assert.ok(lessons.length>0);
+ const originals=f.card.material.sources;assert.ok(originals.every(row=>row.sourceRef.startsWith('knowledge-loop:lesson:')));
+ f.activate();const active=recallAll(f,owner);assert.equal(active.items.some(row=>row.kind==='lesson'&&lessons.some(old=>old.id===row.id)),false);
+ assert.equal(readActiveMemory({personalStore:f.personal,projectIds:['a']}).records.some(({kind})=>kind==='lesson'),false);
+ f.rollback();const restored=recallAll(f,owner);assert.ok(restored.items.some(row=>row.id===f.first.id));assert.equal(f.personal.listLessons().length,lessons.length);
 });

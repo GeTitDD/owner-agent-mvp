@@ -9,7 +9,7 @@ export function recordCompletedChatReferences({ personalStore, memory, result, t
     const references = items.map(({ id, kind, revision, payloadHash, referenceHash }) => ({ id, kind, revision: revision ?? null,
       payloadHash: payloadHash ?? null, referenceHash: referenceHash ?? null }));
     const receipt = personalStore.recordChatReferences({ turnId, sessionId, projectId,
-      contextHash: sha256(canonical({ text: memory.text, references })), items: references });
+      contextHash: sha256(canonical({ text: memory.text, references, activeMemory:memory.activeMemory??null })), items: references });
     return { status: 'recorded', count: receipt.count };
   } catch {
     // 回答已完成，计量故障不能把它改成模型失败；由调用方向人明确报告未保存。

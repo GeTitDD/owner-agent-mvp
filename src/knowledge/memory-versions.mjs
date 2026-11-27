@@ -4,6 +4,7 @@ import { canonical, requireId, sha256 } from '../utils.mjs';
 import { rejectObviousSecrets } from '../evolution.mjs';
 import { DreamingStore } from './dreaming-store.mjs';
 import { assertDreamingSources } from './dreaming-contract.mjs';
+import { readActiveMemory, readMemoryRevision } from './active-memory.mjs';
 const check=(condition,message)=>{if(!condition)throw Error(message);};
 const digest=value=>sha256(canonical(value));
 const hex=value=>typeof value==='string'&&/^[a-f0-9]{64}$/u.test(value);
@@ -43,18 +44,9 @@ export class MemoryVersions {
     return row?{projectId,revision:row.revision,versionId:row.version_id,version:this.version(row.version_id)}:{projectId,revision:0,versionId:null,version:{bindings:{}}};
   }
   #revision(id,revision,projectId,requireCurrent=false){
-    // 先核对当前归属和归档头，再读旧正文；回退不能偷偷复活已撤回范围。
-    check(Number.isSafeInteger(revision)&&revision>0,'所需修订号无效');
-    const current=this.db.prepare(`SELECT created_at,revision,json_extract(payload,'$.verificationStatus') status FROM personal_units WHERE id=? AND sync_archived_at IS NULL
-      AND json_extract(payload,'$.scope')='project' AND json_extract(payload,'$.projectId')=? AND json_extract(payload,'$.kind')!='decision'`).get(id,projectId);
-    check(current,'所需修订已归档、移除或归属改变，未切换版本');
-    check(current.status!=='disputed','当前条目仍有未解决争议，未切换版本');
-    check(!requireCurrent||current.revision===revision,'证据已有新修订，需要重新核对来源');
-    const row=this.db.prepare('SELECT payload,payload_hash,timestamp FROM personal_revisions WHERE unit_id=? AND revision=?').get(id,revision);
-    check(row&&sha256(row.payload)===row.payload_hash,'所需知识修订缺失或摘要不匹配');
-    const body=JSON.parse(row.payload);check(body.projectId===projectId&&body.scope==='project'&&body.kind!=='decision','旧修订不属于当前项目');
-    return{id,revision,createdAt:current.created_at,updatedAt:row.timestamp,...body,decisionStatus:null};
+    return readMemoryRevision(this.personal,id,revision,projectId,{requireCurrent});
   }
+
   #proof(ref,source,material){
     const match=/^knowledge:([A-Za-z0-9._-]{1,200})@(\d+)$/u.exec(ref);
     let proof;
@@ -143,16 +135,10 @@ export class MemoryVersions {
     });
   }
   projectRecords(projectId){
-    this.#project(projectId);this.db.exec('SAVEPOINT memory_projection');
-    try{
-      const head=this.head(projectId),bindings=head.version.bindings;
-      const ids=this.db.prepare(`SELECT id FROM personal_units WHERE sync_archived_at IS NULL AND json_extract(payload,'$.projectId')=? AND json_extract(payload,'$.scope')='project' AND json_extract(payload,'$.kind')!='decision' ORDER BY id`).all(projectId).map(row=>row.id);
-      const generated=new Set(this.db.prepare('SELECT unit_id FROM knowledge_memory_generated WHERE project_id=?').all(projectId).map(row=>row.unit_id));
-      const records=ids.filter(id=>!bindings[id]&&!generated.has(id)).map(id=>this.personal.get(id));
-      for(const[id,binding]of Object.entries(bindings))if(binding.enabled)records.push(this.#revision(id,binding.revision,projectId));
-      this.db.exec('RELEASE SAVEPOINT memory_projection');return{projectId,versionId:head.versionId,headRevision:head.revision,records};
-    }catch(error){this.db.exec('ROLLBACK TO SAVEPOINT memory_projection');this.db.exec('RELEASE SAVEPOINT memory_projection');throw error;}
+    this.#project(projectId);const result=readActiveMemory({personalStore:this.personal,projectIds:[projectId],includeLessons:false}),head=result.heads[0];
+    return{projectId,versionId:head.versionId,headRevision:head.revision,records:result.records.filter(({row})=>row.kind!=='decision').map(({row})=>row)};
   }
+
   history(projectId){
     this.#project(projectId);return this.db.prepare('SELECT * FROM knowledge_memory_events WHERE project_id=? ORDER BY head_revision DESC').all(projectId).map(row=>{
       check(sha256(row.details)===row.details_hash,'记忆审计摘要不匹配');return{id:row.id,versionId:row.version_id,headRevision:row.head_revision,operation:row.operation,actor:row.actor,at:row.at,details:JSON.parse(row.details)};

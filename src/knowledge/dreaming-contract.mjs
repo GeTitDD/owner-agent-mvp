@@ -1,4 +1,5 @@
 // 整理只提出候选；输入归属、来源版本和证据白名单由宿主确定，模型没有写入权限。
+import { readActiveMemory } from './active-memory.mjs';
 import { canonical, requireId, sha256 } from '../utils.mjs';
 import { rejectObviousSecrets } from '../evolution.mjs';
 
@@ -51,12 +52,15 @@ export function dreamingMaterial({ personalStore, projectIds, sourceIds } = {}) 
   sourceIds.forEach(id => check(typeof id === 'string' && id.length <= 200 && id.trim(), '知识身份无效'));
   personalStore.db.exec('SAVEPOINT dreaming_snapshot');
   try {
+  const active=readActiveMemory({personalStore,projectIds,includeLessons:false,knowledgeIds:sourceIds});
+  const selected=new Map(active.records.filter(({row})=>row.kind!=='decision').map(({row})=>[row.id,row]));
   const sources = [...sourceIds].sort().map(id => {
     const own = personalStore.db.prepare(`SELECT id FROM personal_units WHERE id=? AND sync_archived_at IS NULL
       AND json_extract(payload,'$.scope')='project' AND json_extract(payload,'$.kind')!='decision'
       AND json_extract(payload,'$.projectId') IN (${projectIds.map(() => '?').join(',')})`).get(id, ...projectIds);
     check(own, '来源不属于本次所选项目、已归档或不是可整理知识；未读取正文');
-    const row = personalStore.get(id), body = sourceBody(row), support = executionSupport(personalStore, row);
+    const row = selected.get(id);check(row,'来源不是当前活跃知识或已撤回，未读取正文');
+    const body = sourceBody(row), support = executionSupport(personalStore, row);
     return { ref: `knowledge:${id}@${row.revision}`, ...body, executionSupport: support,
       sourceHash: hashOf({ ...body, executionSupport: support }) };
   });

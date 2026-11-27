@@ -1,5 +1,6 @@
 // Explicitly opted-in, project-local view of editable personal knowledge.
 // Overlay records are always dynamic project-context records; shared package hashes stay unchanged.
+import { readActiveMemory } from './knowledge/active-memory.mjs';
 import { PersonalKnowledgeStore } from './personal-store.mjs';
 import { defaultDbPath } from './storage.mjs';
 import { canonical, sha256 } from './utils.mjs';
@@ -17,12 +18,10 @@ export function applyWorkspaceOverlay(snapshot, options={}) {
   // An unimported domain is never loaded, even if listed in the allowlist.
   const activeAllowed=new Set([...allowedDomains].filter(id=>imported.has(id)));
   const store=new PersonalKnowledgeStore(options.dbPath ?? defaultDbPath());
-  let records;
+  let records,activeMemory;
   try {
-    records=store.list({limit:2000}).filter(item=>
-      item.scope==='domain' && item.domains.some(domain=>activeAllowed.has(domain)) ||
-      item.scope==='project' && config.includeProject===true && item.projectId===snapshot.profile.id
-    );
+    const projection=readActiveMemory({personalStore:store,projectIds:config.includeProject===true?[snapshot.profile.id]:[],domainIds:[...activeAllowed],includeLessons:false});
+    records=projection.records.map(({row})=>row);activeMemory={fingerprint:projection.fingerprint,heads:projection.heads};
   } finally { store.close(); }
   const overlay=records.map(item=>{
     const rec={
@@ -41,7 +40,7 @@ export function applyWorkspaceOverlay(snapshot, options={}) {
     return rec;
   }).sort((a,b)=>a.key.localeCompare(b.key));
   const projectRecords=[...snapshot.projectRecords,...overlay].sort((a,b)=>a.key.localeCompare(b.key));
-  return {...snapshot, projectRecords, projectSnapshotId:sha256(canonical({
-    base:snapshot.projectSnapshotId,workspace:overlay.map(x=>({key:x.key,hash:x.contentHash}))
+  return {...snapshot, projectRecords, activeMemory, projectSnapshotId:sha256(canonical({
+    base:snapshot.projectSnapshotId,activeMemory,workspace:overlay.map(x=>({key:x.key,hash:x.contentHash}))
   }))};
 }

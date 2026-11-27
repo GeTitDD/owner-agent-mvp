@@ -2,6 +2,9 @@
 import { canonical, sha256, requireId } from '../utils.mjs';
 import { DreamingStore } from './dreaming-store.mjs';
 import { DreamingRunner } from './dreaming-runner.mjs';
+import { MemoryVersions } from './memory-versions.mjs';
+import { createMemoryEvidenceResolver } from './memory-evidence.mjs';
+import { readActiveMemory } from './active-memory.mjs';
 import { assertDreamingSources } from './dreaming-contract.mjs';
 
 const check = (value, reason) => { if (!value) throw Error(reason); };
@@ -20,6 +23,7 @@ export class DreamingDesktop {
   constructor({ ownerStore, personalStore, chats, cwd, getModel, clock = () => new Date(), factory, onError = () => {} } = {}) {
     this.owner = ownerStore; this.personal = personalStore; this.chats = chats; this.getModel = getModel; this.clock = clock; this.onError = onError;
     this.store = new DreamingStore({ personalStore, clock });
+    this.versions=new MemoryVersions({personalStore,dreamingStore:this.store,projectExists:id=>Boolean(ownerStore.getProject(id)),resolveEvidence:createMemoryEvidenceResolver({ownerStore}),clock});
     this.runner = new DreamingRunner({ store: this.store, cwd, getModel, clock, ...(factory ? { factory } : {}), validateRequest: request => {
       const home = request.contextKey?.split(':')[0];
       check(this.owner.getProject(home) && request.material.projectIds.every(id => this.owner.getProject(id)), '所选项目已移除，未继续整理；请重新选择范围');
@@ -82,15 +86,13 @@ export class DreamingDesktop {
     const projectIds = this.#projects(parseIds(input.projectIds ?? [context.projectId], '项目'), context);
     const search = input.search ?? ''; check(typeof search === 'string' && search.length <= 200, '搜索词最多二百字');
     const offset = input.offset ?? 0; check(Number.isSafeInteger(offset) && offset >= 0 && offset <= 1000000, '分页位置无效');
-    const where = `sync_archived_at IS NULL AND json_extract(payload,'$.scope')='project'
-      AND json_extract(payload,'$.kind')!='decision' AND json_extract(payload,'$.projectId') IN (${projectIds.map(() => '?').join(',')})
-      AND instr(lower(json_extract(payload,'$.title')||' '||json_extract(payload,'$.content')),lower(?))>0`;
-    const params = [...projectIds, search];
-    const total = this.personal.db.prepare(`SELECT COUNT(*) n FROM personal_units WHERE ${where}`).get(...params).n;
-    const items = this.personal.db.prepare(`SELECT id,revision,json_extract(payload,'$.title') title,json_extract(payload,'$.projectId') projectId
-      FROM personal_units WHERE ${where} ORDER BY updated_at DESC,id LIMIT 20 OFFSET ?`).all(...params, offset);
-    return { items: items.map(row => ({ ...row, projectName: this.owner.getProject(row.projectId)?.name || row.projectId })), total, offset, hasMore: offset + items.length < total };
+    const rows=readActiveMemory({personalStore:this.personal,projectIds,includeLessons:false}).records.map(({row})=>row)
+      .filter(row=>row.kind!=='decision'&&`${row.title} ${row.content}`.toLowerCase().includes(search.toLowerCase()))
+      .sort((a,b)=>b.updatedAt.localeCompare(a.updatedAt)||a.id.localeCompare(b.id));
+    const items=rows.slice(offset,offset+20).map(({id,revision,title,projectId})=>({id,revision,title,projectId,projectName:this.owner.getProject(projectId)?.name||projectId}));
+    return{items,total:rows.length,offset,hasMore:offset+items.length<rows.length};
   }
+
   #compare(card, context) {
     let warning = '';
     try { assertDreamingSources(this.personal, card.material); } catch { warning = '来源已变化或不可用：旧建议不能接受。仍可比较历史原文、拒绝或稍后处理。'; }

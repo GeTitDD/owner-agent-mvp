@@ -1,4 +1,5 @@
 // 显式查询、普通聊天与关联资料共用同一只读入口；权限、状态、正文和引用不在视图各算一遍。
+import { readActiveMemory } from './active-memory.mjs';
 import { memoryReferenceVersion } from './reference-version.mjs';
 import { decisionStatusOf } from '../memory/decision-status.mjs';
 const statusLabels={verified:'已验证',unverified:'待验证',inferred:'推断',needs_reverification:'需重新验证',disputed:'有争议',active:'生效中'};
@@ -16,7 +17,7 @@ export function recallExperience({personalStore,ownerStore,projectId='',query=''
   const project=ownerStore?.getProject?.(selection?.id);
   if(project&&(selection.materials?.includes('experience')||selection.auto===true))linked.set(project.id,project);
  }
- const records=personalStore?.syncRecords?.()??[];const q=clean(query).toLowerCase();const terms=termsOf(q);const excluded={superseded:0,archived:0};
+ const active=readActiveMemory({personalStore,projectIds:[...new Set([current?.id,...linked.keys()].filter(Boolean))],domainIds:[...new Set([...domains,...[...linked.values()].flatMap(projectDomains)])]});const records=active.records;const q=clean(query).toLowerCase();const terms=termsOf(q);const excluded={superseded:0,archived:0};
  const visible=[];
  for(const {kind,row} of records){
   if(row.syncArchivedAt){excluded.archived++;continue;}
@@ -61,5 +62,5 @@ export function recallExperience({personalStore,ownerStore,projectId='',query=''
   if(text.length+part.length>maxChars){omitted.push({id:item.id,ref:item.ref,title:item.title,reason:'正文超出本轮引用容量，未截断后当成完整依据'});continue;}
   items.push(item);text+=(text?'\n':'')+part;
  }
- return {projectId,items,total:rows.length,omitted,excluded,text,reason:items.length?'':omitted.length?'相关正文过长，未带入本轮；请在工作台核对或缩小范围。':q?`没有匹配「${clean(query)}」的经验或知识。`:'当前项目与领域还没有可引用的经验或知识。'};
+ return {projectId,activeMemory:{fingerprint:active.fingerprint,heads:active.heads},items,total:rows.length,omitted,excluded,text,reason:items.length?'':omitted.length?'相关正文过长，未带入本轮；请在工作台核对或缩小范围。':q?`没有匹配「${clean(query)}」的经验或知识。`:'当前项目与领域还没有可引用的经验或知识。'};
 }
