@@ -365,5 +365,8 @@
   "src/knowledge/dreaming-desktop.mjs",
   "desktop/shell-dreaming.cjs",
   "scripts/e2e/desktop-dreaming.mjs",
-  "tests/dreaming-desktop.test.mjs"
+  "tests/dreaming-desktop.test.mjs",
+  "src/knowledge/memory-versions.mjs",
+  "tests/memory-versions.test.mjs",
+  "tests/fixtures/memory-version-race-worker.mjs"
 ]

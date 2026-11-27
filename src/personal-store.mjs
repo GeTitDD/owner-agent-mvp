@@ -557,19 +557,32 @@ export class PersonalKnowledgeStore {
     } catch (error) { this.db.exec('ROLLBACK'); throw error; }
   }
 
+  // 启用知识与活跃指针共用短事务；只允许同步写入，模型等待不得进入此边界。
+  #knowledgeWriteDepth = 0;
+  atomicKnowledgeWrite(write) {
+    valid(typeof write === 'function', 'Knowledge write callback required');
+    const depth=this.#knowledgeWriteDepth,savepoint=`knowledge_write_${depth}`;
+    this.db.exec(depth?`SAVEPOINT ${savepoint}`:'BEGIN IMMEDIATE');this.#knowledgeWriteDepth=depth+1;
+    try {
+      const result=write();valid(!result||typeof result.then!=='function','Knowledge writes must be synchronous');
+      this.db.exec(depth?`RELEASE SAVEPOINT ${savepoint}`:'COMMIT');return result;
+    } catch(error) {
+      if(depth){this.db.exec(`ROLLBACK TO SAVEPOINT ${savepoint}`);this.db.exec(`RELEASE SAVEPOINT ${savepoint}`);}else this.db.exec('ROLLBACK');
+      throw error;
+    } finally {this.#knowledgeWriteDepth=depth;}
+  }
+
   create(payload,{actor='user',note='Created'}={}) {
     const normalized=normalize(payload);
     const id=`personal.${randomUUID().replaceAll('-','').slice(0,24)}`;
     const timestamp=now();
     // 当前决策状态只进列，payload 里不留第二份（非决策条目该列为空）。
     const body=canonical(unitPayloadBody(normalized));
-    this.db.exec('BEGIN IMMEDIATE');
-    try {
+    return this.atomicKnowledgeWrite(() => {
       this.db.prepare('INSERT INTO personal_units(id,revision,payload,created_at,updated_at,decision_status) VALUES(?,1,?,?,?,?)').run(id,body,timestamp,timestamp,normalized.decisionStatus ?? null);
       this.db.prepare('INSERT INTO personal_revisions(unit_id,revision,payload,actor,note,timestamp,payload_hash) VALUES(?,1,?,?,?,?,?)').run(id,body,safeText(actor,80,'actor',true),safeText(note,500,'note'),timestamp,sha256(body));
-      this.db.exec('COMMIT');
-    } catch(e) { this.db.exec('ROLLBACK'); throw e; }
-    return this.get(id);
+      return this.get(id);
+    });
   }
   update(id,payload,{expectedRevision,actor='user',note='Edited'}={}) {
     valid(Number.isSafeInteger(expectedRevision) && expectedRevision>0,'expectedRevision required');
