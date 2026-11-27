@@ -1,0 +1,24 @@
+{
+  "contract": "known-change-action/v1",
+  "caseId": "O01",
+  "planSha256": "ef5ba4e9c3c646551959d1ccf10b9932afa253baf18a35aa2fde613a281674a8",
+  "startedAt": "2026-11-27T22:34:47.566Z",
+  "finishedAt": "2026-11-27T22:34:47.597Z",
+  "beforeHead": "58a04c9f9d59bd2af6ce1df38775b958850ce0f6",
+  "sha": "b27d87a84e2c2e5cf6e52a8f09eda1f801d1acd3",
+  "subject": "docs: prepare real-use acceptance evidence and protocols",
+  "files": [
+    "docs/ITERATION-STATUS.md",
+    "docs/acceptance/README.md",
+    "docs/acceptance/active-memory-human.md",
+    "docs/acceptance/dreaming-quality-human.md",
+    "docs/acceptance/experience-quality-human.md",
+    "docs/acceptance/known-changes-human.md",
+    "docs/acceptance/thread-recovery-human.md",
+    "docs/acceptance/windows-human.md",
+    "docs/reviews/2026-11-28-real-use-evidence-audit.md",
+    "docs/reviews/assets/2026-11-28-real-use-audit/O01-plan.json",
+    "docs/reviews/assets/2026-11-28-real-use-audit/observation-audit.json",
+    "docs/reviews/assets/2026-11-28-real-use-audit/process-snapshot.json"
+  ]
+}
