@@ -411,3 +411,10 @@ test('经验召回卡保留引用版本，明确展示条件、例外与旧版�
   assert.equal(legacy.expectedReferenceHash, '');
   assert.match(legacy.rows.find(row => row[0] === '引用版本 SHA-256')[1], /未保存版本/u);
 });
+
+test('本轮提炼与列表生成的新经验卡传递宿主版本，不被误认作无版本旧卡', () => {
+  const lesson = { id: 'fresh-extraction', phenomenon: '同次闭环卡片', referenceHash: 'a'.repeat(64), verificationStatus: 'inferred' };
+  const extracted = compose.distillReply({ ok: true, attempted: 1, created: 1, pending: 0, lessons: [lesson], failed: [], skipped: [] }).blocks.find(block => block.type === 'review');
+  const listed = compose.lessonsReply({ lessons: [lesson] }).blocks.find(block => block.type === 'review');
+  assert.equal(extracted.expectedReferenceHash, lesson.referenceHash); assert.equal(listed.expectedReferenceHash, lesson.referenceHash);
+});

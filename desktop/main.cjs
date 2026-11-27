@@ -48,6 +48,7 @@ let observerWindow = null;
 let tray = null;
 let store = null;
 let personalStore = null;
+let memoryReferenceVersion = null;
 let broker = null;
 let sidecar = null;
 let workbench = null;
@@ -670,6 +671,7 @@ async function startServices() {
   }
   try {
     const { PersonalKnowledgeStore } = await importEsm('../src/personal-store.mjs');
+    ({ memoryReferenceVersion } = await importEsm('../src/knowledge/reference-version.mjs'));
     const knowledgeFile = knowledgeDbPath();
     fs.mkdirSync(path.dirname(knowledgeFile), { recursive: true });
     personalStore = new PersonalKnowledgeStore(knowledgeFile);
@@ -1153,6 +1155,7 @@ const knowledgeDistiller = async () => {
 /** 经验列表的对外形状：面板只读它需要的字段，不把整条 payload 递过去。 */
 const lessonListItem = (lesson) => ({
   id: lesson.id,
+  referenceHash: memoryReferenceVersion?.({ row: lesson, kind: 'lesson', ownerStore: store }).referenceHash ?? '',
   phenomenon: lesson.phenomenon ?? '',
   mechanism: lesson.mechanism ?? '',
   countermeasure: lesson.countermeasure ?? '',

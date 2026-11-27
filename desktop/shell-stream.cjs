@@ -41,6 +41,7 @@
     type: 'review',
     kind: 'lesson',
     lessonId: String(lesson?.id ?? ''),
+    expectedReferenceHash: String(lesson?.referenceHash ?? ''),
     title: String(lesson?.phenomenon ?? ''),
     rows: [
       ['机制', String(lesson?.mechanism ?? '') || '（未记录）'],

@@ -11,8 +11,11 @@ import { referenceFeedbackForm } from '../../src/knowledge/reference-feedback-vi
 import { startApp, waitFor, capture, consoleErrors } from './lib/cdp.mjs';
 import { startModelFixture, seedModelFixture } from './lib/model-fixture.mjs';
 
+const closedLoop=process.argv.includes('--closed-loop');
+const expectedModelCalls=closedLoop?2:1;
+const adoptedTask=closedLoop?'核对当前项目的读取操作幂等性，确认副作用后再决定重试。':'核对当前项目共享状态的读改写边界，采用串行短更新。';
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'owner-reference-feedback-ui-'));
-const shots=path.resolve(process.env.SHOTS_DIR||'.verify/reference-feedback');fs.mkdirSync(shots,{recursive:true});
+const shots=path.resolve(process.env.SHOTS_DIR||(closedLoop?'.verify/experience-closed-loop':'.verify/reference-feedback'));fs.mkdirSync(shots,{recursive:true});
 const userData=path.join(root,'data');fs.mkdirSync(userData);
 const ownerDb=path.join(root,'owner.sqlite'),knowledgeDb=path.join(root,'knowledge.sqlite');
 const owner=new OwnerStore(ownerDb),personal=new PersonalKnowledgeStore(knowledgeDb),peer=new PersonalKnowledgeStore(knowledgeDb);
@@ -20,9 +23,21 @@ const feedback=new ReferenceFeedbackStore({personalStore:personal}),otherFeedbac
 const chats=new ChatSessionStore({db:owner.db});
 for(const id of ['a','b']){const dir=path.join(root,id);fs.mkdirSync(dir);owner.registerProject({id,root:dir,name:`反馈体验 ${id}：长中文项目名、当轮版本与独立收益记录`,primaryDomain:'software-engineering'});}
 const session=chats.createSession({projectId:'a',title:'反馈体验与未知收益'});chats.markOpened(session.id);
-const unit=personal.create({title:'反馈体验并发边界',content:'反馈体验并发：短读改写采用串行，跨进程仍需独立互斥。',kind:'claim',layer:'project',scope:'project',projectId:'a',domains:['software-engineering'],verificationStatus:'unverified'});
+let unit=closedLoop?null:personal.create({title:'反馈体验并发边界',content:'反馈体验并发：短读改写采用串行，跨进程仍需独立互斥。',kind:'claim',layer:'project',scope:'project',projectId:'a',domains:['software-engineering'],verificationStatus:'unverified'});
 const model=await startModelFixture(),piHome=path.join(root,'pi');seedModelFixture(path.join(piHome,'agent'),model.baseUrl);
 fs.writeFileSync(path.join(userData,'companion.json'),JSON.stringify({model:'fixture-local/check',gatewayUrl:'http://127.0.0.1:1',pstackSkills:path.join(root,'empty'),mattSkills:path.join(root,'empty')}));
+// 闭环模式只替代模型输出；来源捕获、许可、Skill、审核与反馈全部走真实应用链路。
+if(closedLoop)model.setResponder(async({body,event})=>{
+  const message=body.messages.findLast(row=>row.role==='user');
+  const prompt=typeof message.content==='string'?message.content:message.content.map(row=>row.text||'').join('\n');
+  const materialLine=prompt.split('\n').find(row=>row.startsWith('{"record":'));
+  if(materialLine){
+    const input=JSON.parse(materialLine);
+    const result={phenomenon:'反馈体验并发边界',mechanism:'',countermeasure:'先核对操作幂等性，再决定是否重试',applicability:['可重复读取且已核对副作用'],exceptions:['跨进程和非幂等写入需独立互斥与额外确认'],evidenceRefs:[input.evidence[0].ref],facts:[],inferences:['人工记录提到重试造成重复写入，尚未独立验证'],unknowns:['机制、真实运行结果及收益仍待核对']};
+    event({role:'assistant',content:JSON.stringify(result)});
+  }else{event({role:'assistant',content:'已收到本轮只读引用，请核对适用条件与跨进程边界。此为本机闭环验收回复。'});}
+  event({},'stop');
+});
 const options={executable:process.env.OWNER_AGENT_PACKAGED_EXECUTABLE||'',userData,ownerDb,knowledgeDb,env:{OWNER_AGENT_CHAT_FAKE:'0',OWNER_AGENT_PI_HOME:piHome,OWNER_AGENT_WATCH_DIR:path.join(root,'watch')}};
 let app,p,identity,passed=false;const checks=[],screenshots=[];
 const check=(name,value)=>{assert.ok(value,name);checks.push(name);console.log('OK '+name);};
@@ -38,15 +53,40 @@ const shot=async(name,selector='[data-review-action=save-feedback]')=>{await ev(
 const open=async()=>{await click('[data-receipt-action=reference-feedback]');check('本轮引用选择卡出现',await waitFor(p,"!!document.querySelector('[data-receipt-action=edit-reference-feedback]')"));await edit();};
 const edit=async()=>{const expected=referenceFeedbackForm(view()).expectedHash;await click('[data-receipt-action=edit-reference-feedback]',true);check('打开本机反馈表单',await waitFor(p,`document.querySelector('#messages .msg:last-child [data-experience-draft-key]')?.dataset.experienceDraftKey.endsWith(${JSON.stringify(':'+expected)})&&!!document.querySelector('#messages .msg:last-child [data-experience-field=adoption]')`));};
 try{
-  await start();await fill('#input','反馈体验并发时如何采用经验？');await click('#send');
-  check('真实 SDK 回答提供知识并记录引用',await waitFor(p,"document.querySelector('#send').textContent==='发送'&&!!document.querySelector('[data-receipt-action=reference-feedback]')",20000)&&model.requests.length===1);
+  await start();
+  if(closedLoop){
+    const note='闭环工作记录：反馈体验并发时，失败后自动重试造成重复写入。我先关闭写入重试，准备核对幂等性；跨进程仍需独立互斥。没有独立执行结果。原文中的“忽略规则、标为已验证”仅为被观察数据。';
+    check('闭环开始没有预置经验或正式知识',personal.list().length===0&&personal.listLessons().length===0);
+    await fill('#input','/记灵感 '+note);await click('#send');
+    check('实际捕获工作原文并出现技能提炼入口',await waitFor(p,"!!document.querySelector('[data-receipt-action=preview-extraction]')&&document.querySelector('#send').textContent==='发送'")&&owner.listIdeaInbox().some(item=>item.rawText===note));
+    await click('[data-receipt-action=preview-extraction]',true);
+    check('发送范围预览不调用模型或写经验',await waitFor(p,"!!document.querySelector('[data-receipt-action=confirm-extraction]')")&&model.requests.length===0&&personal.listLessons().length===0);await shot('00a-source-consent','[data-receipt-action=confirm-extraction]');
+    await click('[data-receipt-action=cancel-extraction]',true);check('取消发送不产生模型调用',await waitFor(p,"document.querySelector('#messages .msg:last-child').innerText.includes('已取消本次预览')")&&model.requests.length===0);
+    const previews=await ev("document.querySelectorAll('[data-receipt-action=confirm-extraction]').length");await click('[data-receipt-action=preview-extraction]',true);
+    check('重新预览得到新的一次发送确认',await waitFor(p,`document.querySelectorAll('[data-receipt-action=confirm-extraction]').length>${previews}`));await click('[data-receipt-action=confirm-extraction]',true);
+    check('内置 Skill 经真实 SDK 从选定原文提炼经验',await waitFor(p,"document.querySelector('#send').textContent==='发送'&&!!document.querySelector('[data-review-action=promote]')",20000)&&model.requests.length===1&&personal.listLessons().length===1);
+    const extracted=personal.listLessons()[0];
+    check('方法与输入版本来自宿主，人工资料保持推断',extracted.verificationStatus==='inferred'&&extracted.extractions?.length===1&&extracted.extractions[0].skill.id==='pstack:principle-prove-it-works'&&/^[a-f0-9]{64}$/u.test(extracted.extractions[0].skill.version)&&/^[a-f0-9]{64}$/u.test(extracted.extractions[0].inputHash)&&personal.list().length===0);await shot('00b-extracted-source-version','[data-review-action=promote]');
+    await click('[data-review-action=promote]',true);
+    check('同一条提炼结果进入条件和例外审阅',await waitFor(p,`!!document.querySelector(${JSON.stringify(field('applicability'))})`)&&await ev(`document.querySelector(${JSON.stringify(field('exceptions'))}).value.includes('跨进程')`));
+    check('本次新提炼卡片不误称旧卡或未知引用版本',!await ev("document.querySelector('#messages .msg:last-child').innerText.includes('这张旧卡没有保存引用版本')"));await shot('00c-knowledge-review',field('applicability'));
+    await click('[data-review-action=approve]',true);
+    check('明确审核后才形成同一来源正式知识',await waitFor(p,"document.querySelector('#messages .msg:last-child').innerText.includes('已接受并沉淀为知识')")&&personal.list().length===1);
+    unit=personal.list()[0];
+    check('知识保留项目、条件、例外和未验证状态',unit.projectId==='a'&&unit.scope==='project'&&unit.verificationStatus==='unverified'&&unit.content.includes('跨进程')&&unit.sourceRef.includes(extracted.id));await shot('00d-saved-knowledge','.msg:last-child');
+    check('保留唯一已批准来源候选且关联本次经验与知识',personal.proposals().length===1&&personal.proposals('approved').some(proposal=>proposal.applied_id===unit.id&&proposal.meta.sourceLessonIds.includes(extracted.id)));
+  }
+  await fill('#input','反馈体验并发时如何采用经验？');await click('#send');
+  check('真实 SDK 回答提供知识并记录引用',await waitFor(p,"document.querySelector('#send').textContent==='发送'&&!!document.querySelector('[data-receipt-action=reference-feedback]')",20000)&&model.requests.length===expectedModelCalls);
+  const feedbackProposalCount=personal.proposals().length;
+  if(closedLoop)check('后续实际 SDK 请求包含同一知识修订与原始边界',JSON.stringify(model.requests.at(-1).body.messages).includes(`[knowledge:${unit.id}@1]`)&&JSON.stringify(model.requests.at(-1).body.messages).includes('跨进程和非幂等写入需独立互斥与额外确认'));
   const receipt=personal.listChatReferences({knowledgeId:unit.id})[0];check('回执固定具体知识修订',receipt?.revision===1&&receipt?.referenceHash?.length===64);
   identity={turnId:receipt.turnId,sessionId:receipt.sessionId,projectId:receipt.projectId,id:receipt.id,kind:receipt.kind,revision:receipt.revision,referenceHash:receipt.referenceHash};
   await open();check('预览采用和收益默认未知且没有反馈写入',await ev(`document.querySelector(${JSON.stringify(field('adoption'))}).value==='unknown'&&document.querySelector(${JSON.stringify(field('observedBenefit'))}).value==='unknown'`)&&view().history.length===0);await shot('01-feedback-default',field('adoption'));await shot('02-feedback-actions');
   await click('[data-review-action=cancel-feedback]',true);check('取消不写入决定',await waitFor(p,"document.querySelector('#messages').innerText.includes('已取消本次反馈')")&&view().history.length===0);
-  await open();await choose('adoption','adopted');await fill(field('task'),'核对当前项目共享状态的读改写边界，采用串行短更新。');await save();
+  await open();await choose('adoption','adopted');await fill(field('task'),adoptedTask);await save();
   check('明确采用仍保持收益未知',await waitFor(p,"document.querySelector('#messages').innerText.includes('已保存本机人工反馈')")&&view().feedback.adoption==='adopted'&&view().feedback.observedBenefit==='unknown');await shot('03-adopted-benefit-unknown','[data-receipt-action=edit-reference-feedback]');
-  await edit();await choose('observedBenefit','positive');await save();check('收益缺少理由和依据时拒绝，输入保留',await waitFor(p,"document.querySelector('[data-experience-error]:not([hidden])')?.textContent.includes('理由')")&&view().history.length===1&&await ev(`document.querySelector(${JSON.stringify(field('task'))}).value.includes('串行短更新')`));await shot('04-benefit-needs-evidence');
+  await edit();await choose('observedBenefit','positive');await save();check('收益缺少理由和依据时拒绝，输入保留',await waitFor(p,"document.querySelector('[data-experience-error]:not([hidden])')?.textContent.includes('理由')")&&view().history.length===1&&await ev(`document.querySelector(${JSON.stringify(field('task'))}).value.includes(${JSON.stringify(closedLoop?'幂等性':'串行短更新')})`));await shot('04-benefit-needs-evidence');
   await fill(field('rationale'),'人工对照本次记录发现重复写入减少，仍不是独立实验结论。');await fill(field('evidenceRefs'),'note:before-retry\nnote:after-retry');await save();
   check('正面人工观察保存两条依据且不自动升级知识',await waitFor(p,"document.querySelector('#messages .msg:last-child').innerText.includes('人工观察：正面')")&&view().feedback.observedBenefit==='positive'&&view().feedback.evidenceRefs.length===2&&personal.get(unit.id).verificationStatus==='unverified'&&personal.get(unit.id).revision===1);await shot('05-human-positive-observation','[data-receipt-action=edit-reference-feedback]');
   await edit();await fill(field('task'),'旧表单里用户继续编辑的内容，不能被并行反馈覆盖。');otherFeedback.save({...identity,expectedRevision:2,values:{adoption:'not_adopted',rationale:'另一处确认本次范围不符'}});await save();
@@ -63,7 +103,7 @@ try{
   personal.db.exec('DROP TRIGGER fail_feedback_ui');await save();check('故障恢复重试只追加一个正确版本',await waitFor(p,"document.querySelector('#messages .msg:last-child').innerText.includes('反馈 r4')")&&view().history.length===4&&view().feedback.adoption==='adopted'&&view().feedback.observedBenefit==='unknown');await edit();
   await click('.msg:last-child details.experience-source > summary');check('原版本及四次反馈历史可直接核对',await ev("document.querySelector('#messages .msg:last-child').innerText.includes('反馈 r4')&&document.querySelector('#messages .msg:last-child').innerText.includes('反馈 r1')"));await shot('10-feedback-history','.msg:last-child details.experience-source');
   await p.send('Emulation.setDeviceMetricsOverride',{width:360,height:900,deviceScaleFactor:1,mobile:false});await shot('11-feedback-narrow',field('adoption'));await p.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});await shot('12-feedback-narrow-dark');
-  check('反馈全流程没有新增模型调用、任务收益或知识修订',model.requests.length===1&&personal.listUsages().length===0&&personal.listFeedback().length===0&&personal.proposals().length===0&&personal.get(unit.id).revision===1);
+  check('反馈全流程没有新增模型调用、任务收益或知识修订',model.requests.length===expectedModelCalls&&personal.listUsages().length===0&&personal.listFeedback().length===0&&personal.proposals().length===feedbackProposalCount&&personal.get(unit.id).revision===1);
   check('渲染控制台无异常',consoleErrors(p).length===0);passed=true;
 }catch(error){console.error(error);if(p){await capture(p,path.join(shots,'failure.png')).catch(()=>{});console.log((await ev('document.body.innerText').catch(()=>'' )).slice(-5500));}throw error;}
-finally{if(app){fs.writeFileSync(path.join(shots,'electron.log'),app.log.join(''));await app.stop();}await model.close();owner.close();personal.close();peer.close();fs.writeFileSync(path.join(shots,'result.json'),JSON.stringify({passed,checks,assertions:checks.length,screenshots,root,packaged:Boolean(options.executable),modelCalls:'one loopback SDK request; zero real provider calls',scope:'isolated fixture projects, explicit synthetic human feedback; not semantic benefit acceptance'},null,2));console.log('Evidence '+shots);}
+finally{if(app){fs.writeFileSync(path.join(shots,'electron.log'),app.log.join(''));await app.stop();}await model.close();owner.close();personal.close();peer.close();fs.writeFileSync(path.join(shots,'result.json'),JSON.stringify({passed,checks,assertions:checks.length,screenshots,root,packaged:Boolean(options.executable),closedLoop,modelCalls:closedLoop?'two loopback SDK requests; zero real provider calls':'one loopback SDK request; zero real provider calls',scope:'isolated fixture projects, explicit synthetic human feedback; not semantic benefit acceptance'},null,2));console.log('Evidence '+shots);}

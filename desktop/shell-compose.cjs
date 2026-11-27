@@ -358,6 +358,7 @@
         type: 'review',
         kind: 'lesson',
         lessonId: String(lesson.id ?? ''),
+        expectedReferenceHash: String(lesson.referenceHash ?? ''),
         title: String(lesson.phenomenon ?? ''),
         rows: [
           ['机制', String(lesson.mechanism ?? '') || (lesson.unknowns?.length ? '未知，见下方待核对事项' : '（未记录）')],
@@ -455,6 +456,7 @@
       type: 'review',
       kind: 'lesson',
       lessonId: String(lesson.id ?? ''),
+        expectedReferenceHash: String(lesson.referenceHash ?? ''),
       title: String(lesson.phenomenon ?? ''),
       rows: [
         ['机制', String(lesson.mechanism ?? '') || '（未记录）'],

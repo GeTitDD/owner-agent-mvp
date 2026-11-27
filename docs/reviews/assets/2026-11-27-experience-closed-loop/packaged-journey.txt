@@ -1,0 +1,65 @@
+
+> owner-agent-mvp@1.0.0 e2e:desktop:experience-closed-loop
+> node scripts/e2e/desktop-reference-feedback.mjs --closed-loop
+
+[personal-store] 知识表已补 decision_status 列（#87），0 行保持为空。
+(node:76986) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+OK 应用可输入
+OK 闭环开始没有预置经验或正式知识
+OK 实际捕获工作原文并出现技能提炼入口
+OK 发送范围预览不调用模型或写经验
+OK 00a-source-consent 无横向溢出
+OK 取消发送不产生模型调用
+OK 重新预览得到新的一次发送确认
+OK 内置 Skill 经真实 SDK 从选定原文提炼经验
+OK 方法与输入版本来自宿主，人工资料保持推断
+OK 00b-extracted-source-version 无横向溢出
+OK 同一条提炼结果进入条件和例外审阅
+OK 本次新提炼卡片不误称旧卡或未知引用版本
+OK 00c-knowledge-review 无横向溢出
+OK 明确审核后才形成同一来源正式知识
+OK 知识保留项目、条件、例外和未验证状态
+OK 00d-saved-knowledge 无横向溢出
+OK 保留唯一已批准来源候选且关联本次经验与知识
+OK 真实 SDK 回答提供知识并记录引用
+OK 后续实际 SDK 请求包含同一知识修订与原始边界
+OK 回执固定具体知识修订
+OK 本轮引用选择卡出现
+OK 打开本机反馈表单
+OK 预览采用和收益默认未知且没有反馈写入
+OK 01-feedback-default 无横向溢出
+OK 02-feedback-actions 无横向溢出
+OK 取消不写入决定
+OK 本轮引用选择卡出现
+OK 打开本机反馈表单
+OK 明确采用仍保持收益未知
+OK 03-adopted-benefit-unknown 无横向溢出
+OK 打开本机反馈表单
+OK 收益缺少理由和依据时拒绝，输入保留
+OK 04-benefit-needs-evidence 无横向溢出
+OK 正面人工观察保存两条依据且不自动升级知识
+OK 05-human-positive-observation 无横向溢出
+OK 打开本机反馈表单
+OK 另一连接更正后旧表单拒绝覆盖并保留用户字段
+OK 06-stale-feedback-preserves-input 无横向溢出
+OK 07-stale-feedback-dark 无横向溢出
+OK 取消完成后旧表单已收起
+OK 打开本机反馈表单
+OK 重新打开看到另一处决定及未知收益
+OK 反馈草稿刷新后按会话与反馈版本恢复
+OK 应用可输入
+OK 完整应用重启保留反馈草稿
+OK 08-draft-after-restart 无横向溢出
+OK 另一项目会话不能借身份打开原反馈
+OK 保存故障显示错误且不丢输入或产生半条记录
+OK 09-save-failure 无横向溢出
+OK 故障恢复重试只追加一个正确版本
+OK 打开本机反馈表单
+OK 原版本及四次反馈历史可直接核对
+OK 10-feedback-history 无横向溢出
+OK 11-feedback-narrow 无横向溢出
+OK 12-feedback-narrow-dark 无横向溢出
+OK 反馈全流程没有新增模型调用、任务收益或知识修订
+OK 渲染控制台无异常
+Evidence /Users/evansevans/Codex CLI/owner-agent-mvp/.verify/experience-closed-loop-packaged

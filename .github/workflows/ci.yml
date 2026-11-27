@@ -143,6 +143,8 @@ jobs:
         run: npm run e2e:desktop:experience-loop
       - name: Windows explicit adoption and benefit feedback journey
         run: npm run e2e:desktop:reference-feedback
+      - name: Windows source-to-feedback closed loop
+        run: npm run e2e:desktop:experience-closed-loop
       - name: Packaged explicit external source smoke
         run: npm run e2e:packaged:thread-external
       - name: Packaged observer smoke
@@ -166,6 +168,7 @@ jobs:
             .verify/idea-extraction/
             .verify/experience-loop/
             .verify/reference-feedback/
+            .verify/experience-closed-loop/
           if-no-files-found: warn
           retention-days: 14
       - name: Monty packaged smoke

@@ -1,0 +1,86 @@
+
+> owner-agent-mvp@1.0.0 e2e:desktop:extraction
+> node scripts/e2e/desktop-extraction.mjs
+
+[personal-store] 知识表已补 decision_status 列（#87），0 行保持为空。
+(node:71077) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+OK 应用输入就绪
+OK 进入项目 全局
+OK 本轮提炼完成或明确失败
+OK 全局不能借配置中的旧项目回退写入
+OK 01-global-rejected 无横向溢出
+OK 进入项目 a
+OK 本轮提炼完成或明确失败
+OK 未配置模型不创建请求或草稿
+OK 失败后命令可直接重试
+OK 02-no-model 无横向溢出
+OK 应用输入就绪
+OK 本轮提炼完成或明确失败
+OK 带说明与围栏的输出明确失败，不写半截经验
+OK 03-malformed-output 无横向溢出
+OK 本轮提炼完成或明确失败
+OK 伪造证据编号被拒绝，仍可重试
+OK 04-forged-reference 无横向溢出
+OK 加载时显示实际方法、项目和停止入口
+OK 实际模型响应处于等待中
+OK 同项目并行调用不新增模型请求
+OK 05-loading-method 无横向溢出
+OK 进入项目 b
+OK 提炼时切换项目不显示另一项目的进度正文
+OK 05b-other-project-draft 无横向溢出
+OK 进入项目 a
+OK 回到原项目仍能停止且没有串入另一项目草稿
+OK 停止后回到可操作状态
+OK 停止不写迟到结果，保留新草稿
+OK 06-canceled-keeps-draft 无横向溢出
+OK 进入项目 b
+OK 另一项目草稿在停止后仍完整恢复
+OK 进入项目 a
+OK 第二轮实际模型请求已开始
+OK 实际模型响应处于等待中
+OK 来源变化的请求收尾
+OK 旧结果没有覆盖变化后的证据
+OK 07-stale-source 无横向溢出
+OK 本轮提炼完成或明确失败
+OK 真实提炼链写入完整项目草稿和方法收据
+OK 条件与例外没有丢失
+OK 没有自动成为正式知识
+OK 08-success-lesson 无横向溢出
+OK 09-source-version 无横向溢出
+OK 10-source-dark 无横向溢出
+OK 11-narrow-source 无横向溢出
+OK 审阅表单保留模型给出的适用与例外
+OK 12-review-boundaries 无横向溢出
+OK 取消审阅不写正式知识
+OK 本轮提炼完成或明确失败
+OK 重复命令无重复模型请求或重复入库
+OK 进入项目 b
+OK 本轮提炼完成或明确失败
+OK 项目 b 独立保存经验
+OK 进入项目 c
+OK 本轮提炼完成或明确失败
+OK 项目 c 独立保存经验
+OK 相同现象按三个夹具项目分别成行
+OK 进入项目 d
+OK 实际模型响应处于等待中
+OK 并发保存时真实模型请求仍在途
+OK 12b-peer-loading 无横向溢出
+OK 另一进程能在模型等待时保存同一来源
+OK 迟到提炼按已有结果收尾
+OK 迟到结果不重复写入或覆盖首个内容
+OK 回执显示跳过且不否认实际模型调用
+OK 12c-peer-first-result 无横向溢出
+OK 跳过后直接提供正确的已有经验审阅入口
+OK 12d-peer-existing-lesson 无横向溢出
+OK 已有经验无需重新提炼即可打开审阅
+OK 12e-peer-review 无横向溢出
+OK 取消已有经验审阅不写正式知识
+OK 进入项目 c
+OK 实际 SDK 请求没有任何工具，记录间不混入历史
+OK 渲染无异常
+OK 应用输入就绪
+OK 重启保留实际方法与输入版本记录
+OK 重启后 SQLite 来源版本未丢失
+OK 13-restarted-provenance 无横向溢出
+OK 重启渲染无异常
