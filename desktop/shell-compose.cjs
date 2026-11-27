@@ -304,24 +304,33 @@
    * `/提炼经验` 的回执：只报数，不把每条经验全文塞进对话；
    * 失败逐条给原因，未尝试就说明「没有待提炼」。
    */
+  const lessonStatusText = lesson => String(lesson.statusLabel || ({ unverified: '待验证', inferred: '推断', verified: '已验证', disputed: '争议', superseded: '已被取代' })[lesson.verificationStatus] || '未知');
   const distillReply = (result) => {
+    const method = result?.selectedSkill;
+    const methodBlocks = method ? [{ type: 'kv', title: '本次选择的提炼方法', detailsLabel: `${method.name} · ${method.source} · 查看版本`, rows: [
+      ['技能', method.id], ['方式', '显式命令 /提炼经验'], ['来源文件', method.sourcePath], ['版本 SHA-256', method.version],
+      ['说明', '复用随应用分发的现有技能；提供技能正文不代表已执行独立验证，结果仍需审阅。']
+    ] }] : [];
     if (!result || result.ok !== true) {
-      return { text: `没提炼成：${result?.reason || '原因未知'}`, blocks: [] };
+      return { text: `没提炼成：${result?.reason || '原因未知'}`, blocks: methodBlocks };
     }
-    if (result.attempted === 0) {
+    if (result.attempted === 0 && !result.canceled) {
       return { text: '没有待提炼的执行记录。这里仅处理本应用已完成的执行记录，不会把 Git 提交或普通聊天当作执行证据。外部经验可用 /记灵感 粘贴原文，再在回执上整理并确认；已提炼记录不会重复。', blocks: [] };
     }
     const rows = [
       ['尝试', `${result.attempted} 条`],
       ['写入', `${result.created} 条经验`],
-      ['推断', `${result.inferred} 条（没有可追溯证据）`],
-      ['失败', `${result.failed?.length ?? 0} 条`],
+      ['推断', `${result.inferred ?? 0} 条（没有引用可追溯证据）`],
+      ['失败', `${result.failed?.filter(item => item.code !== 'canceled').length ?? 0} 条`],
       ['剩余待提炼', `${result.pending} 条`]
     ];
-    if (Array.isArray(result.failed) && result.failed.length) {
-      rows.push(['失败原因', result.failed.slice(0, 3)
+    const errors = (result.failed ?? []).filter(item => item.code !== 'canceled');
+    const stoppedRecords = (result.failed ?? []).filter(item => item.code === 'canceled');
+    if (errors.length) {
+      rows.push(['失败原因', errors.slice(0, 3)
         .map((item) => `${item.recordId}: ${item.reason}`).join('；')]);
     }
+    if (stoppedRecords.length) rows.push(['停止记录', stoppedRecords.slice(0, 3).map(item => item.recordId).join('；')]);
     const table = Array.isArray(result.lessons) && result.lessons.length
       ? result.lessons.slice(0, 5).map((lesson) => ({
         type: 'review',
@@ -329,17 +338,23 @@
         lessonId: String(lesson.id ?? ''),
         title: String(lesson.phenomenon ?? ''),
         rows: [
-          ['机制', String(lesson.mechanism ?? '') || '（未记录）'],
+          ['机制', String(lesson.mechanism ?? '') || (lesson.unknowns?.length ? '未知，见下方待核对事项' : '（未记录）')],
           ['对策', String(lesson.countermeasure ?? '') || '（未记录）'],
-          ['状态', String(lesson.verificationStatus ?? '')]
+          ['适用', (lesson.applicability ?? []).join('；') || '未知，审阅时补充'],
+          ['例外', (lesson.exceptions ?? []).join('；') || '未知，审阅时补充'],
+          ...[['事实', lesson.facts], ['推断', lesson.inferences], ['未知', lesson.unknowns]].filter(([, values]) => values?.length).map(([label, values]) => [label, values.join('\n')]),
+          ['状态', lessonStatusText(lesson)]
         ],
         actions: [{ id: 'promote', label: '审阅并沉淀' }],
         note: '提升只生成候选；接受后才会写进知识库。'
       }))
       : [];
     return {
-      text: `提炼了 ${result.created} 条经验（尝试 ${result.attempted}，失败 ${result.failed?.length ?? 0}）。`,
-      blocks: [{ type: 'kv', title: '提炼回执', rows }, ...table]
+      text: result.canceled ? `已停止提炼，保留已完成的 ${result.created} 条经验草稿；未完成记录仍待提炼。` : `提炼了 ${result.created} 条经验草稿（尝试 ${result.attempted}，失败 ${result.failed?.length ?? 0}）；仍需审阅，不会自动成为正式知识。`,
+      blocks: [{ type: 'kv', title: '提炼回执', rows }, ...methodBlocks,
+        ...((result.extractions?.length) ? [{ type: 'kv', title: '本次实际提炼来源', detailsLabel: `${result.extractions.length} 条记录 · 查看方法与输入版本`, rows: result.extractions.flatMap(item => [
+          ['来源记录', `${item.projectId} / ${item.sourceRecordId}`], ['方法与版本', `${item.skill.id}\n${item.skill.version}`], ['输入 SHA-256', item.inputHash], ['模型 / 时间', `${item.model} · ${item.providedAt}`]
+        ]) }] : []), ...table]
     };
   };
 
@@ -418,7 +433,7 @@
       rows: [
         ['机制', String(lesson.mechanism ?? '') || '（未记录）'],
         ['对策', String(lesson.countermeasure ?? '') || '（未记录）'],
-        ['状态', String(lesson.statusLabel || ({ unverified: '待验证', inferred: '推断', verified: '已验证', disputed: '争议', superseded: '已被取代' })[lesson.verificationStatus] || '未知')]
+        ['状态', lessonStatusText(lesson)]
       ],
       actions: [{ id: 'promote', label: '审阅并沉淀' }],
       note: '提升只生成候选；接受后才会写进知识库。'
@@ -1197,7 +1212,7 @@
       // 流式中按钮是「停止」：输入框已经清空，但按钮必须可点。
       sendButton.textContent = otherTurn ? '等待' : ((activeTurn || starting) ? '停止' : '发送');
       sendButton.disabled = otherTurn ? true : ((activeTurn || starting) ? false : (!open || !threadApi.canSend(input.value)));
-      if (insertButton) insertButton.hidden = !activeTurn || Boolean(otherTurn);
+      if (insertButton) insertButton.hidden = !activeTurn || activeTurn.kind === 'distill' || Boolean(otherTurn);
     };
 
     /**
@@ -1343,21 +1358,46 @@
         return;
       }
       const sessionId = currentId();
+      const context = { ...sentDraft };
+      const visible = () => draftKey(context) === draftKey(draftScope);
+      const turnId = globalThis.crypto?.randomUUID?.() ?? `distill-${Date.now()}`;
+      const stream = ctx.ui.stream;
+      let stopped = false; let result;
       busy = true;
+      pendingAbort = false;
       try {
         await store.append({ id: sessionId, role: 'user', text: raw });
         await clearSentDraft(sentDraft);
         resizeInput();
-        const result = await bridge.distill({
-          projectId: ctx.ui.header.viewProjectId(),
-          limit
-        });
+        activeTurn = { turnId, ...context, kind: 'distill', stop: () => { stopped = true; void Promise.resolve(bridge.distillAbort?.(turnId)).catch(() => ctx.notify?.('停止请求未确认，请保留当前记录并核对结果。', 'warn')); } };
+        if (pendingAbort) { pendingAbort = false; activeTurn.stop(); }
+        await ctx.refreshThread();
+        if (visible()) { stream.beginStream(); stream.appendText('正在核对当前项目与提炼方法…'); }
+        setStreamingUi(true); syncComposer();
+        const preview = typeof bridge.distillPreview === 'function'
+          ? await bridge.distillPreview({ projectId: context.projectId }) : { ok: false, reason: '提炼预览接口不可用，请重新打开应用后重试' };
+        if (!preview.ok) result = preview;
+        else if (stopped) result = { ok: true, canceled: true, attempted: 0, created: 0, pending: preview.pending, failed: [], lessons: [] };
+        else {
+          if (visible()) stream.appendText(`\n正在使用「${preview.selectedSkill.name}」处理项目 ${preview.projectName}；来源 ${preview.selectedSkill.source}，版本 ${preview.selectedSkill.version.slice(0, 12)}。本轮最多 ${Math.min(limit || 5, 20, preview.pending)} 条记录。\n${preview.inputScope}`);
+          result = await bridge.distill({ projectId: context.projectId, limit, turnId,
+            expectedVersion: preview.selectedSkill.version, expectedPolicyVersion: preview.selectedSkill.policyVersion, expectedModel: preview.model });
+        }
         const reply = distillReply(result);
         await appendReply(sessionId, reply);
-        await ctx.refreshThread();
-        input.focus();
+      } catch (error) {
+        result = { ok: false, reason: `连接中断或提炼失败：${error.message}；未完成记录仍可重试` };
+        await appendReply(sessionId, distillReply(result));
       } finally {
+        stream.endStream();
+        activeTurn = null;
         busy = false;
+        setStreamingUi(false);
+        await ctx.refreshThread();
+        if (visible()) {
+          if ((!result?.ok || result?.canceled || result?.failed?.length) && !input.value.trim()) { input.value = raw; saveDraftInBackground(); resizeInput(); }
+          syncComposer(); input.focus();
+        }
       }
     };
 
@@ -1656,6 +1696,7 @@
       const sentDraft = snapshotDraft();
       const turn = activeTurn;
       if (!turn) return;
+      if (turn.kind === 'distill') { ctx.notify?.('经验提炼不接收对话引导；草稿已保留，可先停止提炼。', 'warn'); return; }
       if (insertMode === 'abort') {
         pendingResend = sentDraft;
         // 停止确认前仍是草稿；保留在原输入框，切换时也能由正常保存路径落库。
@@ -1818,6 +1859,7 @@
           ctx.notify?.('另一会话正在回复，当前草稿已保留；等回复结束后再发送。', 'warn');
           return;
         }
+        if (activeTurn.kind === 'distill') { activeTurn.stop(); return; }
         if (!draft) {
           activeTurn.stop();
           return;

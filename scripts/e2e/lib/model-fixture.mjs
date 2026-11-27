@@ -22,7 +22,7 @@ export async function startModelFixture() {
       choices: [{ index: 0, delta, finish_reason }]
     })}\n\n`);
     if (responder) {
-      await responder({ body: requests.at(-1).body, event });
+      await responder({ body: requests.at(-1).body, event, isClosed: () => response.destroyed });
       response.end('data: [DONE]\n\n');
       return;
     }

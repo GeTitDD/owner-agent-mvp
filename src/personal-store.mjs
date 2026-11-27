@@ -6,6 +6,7 @@ import path from 'node:path';
 import { mkdirSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { canonical, flatText, requireId, sha256 } from './utils.mjs';
+import { normalizeExtractionReceipts } from './knowledge-loop/contracts.mjs';
 import { CREATABLE_LESSON_STATUSES, LESSON_STATUSES, lessonStatusOf as readLessonStatus } from './lesson-status.mjs';
 import {
   DECISION_KIND,
@@ -993,17 +994,25 @@ export class PersonalKnowledgeStore {
     const id = safeText(lessonId,90,'lesson id',true);
     const sourceRecordId = safeText(lesson?.sourceRecordId,200,'lesson source record id',true);
     valid(Array.isArray(evidence),'Lesson evidence must be an array');
-    const row = this.db.prepare('SELECT payload,verification_status,sync_archived_at FROM knowledge_lessons WHERE id=?').get(id);
-    valid(Boolean(row),'Lesson not found');
-    valid(!row.sync_archived_at,'这条经验已归档，请先恢复后再修改。');
-    const payload = JSON.parse(row.payload);
     const stamp = now();
-    const known = new Set(this.db.prepare('SELECT ref FROM knowledge_lesson_evidence WHERE lesson_id=?').all(id)
-      .map((item)=>item.ref));
     const insert = this.db.prepare(`INSERT OR IGNORE INTO knowledge_lesson_evidence(id,lesson_id,record_id,ref,kind,excerpt,content_hash,created_at)
       VALUES(?,?,?,?,?,?,?,?)`);
     this.db.exec('BEGIN IMMEDIATE');
     try {
+      // 锁定后才读原文：另一个进程已经追加的证据与方法收据不能被旧快照覆盖。
+      const row = this.db.prepare('SELECT project_id,payload,verification_status,sync_archived_at FROM knowledge_lessons WHERE id=?').get(id);
+      valid(Boolean(row),'Lesson not found');
+      valid(!row.sync_archived_at,'这条经验已归档，请先恢复后再修改。');
+      const payload = JSON.parse(row.payload);
+      if (payload.scope?.layer !== 'domain' && lesson.projectId) valid(row.project_id === lesson.projectId,'不能把其它项目的记录合并进本项目经验');
+      const known = new Set(this.db.prepare('SELECT ref FROM knowledge_lesson_evidence WHERE lesson_id=?').all(id).map(item => item.ref));
+      const extractions = normalizeExtractionReceipts([...(payload.extractions ?? []), ...(lesson.extractions ?? [])]);
+      const receiptMap = new Map();
+      for (const item of extractions) {
+        const key = canonical([item.projectId, item.sourceRecordId, item.inputHash, item.skill.id, item.skill.version, item.skill.policyVersion]);
+        if (!receiptMap.has(key)) receiptMap.set(key, item);
+      }
+      const uniqueExtractions = [...receiptMap.values()];
       for(const item of evidence) {
         valid(item && typeof item === 'object' && !Array.isArray(item),'Lesson evidence must be objects');
         const ref = safeText(item.ref,500,'lesson evidence reference',true);
@@ -1043,6 +1052,7 @@ export class PersonalKnowledgeStore {
         evidenceCount: Number(stats.evidence),
         supportCount: Number(stats.records),
         recordIds,
+        ...(uniqueExtractions.length ? { extractions: uniqueExtractions } : {}),
         lastMergedAt: stamp
       };
       const body = canonical(next);

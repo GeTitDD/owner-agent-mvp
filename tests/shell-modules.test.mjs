@@ -197,6 +197,14 @@ test('/提炼经验：回执按结果分型，命令出现在内置命令里', (
   assert.deepEqual(done.blocks[1].actions.map((action) => action.id), ['promote']);
 });
 
+test('提炼停止与失败分开表达，准备阶段停止不冒充没有待提炼记录', () => {
+  const reply = compose.distillReply({ ok: true, canceled: true, attempted: 1, created: 0, pending: 1, failed: [{ recordId: 'r1', code: 'canceled', reason: '已停止' }] });
+  assert.match(reply.text, /已停止提炼/u); assert.equal(new Map(reply.blocks[0].rows).get('失败'), '0 条');
+  assert.equal(new Map(reply.blocks[0].rows).has('失败原因'), false); assert.equal(new Map(reply.blocks[0].rows).get('停止记录'), 'r1');
+  const preparing = compose.distillReply({ ok: true, canceled: true, attempted: 0, created: 0, pending: 1, failed: [] });
+  assert.match(preparing.text, /已停止/u); assert.doesNotMatch(preparing.text, /没有待提炼/u);
+});
+
 test('/经验：候选在前、经验在后，空库时给下一步', () => {
   const withData = compose.lessonsReply({
     pending: [{ id: 'p1', title: '重试上限', claim: '重试要有上限' }],

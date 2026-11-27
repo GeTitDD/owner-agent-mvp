@@ -1156,6 +1156,9 @@ const lessonListItem = (lesson) => ({
   phenomenon: lesson.phenomenon ?? '',
   mechanism: lesson.mechanism ?? '',
   countermeasure: lesson.countermeasure ?? '',
+  applicability: lesson.applicability ?? [], exceptions: lesson.exceptions ?? [],
+  facts: lesson.facts ?? [], inferences: lesson.inferences ?? [], unknowns: lesson.unknowns ?? [],
+  extractions: lesson.extractions ?? [],
   scopeLayer: lesson.scope?.layer === 'domain' ? 'domain' : 'project',
   projectId: lesson.scope?.projectId ?? lesson.projectId ?? null,
   verificationStatus: lesson.verificationStatus ?? 'inferred',
@@ -4434,36 +4437,66 @@ const registerIpc = () => {
     };
   });
 
+  const distillTurns = new Map();
+  const distillProject = input => {
+    const projectId = String(input?.projectId ?? '').trim();
+    return projectId ? (store?.listProjects?.() ?? []).find(item => item.id === projectId) : null;
+  };
+  ipcMain.handle('companion:distill-preview', async (event, input) => {
+    if (!fromCompanion(event)) throw new Error('Unauthorized');
+    const project = distillProject(input);
+    if (!project) return { ok: false, reason: '先明确选择一个已登记项目，再提炼经验' };
+    try {
+      const distiller = await knowledgeDistiller();
+      if (!distiller) return { ok: false, reason: '知识库未就绪' };
+      const { extractionSkillInfo } = await importEsm('../src/knowledge-loop/distill-extractor.mjs');
+      return { ok: true, projectId: project.id, projectName: project.name, pending: distiller.queue({ projectId: project.id }).total,
+        selectedSkill: extractionSkillInfo(), model: config.model || '', inputScope: '每条记录只提供限定字段与最多八条证据摘要，逐条使用独立无工具会话。' };
+    } catch (error) { return { ok: false, reason: `提炼预览失败：${error.message}` }; }
+  });
+  ipcMain.handle('companion:distill-abort', (event, input) => {
+    if (!fromCompanion(event)) throw new Error('Unauthorized');
+    const turn = [...distillTurns.values()].find(item => item.turnId === input?.turnId);
+    turn?.controller.abort(); return { aborted: Boolean(turn) };
+  });
+
   // 显式提炼：把当前项目里「已终态但还没提炼」的执行记录转成 Lesson。
   // 只有这条 IPC 会真正调用模型；失败逐条返回原因，不写半截经验。
   ipcMain.handle('companion:distill-lessons', async (event, input) => {
     if (!fromCompanion(event)) throw new Error('Unauthorized');
     if (!store || !personalStore) return { ok: false, reason: '项目库或知识库未初始化' };
-    const projectId = String(input?.projectId ?? '') || config.projectId || '';
-    if (!projectId) return { ok: false, reason: '先选一个项目，再提炼经验' };
-    const list = store.listProjects?.() ?? [];
-    const project = list.find((item) => item.id === projectId) ?? null;
-    if (!project) return { ok: false, reason: `项目不存在：${projectId}` };
-    const distiller = await knowledgeDistiller();
-    if (!distiller) return { ok: false, reason: '知识库未就绪' };
-
-    const limit = Math.min(20, Math.max(1, Number(input?.limit) || 5));
-    const { createLessonExtractor } = await importEsm('../src/knowledge-loop/distill-extractor.mjs');
-    const extractor = createLessonExtractor({
-      model: config.model || '',
-      // 记录本身不带 root；会话只需要一个合法 cwd，不读盘。
-      cwd: project.root || app.getPath('userData')
-    });
+    const project = distillProject(input);
+    if (!project) return { ok: false, reason: '先明确选择一个已登记项目，再提炼经验' };
+    const projectId = project.id;
+    if (distillTurns.has(projectId)) return { ok: false, reason: '这个项目已有一轮提炼，先等待完成或停止；未开始新的模型请求' };
+    const turnId = String(input?.turnId || require('node:crypto').randomUUID());
+    if (!/^[a-zA-Z0-9_-]{1,120}$/u.test(turnId)) return { ok: false, reason: '提炼请求身份无效，请重试' };
+    const controller = new AbortController();
+    distillTurns.set(projectId, { turnId, controller });
+    let extractor; let selectedSkill;
     try {
+      const distiller = await knowledgeDistiller();
+      if (!distiller) return { ok: false, reason: '知识库未就绪' };
+      const limit = Math.min(20, Math.max(1, Math.floor(Number(input?.limit) || 5)));
+      if (controller.signal.aborted) return { ok: true, canceled: true, attempted: 0, created: 0, pending: distiller.queue({ projectId }).total, lessons: [], failed: [] };
+      if (!distiller.queue({ projectId }).total) return { ok: true, attempted: 0, created: 0, pending: 0, lessons: [], failed: [] };
+      if (!config.model) return { ok: false, reason: '尚未配置模型，请先在设置中选择模型；未完成记录仍待提炼' };
+      if (input?.expectedModel && input.expectedModel !== config.model) return { ok: false, reason: '模型设置已变化，请重新预览后提炼' };
+      const { createLessonExtractor } = await importEsm('../src/knowledge-loop/distill-extractor.mjs');
+      extractor = createLessonExtractor({ model: config.model, cwd: project.root,
+        expectedVersion: String(input?.expectedVersion || ''), expectedPolicyVersion: String(input?.expectedPolicyVersion || ''), signal: controller.signal });
+      selectedSkill = extractor.skillInfo();
       onDemandModule = onDemandModule ?? await importEsm('../src/knowledge-loop/on-demand.mjs');
       const result = await onDemandModule.distillOnDemand({
         distiller,
         projectId,
         limit,
+        signal: controller.signal,
         extractor: (input) => extractor.extract(input)
       });
       return {
         ok: true,
+        selectedSkill, canceled: result.canceled, skipped: result.skipped, extractions: result.extractions,
         projectId,
         attempted: result.attempted,
         created: result.lessons.length,
@@ -4473,9 +4506,10 @@ const registerIpc = () => {
         lessons: result.lessons.map(lessonListItem)
       };
     } catch (error) {
-      return { ok: false, reason: `提炼失败：${error?.message ?? error}` };
+      return { ok: false, selectedSkill, reason: `提炼失败：${error?.message ?? error}` };
     } finally {
-      extractor.dispose();
+      extractor?.dispose();
+      if (distillTurns.get(projectId)?.turnId === turnId) distillTurns.delete(projectId);
     }
   });
 

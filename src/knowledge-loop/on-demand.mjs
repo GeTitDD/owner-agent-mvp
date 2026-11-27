@@ -42,9 +42,9 @@ export function listDistillProposals({ distiller, projectId = '', threshold = DI
  * 显式提炼入口：只有调用它才会写经验，提议本身不会触发这里。
  * 省略的参数沿用 LessonDistiller.distill 的默认值（哪些记录、多少条、用哪个提炼器）。
  */
-export async function distillOnDemand({ distiller, projectId, recordIds, limit, extractor } = {}) {
+export async function distillOnDemand({ distiller, projectId, recordIds, limit, extractor, signal } = {}) {
   if (!distiller || typeof distiller.distill !== 'function') throw new Error('distiller is required');
   const id = String(projectId ?? '').trim();
   if (!id) throw new Error('projectId is required');
-  return distiller.distill({ projectId: id, recordIds, limit, extractor });
+  return distiller.distill({ projectId: id, recordIds, limit, extractor, signal });
 }

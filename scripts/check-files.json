@@ -340,5 +340,7 @@
   "src/knowledge/skill-policy.mjs",
   "src/chat-project-tools.mjs",
   "tests/skill-execution-policy.test.mjs",
-  "scripts/e2e/desktop-skill-policy.mjs"
+  "scripts/e2e/desktop-skill-policy.mjs",
+  "tests/extraction-boundaries.test.mjs",
+  "scripts/e2e/desktop-extraction.mjs"
 ]

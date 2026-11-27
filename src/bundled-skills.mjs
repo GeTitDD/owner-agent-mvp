@@ -4,6 +4,8 @@ import path from 'node:path';
 export const bundledSkillsRoot = path.resolve(import.meta.dirname, '../resources/skills');
 export const bundledPstackSkills = path.join(bundledSkillsRoot, 'pstack', 'skills');
 export const bundledMattSkills = path.join(bundledSkillsRoot, 'matt', 'skills');
+export const bundledExtractionSkill = Object.freeze({ id: 'pstack:principle-prove-it-works', name: 'Prove It Works（证据核对）',
+  origin: 'pstack（应用自带）', path: path.join(bundledPstackSkills, 'principle-prove-it-works', 'SKILL.md') });
 
 /** 外部路径仍可显式覆盖；展示时标出是否来自随包资源，不把本机扩展冒充内置。 */
 export function isBundledSkill(file) {

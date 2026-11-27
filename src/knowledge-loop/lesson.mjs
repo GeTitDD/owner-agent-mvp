@@ -4,9 +4,10 @@
 // 提炼器可注入（`extractor`）：测试用假提炼器，不联网、不调真实模型。
 // 失败不静默丢弃：执行记录不落表，也没有「已提炼」标记，只要没写出经验行，
 // 它下次仍然在待提炼队列里；失败原因随结果一起返回。
-import { flatText, requireId } from '../utils.mjs';
+import { flatText, requireId, canonical, sha256 } from '../utils.mjs';
 import { listExecutionRecords, EXECUTION_RECORD_LIMIT } from './execution-records.mjs';
 import { normalizeLesson, normalizeLessonDraft } from './contracts.mjs';
+import { extractionProvenanceOf, distillMaterial } from './distill-extractor.mjs';
 
 export const LESSON_EXTRACTOR_VERSION = '1.0.0';
 /** 证据片段截断上限：提炼只读摘要，不把整份日志或 diff 塞进模型。 */
@@ -56,11 +57,8 @@ export class LessonDistiller {
     const id = String(projectId ?? '').trim();
     if (!id) throw new Error('projectId is required');
     const { records, truncated } = this.listRecords({ ownerStore: this.owner, projectId: id, limit });
-    // 去重后一条经验可能带多条执行记录的证据，队列要按「来源记录 + 证据所属记录」一起判断。
-    // #56 起同一现象会跨项目合并：经验行只挂在最早的项目下，证据却可能属于本项目。
-    // 因此这里不能再按 projectId 过滤经验行，否则第二个项目的记录会永远留在待提炼队列里。
-    // 代价是每次队列都读整张经验表；经验是本地几百条的规模，可以接受。
-    const distilled = new Set(this.personal.distilledRecordIds());
+    // 当前存储已按项目各自成行；其它项目的证据不能消耗本项目的队列。
+    const distilled = new Set(this.personal.distilledRecordIds({ projectId: id }));
     const pending = records.filter((record) => !distilled.has(record.id));
     return { projectId: id, records: pending, total: pending.length, truncated };
   }
@@ -68,22 +66,26 @@ export class LessonDistiller {
   /** 执行记录引用的证据：运行摘要（含测试退出码）、stdout/stderr 片段、补丁 diff 摘要、任务标题。 */
   evidenceFor(record) {
     const found = new Map();
+    const belongs = item => item && (item.projectId ?? item.project_id) === record.projectId;
     // 同一个 ref 可能既有记录摘要又有运行摘要（sandbox:<id> 就是记录 ID），合并成一条可读证据。
     const add = (item) => {
       if (!item?.ref) return;
       const excerpt = clip(item.excerpt, CLIP.summary * 2);
+      const version = item.sourceHash || sha256(canonical({ ref: item.ref, kind: item.kind, excerpt }));
       const existing = found.get(item.ref);
       if (!existing) {
-        found.set(item.ref, { ref: item.ref, kind: item.kind, excerpt });
+        found.set(item.ref, { ref: item.ref, kind: item.kind, excerpt, sourceHashes: [version], sourceHash: sha256(canonical([version])) });
         return;
       }
+      existing.sourceHashes = [...new Set([...existing.sourceHashes, version])].sort();
+      existing.sourceHash = sha256(canonical(existing.sourceHashes));
       if (excerpt && !existing.excerpt.includes(excerpt)) {
         existing.excerpt = clip(`${existing.excerpt}；${excerpt}`, CLIP.summary * 2 + 200);
       }
     };
     // 记录自身的摘要也要能被引用：这是「证据指回具体执行记录」的锚点。
     add({
-      ref: record.id, kind: 'record',
+      ref: record.id, kind: 'record', sourceHash: sha256(canonical(record)),
       excerpt: [
         `记录=${record.id}`,
         `status=${record.status ?? 'unknown'}`,
@@ -97,9 +99,9 @@ export class LessonDistiller {
         const { prefix, id, extra } = splitRef(ref);
         if (prefix === 'sandbox') {
           const run = this.owner.getSandboxRun(id);
-          if (!run) continue;
+          if (!belongs(run)) continue;
           add({
-            ref, kind: 'sandbox-run',
+            ref, kind: 'sandbox-run', sourceHash: sha256(canonical(run)),
             excerpt: [
               `status=${run.status}`, `execution=${run.execution_status ?? 'unknown'}`,
               `test=${run.test_status ?? 'unknown'}`, `exit=${run.exit_code ?? 'unknown'}`,
@@ -108,17 +110,18 @@ export class LessonDistiller {
           });
           // 运行里挂了 stdout/stderr 就把片段一并给出，哪怕记录没有单独列 evidence:* 引用。
           const stdout = this.owner.getSandboxEvidence?.(id, 'stdout');
-          if (stdout?.content) add({ ref: `evidence:${id}:stdout`, kind: 'stdout', excerpt: clip(stdout.content, CLIP.stdout) });
+          if (stdout?.content) add({ ref: `evidence:${id}:stdout`, kind: 'stdout', excerpt: clip(stdout.content, CLIP.stdout), sourceHash: sha256(canonical(stdout)) });
           const stderr = this.owner.getSandboxEvidence?.(id, 'stderr');
-          if (stderr?.content) add({ ref: `evidence:${id}:stderr`, kind: 'stderr', excerpt: clip(stderr.content, CLIP.stderr) });
+          if (stderr?.content) add({ ref: `evidence:${id}:stderr`, kind: 'stderr', excerpt: clip(stderr.content, CLIP.stderr), sourceHash: sha256(canonical(stderr)) });
         } else if (prefix === 'evidence') {
+          if (!belongs(this.owner.getSandboxRun?.(id))) continue;
           const raw = this.owner.getSandboxEvidence?.(id, extra);
           if (raw?.content) {
-            add({ ref, kind: extra || 'evidence', excerpt: clip(raw.content, extra === 'stderr' ? CLIP.stderr : CLIP.stdout) });
+            add({ ref, kind: extra || 'evidence', excerpt: clip(raw.content, extra === 'stderr' ? CLIP.stderr : CLIP.stdout), sourceHash: sha256(canonical(raw)) });
           }
         } else if (prefix === 'patch') {
           const patch = this.owner.getPatchProposal(id);
-          if (!patch) continue;
+          if (!belongs(patch)) continue;
           let artifact = '';
           try {
             artifact = this.owner.getPatchArtifactContent?.(id, 'proposal_diff')
@@ -126,7 +129,7 @@ export class LessonDistiller {
           } catch { artifact = ''; }
           const files = filePaths(patch);
           add({
-            ref, kind: 'patch',
+            ref, kind: 'patch', sourceHash: sha256(canonical({ patch, artifact })),
             excerpt: [
               `status=${patch.status ?? 'unknown'}`,
               files.length ? `文件=${files.join(',')}` : '',
@@ -135,9 +138,9 @@ export class LessonDistiller {
           });
         } else if (prefix === 'job') {
           const detail = this.owner.getJob(id);
-          if (!detail) continue;
+          if (!belongs(detail)) continue;
           add({
-            ref, kind: 'job',
+            ref, kind: 'job', sourceHash: sha256(canonical(detail)),
             excerpt: [
               `status=${detail.status ?? 'unknown'}`,
               `尝试=${(detail.attempts ?? []).length}`,
@@ -146,8 +149,8 @@ export class LessonDistiller {
           });
         } else if (prefix === 'task') {
           const item = this.owner.getTask(id);
-          if (!item) continue;
-          add({ ref, kind: 'task', excerpt: clip(`status=${item.status ?? 'unknown'}; 标题=${item.title ?? ''}`, CLIP.summary) });
+          if (!belongs(item)) continue;
+          add({ ref, kind: 'task', excerpt: clip(`status=${item.status ?? 'unknown'}; 标题=${item.title ?? ''}`, CLIP.summary), sourceHash: sha256(canonical(item)) });
         }
       } catch { /* 取不到的证据记为缺失，不发明也不中断 */ }
     }
@@ -167,10 +170,19 @@ export class LessonDistiller {
    * 提炼一条执行记录。
    * 成功返回 {ok:true, lesson, inferred}；失败返回 {ok:false, code, reason}，并且不写库。
    */
-  async distillRecord(record, { extractor = this.extractor } = {}) {
+  async distillRecord(record, { extractor = this.extractor, currentRecord = () => record, signal } = {}) {
     if (!record || typeof record !== 'object') {
       return { ok: false, code: 'invalid-record', reason: '执行记录为空，无法提炼' };
     }
+    try { requireId(record.projectId); if (typeof record.id !== 'string' || !record.id.trim() || record.id.length > 200) throw Error(); }
+    catch { return { ok: false, code: 'invalid-record', reason: '执行记录缺少有效项目或来源身份' }; }
+    const completed = () => {
+      if (!this.personal.distilledRecordIds({ projectId: record.projectId }).includes(record.id)) return null;
+      return this.personal.listLessons({ projectId: record.projectId, limit: 1000 })
+        .find(item => item.sourceRecordId === record.id || item.recordIds?.includes(record.id)) ?? null;
+    };
+    const previous = completed();
+    if (previous) return { ok: true, already: true, lesson: previous, inferred: previous.verificationStatus === 'inferred' };
     if (!extractor) {
       return {
         ok: false, code: 'extractor-unavailable',
@@ -178,10 +190,12 @@ export class LessonDistiller {
       };
     }
     const evidence = this.evidenceFor(record);
+    const sourceHash = sha256(canonical({ record, evidence }));
     let raw;
     try {
       raw = await extractor({ record, evidence });
     } catch (error) {
+      if (signal?.aborted || error?.name === 'AbortError') return { ok: false, code: 'canceled', reason: '已停止，未完成记录仍待提炼' };
       const reason = `经验提炼器失败：${error?.message ?? String(error)}`;
       this.logger.warn?.(reason);
       return { ok: false, code: 'extractor-failed', reason };
@@ -194,10 +208,25 @@ export class LessonDistiller {
       this.logger.warn?.(reason);
       return { ok: false, code: 'invalid-draft', reason };
     }
-    // 只有能追回本执行记录的证据才算证据；其余引用留档为推断依据，不参与候选判定。
+    if (draft.layer !== 'project' || draft.domainIds.length || (raw.scope?.projectId && raw.scope.projectId !== record.projectId)) {
+      return { ok: false, code: 'invalid-scope', reason: '提炼不能指定其它项目或扩大共享范围' };
+    }
+    if (signal?.aborted) return { ok: false, code: 'canceled', reason: '已停止，未完成记录仍待提炼' };
+    try {
+      const latest = currentRecord();
+      if (!latest || sha256(canonical({ record: latest, evidence: this.evidenceFor(latest) })) !== sourceHash) return { ok: false, code: 'source-changed', reason: '执行记录或证据已变化，请核对最新来源后重试' };
+    } catch { return { ok: false, code: 'source-unavailable', reason: '无法重新核对执行来源，未写入本条草稿，请稍后重试' }; }
+    const already = completed();
+    if (already) return { ok: true, already: true, lesson: already, inferred: already.verificationStatus === 'inferred' };
+    const receipt = extractionProvenanceOf(raw);
+    if (receipt && (receipt.projectId !== record.projectId || receipt.sourceRecordId !== record.id || receipt.inputHash !== sha256(canonical(distillMaterial({ record, evidence }))))) {
+      return { ok: false, code: 'invalid-provenance', reason: '提炼来源收据不属于本次记录，未写入经验' };
+    }
+    // 伪造编号不是“证据不足”的同义词：明确失败，不把混入的来源留在经验里。
     const traceable = new Set(evidence.map((item) => item.ref));
     const evidenceRefs = draft.evidenceRefs.filter((ref) => traceable.has(ref));
     const untraceableRefs = draft.evidenceRefs.filter((ref) => !traceable.has(ref));
+    if (untraceableRefs.length) return { ok: false, code: 'invalid-evidence', reason: '提炼引用了不属于本次记录的证据，未写入经验' };
     const verificationStatus = evidenceRefs.length ? 'unverified' : 'inferred';
     const cited = evidence.filter((item) => evidenceRefs.includes(item.ref));
     let stored;
@@ -216,13 +245,16 @@ export class LessonDistiller {
         facts: draft.facts,
         inferences: draft.inferences,
         unknowns: draft.unknowns,
+        applicability: draft.applicability,
+        exceptions: draft.exceptions,
+        ...(receipt ? { extractions: [receipt] } : {}),
         sourceRecord: {
           status: record.status ?? null,
           testStatus: record.testStatus ?? null,
           occurredAt: record.occurredAt ?? null,
           taskTitle: record.taskTitle ?? null
         },
-        extractor: this.model || 'injected',
+        extractor: receipt?.model || this.model || 'injected',
         createdAt: this.clock()
       });
       // 同现象同作用域会命中已有经验：只追加证据、累加计数，不新增经验行。
@@ -242,14 +274,14 @@ export class LessonDistiller {
       this.logger.warn?.(reason);
       return { ok: false, code: 'invalid-lesson', reason };
     }
-    return { ok: true, lesson: stored, inferred: verificationStatus === 'inferred' };
+    return { ok: true, lesson: stored, extraction: receipt, inferred: verificationStatus === 'inferred' };
   }
 
   /**
    * 按项目跑一次提炼：只处理待提炼队列里的记录，逐条隔离失败。
    * 返回值里的 pending 是本次结束后仍未提炼的记录 ID，失败时与调用前一致。
    */
-  async distill({ projectId, recordIds = null, limit = DISTILL_LIMIT, extractor = this.extractor } = {}) {
+  async distill({ projectId, recordIds = null, limit = DISTILL_LIMIT, extractor = this.extractor, signal } = {}) {
     const id = String(projectId ?? '').trim();
     if (!id) throw new Error('projectId is required');
     if (!Number.isSafeInteger(limit) || limit < 1 || limit > 100) {
@@ -260,23 +292,32 @@ export class LessonDistiller {
     const targets = (wanted ? queue.records.filter((record) => wanted.has(record.id)) : queue.records).slice(0, limit);
     const lessons = [];
     const failed = [];
+    const skipped = [];
+    const extractions = [];
     let inferred = 0;
     for (const record of targets) {
-      const outcome = await this.distillRecord(record, { extractor });
+      if (signal?.aborted) break;
+      const outcome = await this.distillRecord(record, { extractor, signal,
+        currentRecord: () => this.listRecords({ ownerStore: this.owner, projectId: id, limit: EXECUTION_RECORD_LIMIT }).records.find(item => item.id === record.id) });
       if (!outcome.ok) {
         failed.push({ recordId: record.id, code: outcome.code, reason: outcome.reason });
         continue;
       }
+      if (outcome.already) { skipped.push({ recordId: record.id, lessonId: outcome.lesson.id }); continue; }
       lessons.push(outcome.lesson);
+      if (outcome.extraction) extractions.push({ lessonId: outcome.lesson.id, ...outcome.extraction });
       if (outcome.inferred) inferred += 1;
     }
     return {
       at: this.clock(),
       projectId: id,
-      attempted: targets.length,
+      attempted: lessons.length + failed.length + skipped.length,
+      canceled: signal?.aborted === true,
       lessons,
       inferred,
       failed,
+      skipped,
+      extractions,
       pending: this.queue({ projectId: id }).records.map((record) => record.id)
     };
   }

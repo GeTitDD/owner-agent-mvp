@@ -124,11 +124,13 @@ export function normalizeLessonDraft(input) {
   if (!LAYERS.has(layer)) throw new Error('Invalid lesson scope layer');
   return {
     phenomenon,
-    mechanism: text(input.mechanism ?? input.cause, 'lesson mechanism', 1000, true),
+    mechanism: text(input.mechanism ?? input.cause ?? '', 'lesson mechanism', 1000),
     countermeasure: text(input.countermeasure ?? input.action, 'lesson countermeasure', 1000, true),
     layer,
     domainIds: idList(input.domainIds ?? [], 'lesson domainIds', 20),
     evidenceRefs: strings(input.evidenceRefs ?? [], 'lesson evidenceRefs', 40, 500),
+    applicability: strings(input.applicability ?? [], 'lesson applicability', 8, 500),
+    exceptions: strings(input.exceptions ?? [], 'lesson exceptions', 8, 500),
     facts: strings(input.facts ?? [], 'lesson facts', 40, 500),
     inferences: strings(input.inferences ?? [], 'lesson inferences', 40, 500),
     unknowns: strings(input.unknowns ?? [], 'lesson unknowns', 40, 500)
@@ -166,11 +168,14 @@ export function normalizeLesson(input) {
     projectId,
     sourceRecordId: text(input.sourceRecordId, 'lesson sourceRecordId', 200, true),
     phenomenon,
-    mechanism: text(input.mechanism, 'lesson mechanism', 1000, true),
+    mechanism: text(input.mechanism ?? '', 'lesson mechanism', 1000),
     countermeasure: text(input.countermeasure, 'lesson countermeasure', 1000, true),
     scope: { layer, projectId: scopedProjectId, domainIds: idList(scope.domainIds ?? [], 'lesson scope domainIds', 20) },
     verificationStatus,
     evidenceRefs,
+    applicability: strings(input.applicability ?? [], 'lesson applicability', 8, 500),
+    exceptions: strings(input.exceptions ?? [], 'lesson exceptions', 8, 500),
+    ...(input.extractions?.length ? { extractions: normalizeExtractionReceipts(input.extractions) } : {}),
     // 模型给了但追不到执行记录的引用，留档审计，不当作证据。
     untraceableRefs: strings(input.untraceableRefs ?? [], 'lesson untraceableRefs', 40, 500),
     facts: strings(input.facts ?? [], 'lesson facts', 40, 500),
@@ -187,6 +192,21 @@ export function normalizeLesson(input) {
   };
   lesson.dedupeKey = lessonDedupeKey(lesson);
   return lesson;
+}
+
+/** 方法收据是宿主审计信息，不是模型可声明的草稿字段。 */
+export function normalizeExtractionReceipts(receipts) {
+  if (!Array.isArray(receipts) || receipts.length > 10000) throw new Error('Invalid extraction receipts');
+  const hash = value => { if (typeof value !== 'string' || !/^[a-f0-9]{64}$/u.test(value)) throw new Error('Invalid extraction hash'); return value; };
+  return receipts.map(item => {
+    if (item?.protocol !== 'lesson-extraction/v1' || item?.skill?.mode !== 'explicit') throw new Error('Invalid extraction protocol');
+    return { protocol: item.protocol, projectId: id(item.projectId, 'extraction project'), sourceRecordId: text(item.sourceRecordId, 'extraction source', 200, true),
+      inputHash: hash(item.inputHash), model: text(item.model, 'extraction model', 120, true),
+      providedAt: text(item.providedAt, 'extraction time', 80, true), evidenceRefs: strings(item.evidenceRefs, 'extraction evidence', 8, 500),
+      skill: { id: text(item.skill.id, 'extraction skill', 160, true), name: text(item.skill.name, 'extraction skill name', 300, true),
+        source: text(item.skill.source, 'extraction skill source', 200, true), sourcePath: text(item.skill.sourcePath, 'extraction skill path', 4096, true),
+        version: hash(item.skill.version), policyVersion: hash(item.skill.policyVersion), mode: 'explicit' } };
+  });
 }
 
 export function normalizeCandidateDraft(input) {

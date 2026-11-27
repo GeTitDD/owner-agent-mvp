@@ -35,7 +35,8 @@ export const DefaultPiSessionFactory={
         await loader.reload();
         const {session}=await sdk.createAgentSession({
           cwd,
-          noTools:true,
+          noTools:'all',
+          tools:[],
           sessionManager:sdk.SessionManager.inMemory(),
           resourceLoader:loader,
           ...await resolvePiModel(model,{sdk})

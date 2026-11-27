@@ -5,6 +5,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { bundledSkillsRoot, bundledPstackSkills, bundledMattSkills, isBundledSkill } from '../src/bundled-skills.mjs';
+import { extractionSkillInfo } from '../src/knowledge-loop/distill-extractor.mjs';
+
+test('提炼直接复用已有 pstack 证据核对原则，来源版本与随包清单一致', () => {
+  const info = extractionSkillInfo(); assert.equal(info.id, 'pstack:principle-prove-it-works');
+  const raw = fs.readFileSync(info.sourcePath, 'utf8'); assert.match(raw, /disable-model-invocation: true/u);
+  const manifest = JSON.parse(fs.readFileSync(path.join(bundledSkillsRoot, 'manifest.json'), 'utf8'));
+  const file = manifest.packages.find(item => item.id === 'pstack').files.find(item => item.path === 'skills/principle-prove-it-works/SKILL.md');
+  assert.equal(file.sha256, info.version);
+});
 import { skillCatalogFor, localSkillRoots } from '../src/knowledge/skills.mjs';
 import { chatSkillRegistry, resolveChatSkill } from '../src/knowledge/chat-catalog.mjs';
 import { resolvePstackSkillsDir } from '../src/pstack/readonly-session.mjs';

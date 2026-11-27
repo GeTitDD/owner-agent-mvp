@@ -65,6 +65,8 @@ export function lessonToCandidateDraft(lesson, { ownerStore } = {}) {
     kind: 'pattern',
     proposedLayer: lesson.scope?.layer === 'domain' ? 'domain' : 'project',
     evidenceRefs: lessonEvidenceRefs(lesson),
+    applicability: Array.isArray(lesson.applicability) ? lesson.applicability : [],
+    exceptions: Array.isArray(lesson.exceptions) ? lesson.exceptions : [],
     facts: Array.isArray(lesson.facts) ? lesson.facts : [],
     inferences: Array.isArray(lesson.inferences) ? lesson.inferences : [],
     unknowns: Array.isArray(lesson.unknowns) ? lesson.unknowns : []
