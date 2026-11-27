@@ -127,6 +127,23 @@ jobs:
             Start-Sleep -Seconds 15
           }
           exit 1
+      - name: Windows observation journey
+        run: npm run e2e:desktop:observation-reliability
+      - name: Packaged observer smoke
+        run: node scripts/e2e/observer-packaged-smoke.mjs
+      - name: Packaged observer real-minute journey
+        run: node scripts/e2e/observer-packaged-ui.mjs
+      - name: Upload observation evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: observation-evidence-windows-${{ env.ARTIFACT_COMMIT }}
+          path: |
+            .verify/observation-reliability/
+            .verify/packaged-observer/
+            .verify/packaged-observer-ui/
+          if-no-files-found: warn
+          retention-days: 14
       - name: Monty packaged smoke
         # 验证 asarUnpack 后的 monty.exe 在打包产物内可运行（win-unpacked 由 portable 构建生成）
         shell: pwsh

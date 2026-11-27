@@ -32,7 +32,8 @@ contextBridge.exposeInMainWorld('companion', Object.freeze({
   observation: Object.freeze({
     status: () => invoke('companion:observation-status'),
     configure: (input) => invoke('companion:observation-configure', input),
-    retry: (input) => invoke('companion:observation-retry', input)
+    retry: (input) => invoke('companion:observation-retry', input),
+    acknowledge: (input) => invoke('companion:observation-acknowledge', input)
   }),
   // #131 同步状态：get 是只读；attempt 是一次显式补同步，返回 {status, result}。
   // 断网时 attempt 只更新状态，不阻塞本地读写（本地写入不经过这条通道）。

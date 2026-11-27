@@ -322,5 +322,11 @@
   "tests/petdex-assets.test.mjs",
   "src/watch/project-observer.mjs",
   "tests/project-observer.test.mjs",
-  "scripts/e2e/desktop-project-observer.mjs"
+  "scripts/e2e/desktop-project-observer.mjs",
+  "src/readonly-git.mjs",
+  "src/watch/observation-history.mjs",
+  "tests/observation-reliability.test.mjs",
+  "scripts/acceptance/observation-soak.mjs",
+  "scripts/e2e/observer-packaged-smoke.mjs",
+  "scripts/e2e/observer-packaged-ui.mjs"
 ]

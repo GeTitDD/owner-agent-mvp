@@ -2,7 +2,7 @@
 //
 // 进程内启动 Owner sidecar + 常驻 Worker；审批令牌只留在主进程。
 // 渲染进程（桌宠/面板）只能通过受控 IPC 读取视图模型与触发操作。
-const { app, BrowserWindow, Tray, Menu, screen, ipcMain, nativeImage, dialog, Notification, shell, clipboard } =
+const { app, BrowserWindow, Tray, Menu, screen, ipcMain, nativeImage, dialog, Notification, shell, clipboard, powerMonitor } =
   require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
@@ -56,6 +56,8 @@ let worker = null;
 let workerTimer = null;
 let projectObserver = null;
 let projectWatchStore = null;
+let observationSuspendHandler = null;
+let observationResumeHandler = null;
 // 桌面授权随应用数据目录隔离；验收与多配置实例不能误用个人观察权限。
 const projectWatchDirectory = () => path.resolve(String(process.env.OWNER_AGENT_WATCH_DIR ?? '').trim()
   || path.join(app.getPath('userData'), 'watch'));
@@ -752,6 +754,10 @@ async function startServices() {
     projectObserver = new ProjectObserver({ ownerStore: store, watchStore: projectWatchStore,
       onError: (error) => logError('project-observer', error) });
     projectObserver.start();
+    observationSuspendHandler = () => projectObserver?.suspend();
+    observationResumeHandler = () => { void projectObserver?.resume()?.catch((error) => logError('project-observer.resume', error)); };
+    powerMonitor.on('suspend', observationSuspendHandler);
+    powerMonitor.on('resume', observationResumeHandler);
   } catch (error) { logError('project-observer.start', error); }
 
   // 常驻 Worker：批准后的步骤自动推进；没有批准对象时保持空闲。
@@ -3644,6 +3650,12 @@ const registerIpc = () => {
     await projectObserver.scan(id);
     return observationView();
   });
+  ipcMain.handle('companion:observation-acknowledge', async (event, input) => {
+    if (!fromCompanion(event)) throw new Error('Unauthorized');
+    if (!projectObserver) throw new Error('自动观察尚未就绪');
+    projectObserver.acknowledgeCoverage(String(input?.projectId ?? ''), String(input?.noticeId ?? ''));
+    return observationView();
+  });
 
   // #140 行内「标记已读」：显式动作，只把这一个项目的水位推到当下并返回刷新后的定位屏。
   // 不走 `/变化` 的算差异路径，也不写项目目录或候选表；已知没有未读时是空操作。
@@ -5457,6 +5469,9 @@ const runSelfTest = async () => {
   const target = selfTestOut || path.join(os.tmpdir(), 'owner-companion-selftest.json');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'owner-selftest-'));
   let runner = null;
+  let selfObserver = null;
+  let selfOwner = null;
+  let selfWatch = null;
   const payload = {
     test: selfTest,
     ok: false,
@@ -5466,16 +5481,36 @@ const runSelfTest = async () => {
     at: new Date().toISOString()
   };
   try {
-    if (selfTest !== 'monty') throw new Error(`unknown self-test: ${selfTest}`);
-    const { createMontyRunner } = await importEsm('../src/monty-runner.mjs');
-    runner = await createMontyRunner({ cwd: dir, mode: 'read-only' });
-    const { result } = await runner.run('sum(range(101))');
-    payload.result = result;
-    payload.ok = result === '5050';
+    if (selfTest === 'observer') {
+      const [{ OwnerStore }, { WatchStateStore }, { ProjectObserver }] = await Promise.all([
+        importEsm('../src/owner-store.mjs'), importEsm('../src/watch/store.mjs'), importEsm('../src/watch/project-observer.mjs')
+      ]);
+      const projectRoot = path.join(dir, '中文观察夹具'); fs.mkdirSync(projectRoot);
+      await execFileAsync('git', ['init', '--quiet', projectRoot], { windowsHide: true });
+      selfOwner = new OwnerStore(path.join(dir, 'owner.sqlite'));
+      selfWatch = new WatchStateStore({ dir: path.join(dir, 'watch') });
+      selfOwner.registerProject({ id: 'packaged-observer', name: '打包观察器夹具', root: projectRoot });
+      selfObserver = new ProjectObserver({ ownerStore: selfOwner, watchStore: selfWatch });
+      selfObserver.configure('packaged-observer', true); await selfObserver.scan('packaged-observer');
+      const baseline = selfObserver.status('packaged-observer');
+      fs.writeFileSync(path.join(projectRoot, '只读验证.txt'), 'fixture\n');
+      await selfObserver.scan('packaged-observer'); const changed = selfObserver.status('packaged-observer');
+      payload.checks = { emptyReady: baseline.state === 'ready' && baseline.snapshot?.commits.length === 0,
+        realChangeDetected: changed.snapshot?.dirty === true && changed.snapshot?.dirtyCount === 1,
+        auditRecorded: changed.statistics.successes >= 2,
+        noIndexWrite: !fs.existsSync(path.join(projectRoot, '.git', 'index')) };
+      payload.ok = Object.values(payload.checks).every(Boolean); payload.modelCalls = 0;
+    } else if (selfTest === 'monty') {
+      const { createMontyRunner } = await importEsm('../src/monty-runner.mjs');
+      runner = await createMontyRunner({ cwd: dir, mode: 'read-only' });
+      const { result } = await runner.run('sum(range(101))');
+      payload.result = result; payload.ok = result === '5050';
+    } else throw new Error(`unknown self-test: ${selfTest}`);
   } catch (error) {
     payload.error = String(error?.message ?? error);
   } finally {
     try { await runner?.close(); } catch { /* ignore */ }
+    try { selfObserver?.stop(); selfWatch?.close(); selfOwner?.close(); } catch { /* best effort */ }
     try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* ignore */ }
   }
   try {
@@ -5512,6 +5547,8 @@ app.on('before-quit', (event) => {
     return;
   }
   quitting = true;
+  if (observationSuspendHandler) powerMonitor.removeListener('suspend', observationSuspendHandler);
+  if (observationResumeHandler) powerMonitor.removeListener('resume', observationResumeHandler);
   projectObserver?.stop();
   if (dragTimer) clearInterval(dragTimer);
   if (workerTimer) clearInterval(workerTimer);

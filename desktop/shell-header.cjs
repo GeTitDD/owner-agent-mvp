@@ -382,7 +382,8 @@
     const renderObservation = () => {
       if (!observationApi || !observationData) return;
       const states = { off: '自动观察未开启', paused: '已暂停观察', waiting: '等待首次采集', running: '正在只读采集…',
-        ready: '自动观察中', error: '本次采集失败', unavailable: '观察位置不可用', stale: '资料已过期，等待更新' };
+        ready: '自动观察中', error: '本次采集失败', unavailable: '观察位置不可用', stale: '资料已过期，等待更新',
+        suspended: '系统休眠，观察暂缓', resuming: '正在恢复观察，等待旧检查退出', queued: '等待空闲采集通道' };
       for (const node of locateList.querySelectorAll('[data-observation-project]')) {
         const row = observationData.projects?.find((p) => p.projectId === node.dataset.observationProject);
         const localError = observationErrors.get(node.dataset.observationProject) || '';
@@ -399,27 +400,39 @@
         const bar = el('div', 'observation-bar');
         const status = el('span', 'observation-status', states[row.state] || '观察状态未知');
         status.setAttribute('role', 'status');
-        const action = el('button', 'observation-action', row.enabled ? '暂停' : row.state === 'paused' ? '恢复观察' : '开启自动观察');
-        action.type = 'button'; action.dataset.observeAction = row.enabled ? 'pause' : 'enable';
+        const action = el('button', 'observation-action', row.pauseNotPersisted ? '重试保存暂停' : row.enabled ? '暂停' : row.state === 'paused' ? '恢复观察' : '开启自动观察');
+        action.type = 'button'; action.dataset.observeAction = row.enabled || row.pauseNotPersisted ? 'pause' : 'enable';
         action.disabled = !row.enabled && observationBusy.has(row.projectId);
         action.setAttribute('aria-label', `${action.textContent}：${locateData?.projects?.find((p) => p.projectId === row.projectId)?.name ?? row.projectId}`);
         bar.append(status, action);
-        if (row.enabled && row.state !== 'unavailable') {
+        if (row.enabled && !['unavailable', 'suspended', 'resuming'].includes(row.state)) {
           const retry = el('button', 'observation-action', row.state === 'error' ? '重试采集' : '立即检查');
           retry.type = 'button'; retry.dataset.observeAction = 'retry';
-          retry.disabled = observationBusy.has(row.projectId) || row.state === 'running';
+          retry.disabled = observationBusy.has(row.projectId) || ['running', 'queued'].includes(row.state);
           bar.append(retry);
         }
         node.append(bar);
         if (!row.enabled) node.append(el('p', 'observation-scope', '开启后每分钟读取本地 Git 分支、提交标题、工作区状态与文件计数。不读源码与会话正文、不联网；退出应用即停止。'));
-        if (row.error || localError) { const error = el('p', 'observation-error', localError || row.error); error.setAttribute('role', 'alert'); node.append(error); }
+        if (row.error || localError) {
+          const error = el('p', 'observation-error', row.pauseNotPersisted ? row.error : localError || row.error);
+          error.setAttribute('role', 'alert'); node.append(error);
+        }
         if (row.lastSuccessAt) node.append(el('p', 'observation-freshness', `上次成功：${observationTime(row.lastSuccessAt)}${row.state === 'error' || row.state === 'paused' || row.state === 'stale' ? ' · 以下是当时的资料' : ''}`));
         if (row.snapshot) {
-          const facts = el('p', 'observation-facts', `分支 ${row.snapshot.branch || '未知'} · ${row.snapshot.dirty ? '有未提交改动' : '工作区干净'}`);
+          const working = row.snapshot.dirty === null ? '工作区状态未知（自定义过滤器未执行）' : row.snapshot.dirty ? '有未提交改动' : '工作区干净';
+          const facts = el('p', 'observation-facts', `分支 ${row.snapshot.branch || '未知'} · ${working}`);
           const last = row.snapshot.commits[0];
           if (last) facts.append(el('span', 'observation-quote', `最近提交原文：${last.subject}（${last.sha.slice(0, 8)}）`));
           else facts.append(el('span', 'observation-quote', 'Git 中尚无提交。'));
           node.append(facts);
+          if (row.coverageNotice) {
+            const coverage = el('div', 'observation-coverage'); coverage.setAttribute('role', 'status');
+            coverage.append(el('p', '', `${row.coverageNotice.label}（发现于 ${observationTime(row.coverageNotice.at)}）`));
+            const ack = el('button', 'observation-action', '已核对覆盖变化');
+            ack.type = 'button'; ack.dataset.observeAction = 'acknowledge'; ack.disabled = observationBusy.has(row.projectId);
+            ack.title = '只收起这条提醒，不清除未读，也不宣告缺失的历史已补齐'; coverage.append(ack);
+            node.append(coverage);
+          }
         }
         const details = el('details', 'observation-details'); details.open = Boolean(opened);
         const summary = el('summary', '', '恢复线索与读取范围');
@@ -435,6 +448,20 @@
         } else details.append(el('p', 'observation-scope', '这个项目尚无本应用会话；可以从项目名进入。'));
         details.append(el('p', 'observation-scope', row.coverage), el('p', 'observation-scope', row.unknowns),
           el('p', 'observation-scope', '首次采集建立基线；分钟采样不保证捕获瞬时变化。持续未提交状态的内部编辑不逐条计数。'));
+        if (row.coverageLabel) details.append(el('p', 'observation-scope', row.coverageLabel));
+        if (row.statistics?.checks) {
+          const stats = row.statistics;
+          details.append(el('p', 'observation-history-heading', `最近检查 · 累计 ${stats.checks} 次，成功 ${stats.successes}、失败 ${stats.errors}、取消 ${stats.discarded}`));
+          const history = el('ul', 'observation-history');
+          for (const run of row.history ?? []) {
+            const label = { success: '成功', error: '失败', discarded: '已取消' }[run.outcome] || '未知';
+            const trigger = { manual: '手动', scheduled: '定时', startup: '启动补查', resume: '唤醒补查', consent: '开启观察' }[run.trigger] || '检查';
+            const item = el('li', '', `${observationTime(run.at)} · ${trigger} · ${label} · ${(run.durationMs / 1000).toFixed(1)} 秒`);
+            if (run.reason) item.append(el('span', 'observation-history-reason', run.reason));
+            history.append(item);
+          }
+          details.append(history);
+        }
         node.append(details);
         if (summaryFocused) summary.focus({ preventScroll: true });
         else if (focused) (node.querySelector(`[data-observe-action="${focused}"]`)
@@ -468,7 +495,9 @@
       if (!observationApi || (observationBusy.has(projectId) && action !== 'pause')) return;
       observationBusy.add(projectId); observationErrors.delete(projectId); renderObservation();
       try {
-        observationData = await (action === 'retry' ? observationApi.retry({ projectId })
+        const noticeId = observationData?.projects?.find((row) => row.projectId === projectId)?.coverageNotice?.id;
+        observationData = await (action === 'acknowledge' ? observationApi.acknowledge({ projectId, noticeId })
+          : action === 'retry' ? observationApi.retry({ projectId })
           : observationApi.configure({ projectId, enabled: action === 'enable' }));
       } catch (error) { observationErrors.set(projectId, String(error?.message ?? error)); }
       finally { observationBusy.delete(projectId); renderObservation(); }

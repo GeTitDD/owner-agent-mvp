@@ -117,10 +117,10 @@ export const waitFor = async (panel, expression, timeoutMs = 30000) => {
  * @param {boolean} [options.showPanel] 启动后是否调用 companion.showPanel()
  * @param {string} [options.page] 要连的页面文件，默认 shell.html（#111 之后唯一渲染器）
  */
-export const startApp = async ({ userData, ownerDb, knowledgeDb, env = {}, showPanel = false, page = 'shell.html', entry = path.join(repoRoot, 'desktop', 'main.cjs') }) => {
+export const startApp = async ({ userData, ownerDb, knowledgeDb, env = {}, showPanel = false, page = 'shell.html', entry = path.join(repoRoot, 'desktop', 'main.cjs'), executable = '' }) => {
   const port = await freePort();
-  const child = spawn(electronPath, [
-    entry,
+  const child = spawn(executable || electronPath, [
+    ...(executable ? [] : [entry]),
     `--user-data-dir=${userData}`,
     `--remote-debugging-port=${port}`
   ], {

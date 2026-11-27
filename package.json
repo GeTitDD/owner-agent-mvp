@@ -95,7 +95,11 @@
     "e2e:desktop:github-project": "node scripts/e2e/desktop-github-project.mjs",
     "e2e:desktop:appearance": "node scripts/e2e/desktop-appearance.mjs",
     "assets:petdex": "python3 scripts/import-petdex.py",
-    "e2e:desktop:project-observer": "node scripts/e2e/desktop-project-observer.mjs"
+    "e2e:desktop:project-observer": "node scripts/e2e/desktop-project-observer.mjs",
+    "e2e:desktop:observation-reliability": "node scripts/e2e/desktop-project-observer.mjs --reliability",
+    "acceptance:observation:soak": "node scripts/acceptance/observation-soak.mjs",
+    "e2e:packaged:observer": "node scripts/e2e/observer-packaged-smoke.mjs",
+    "e2e:packaged:observer-ui": "node scripts/e2e/observer-packaged-ui.mjs"
   },
   "main": "desktop/main.cjs",
   "build": {

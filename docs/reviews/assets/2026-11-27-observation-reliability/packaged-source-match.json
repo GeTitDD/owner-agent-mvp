@@ -1,0 +1,31 @@
+{
+  "passed": true,
+  "checkedAt": "2026-11-27T03:54:38.763Z",
+  "artifactHash": "306f7aa57c0daa4ad17439e41ce87dc1bb1cef0cdefc22de82e994e95cebd1e9",
+  "files": [
+    {
+      "name": "desktop/main.cjs",
+      "matches": true
+    },
+    {
+      "name": "desktop/shell-header.cjs",
+      "matches": true
+    },
+    {
+      "name": "desktop/preload.cjs",
+      "matches": true
+    },
+    {
+      "name": "src/readonly-git.mjs",
+      "matches": true
+    },
+    {
+      "name": "src/watch/project-observer.mjs",
+      "matches": true
+    },
+    {
+      "name": "src/watch/observation-history.mjs",
+      "matches": true
+    }
+  ]
+}

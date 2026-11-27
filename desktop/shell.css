@@ -2018,6 +2018,11 @@ button.session-name { cursor: pointer; }
   background: transparent; color: var(--text); font: inherit; cursor: pointer; overflow-wrap: anywhere;
 }
 .observation-session:hover { text-decoration: underline; }
+.observation-coverage { margin: 7px 0 0; padding: 6px 8px; border-left: 2px solid var(--warn); color: var(--warn); line-height: 1.6; }
+.observation-coverage p { margin: 0 0 6px; }
+.observation-history-heading { margin: 9px 0 4px; color: var(--text); line-height: 1.6; }
+.observation-history { margin: 0; padding-left: 16px; line-height: 1.7; }
+.observation-history-reason { display: block; color: var(--muted); }
 .locate-row:has(.project-observation[data-state="ready"]),
 .locate-row:has(.project-observation[data-state="error"]),
 .locate-row:has(.project-observation[data-state="unavailable"]) { opacity: 1; }

@@ -4,7 +4,7 @@
 //   - 只调用固定参数向量的 git 子命令，绝不使用 shell；
 //   - 一律带 `--no-optional-locks` 与 `GIT_OPTIONAL_LOCKS=0`，避免 git status 回写 .git/index；
 //   - 不执行任何写命令（不 fetch / checkout / add / commit），被观察仓库在探针前后保持一致。
-import { execFileSync } from 'node:child_process';
+import { runReadOnlyGitSync } from '../readonly-git.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -18,28 +18,15 @@ export class ObserverProbeError extends Error {
   }
 }
 
-const gitEnv = () => ({
-  ...process.env,
-  GIT_OPTIONAL_LOCKS: '0',
-  GIT_TERMINAL_PROMPT: '0',
-  GIT_NO_LAZY_FETCH: '1'
-});
-
 // 固定参数向量 + 只读全局选项；返回 stdout（保留原始换行，由调用方 trim）。
-// 查询也须禁用仓库指定的 fsmonitor，避免读取状态变成执行来源代码。
-const runGit = (gitBin, root, args) => execFileSync(gitBin, ['--no-optional-locks', '-c', 'core.fsmonitor=false', '-C', root, ...args], {
-  encoding: 'utf8',
-  stdio: ['ignore', 'pipe', 'pipe'],
-  timeout: GIT_TIMEOUT_MS,
-  windowsHide: true,
-  env: gitEnv()
-});
+// 禁用过滤器与签名程序，不能只防 fsmonitor。
+const runGit = (gitBin, root, args, onPolicy) => runReadOnlyGitSync({ gitBin, root, args, onPolicy, timeout: GIT_TIMEOUT_MS });
 
 // 允许失败的只读查询：detached HEAD、无提交历史等都会让 git 返回非零退出码，
 // 这些是正常仓库状态，不是探针错误。
-const tryGit = (gitBin, root, args) => {
+const tryGit = (gitBin, root, args, onPolicy) => {
   try {
-    return runGit(gitBin, root, args);
+    return runGit(gitBin, root, args, onPolicy);
   } catch (error) {
     if (error?.code === 'ENOENT') throw new ObserverProbeError(`git executable not found: ${gitBin}`);
     if (error?.killed || error?.signal === 'SIGTERM') throw new ObserverProbeError('git command timed out');
@@ -137,8 +124,9 @@ export function probeProject({ projectId, projectName = '', root, gitBin = 'git'
   // symbolic-ref 在 unborn 分支上仍返回分支名，detached 时失败 —— 正好区分两种状态。
   const branch = tryGit(gitBin, root, ['symbolic-ref', '-q', '--short', 'HEAD'])?.trim() || null;
   const lastCommitAt = head ? tryGit(gitBin, root, ['log', '-1', '--format=%cI', 'HEAD'])?.trim() || null : null;
-  const status = tryGit(gitBin, root, ['status', '--porcelain=v1', '--untracked-files=all']) ?? '';
-  const uncommittedFiles = status.split(/\r?\n/).filter(Boolean).length;
+  let limited = false;
+  const status = tryGit(gitBin, root, ['status', '--porcelain=v1', '--untracked-files=all'], (policy) => { limited = policy.workingTreeLimited; });
+  const uncommittedFiles = status === null || limited ? null : status.split(/\r?\n/).filter(Boolean).length;
   const trunkRef = head ? resolveTrunkRef(gitBin, root, branch) : null;
   const behindTrunk = trunkRef ? countCommits(gitBin, root, `HEAD..${trunkRef}`) : 0;
 
@@ -200,8 +188,9 @@ export function readCommitList({ root, limit = 50, gitBin = 'git' } = {}) {
  */
 export function readWorkingTreeChanges({ root, gitBin = 'git' } = {}) {
   if (typeof root !== 'string' || !root.trim()) throw new ObserverProbeError('Invalid project root');
-  const output = tryGit(gitBin, root, ['status', '--porcelain=v1', '-z', '--untracked-files=all']);
-  if (output === null) return null;
+  let limited = false;
+  const output = tryGit(gitBin, root, ['status', '--porcelain=v1', '-z', '--untracked-files=all'], (policy) => { limited = policy.workingTreeLimited; });
+  if (output === null || limited) return null;
   const records = output.split('\0');
   const changes = [];
   for (let index = 0; index < records.length; index += 1) {

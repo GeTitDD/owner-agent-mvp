@@ -4,14 +4,16 @@ import os from 'node:os';
 import path from 'node:path';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { DatabaseSync } from 'node:sqlite';
 import { OwnerStore } from '../../src/owner-store.mjs';
 import { ChatSessionStore } from '../../src/chat-sessions.mjs';
 import { MemoryWatermarkStore } from '../../src/memory/watermark.mjs';
 import { startApp, waitFor, capture, consoleErrors, sleep } from './lib/cdp.mjs';
 
 const repo = path.resolve(import.meta.dirname, '../..');
-const root = fs.mkdtempSync(path.join(os.tmpdir(), 'owner-observer-ui-'));
-const shots = path.resolve(process.env.SHOTS_DIR || path.join(repo, '.verify/project-observer'));
+const reliability = process.argv.includes('--reliability');
+const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'owner-observer-ui-')));
+const shots = path.resolve(process.env.SHOTS_DIR || path.join(repo, reliability ? '.verify/observation-reliability' : '.verify/project-observer'));
 fs.mkdirSync(shots, { recursive: true });
 fs.rmSync(path.join(shots, 'failure.png'), { force: true });
 const userData = path.join(root, 'data'); fs.mkdirSync(userData);
@@ -31,18 +33,26 @@ const alpha = chats.createSession({ projectId: 'alpha', title: '排查中文长�
 chats.saveDraft({ id: global.id, projectId: '', text: '全局未发送草稿，不能因自动采集丢失' });
 chats.saveDraft({ id: alpha.id, projectId: 'alpha', text: 'A 项目的独立草稿' }); chats.markOpened(global.id);
 const delay = path.join(root, 'delay-git');
+const delayProof = path.join(root, 'delay-started');
+const powerEvent = path.join(root, 'power-event'); fs.writeFileSync(powerEvent, 'none');
 const entry = path.join(root, 'host.cjs');
 fs.writeFileSync(entry, `
 const fs=require('node:fs'), cp=require('node:child_process'), {promisify}=require('node:util');
 const originalTimeout=global.setTimeout;
-global.setTimeout=(fn,ms,...rest)=>originalTimeout(fn,ms===60000?800:ms,...rest);
+global.setTimeout=(fn,ms,...rest)=>originalTimeout(fn,ms>=30000&&ms<=60000?800:ms,...rest);
 const original=cp.execFile, originalAsync=promisify(original);
 const wrapped=function(...args){return original.apply(this,args)};
 wrapped[promisify.custom]=async(command,args,options)=>{
- if(command==='git'&&args.includes(${JSON.stringify(path.join(root, 'alpha'))})&&args.includes('--show-toplevel')&&fs.existsSync(${JSON.stringify(delay)}))await new Promise(r=>originalTimeout(r,7000));
+ if(command==='git'&&args.includes(${JSON.stringify(path.join(root, 'alpha'))})&&args.includes('--show-toplevel')&&fs.existsSync(${JSON.stringify(delay)})){
+   fs.writeFileSync(${JSON.stringify(delayProof)},String(Date.now()));await new Promise(r=>originalTimeout(r,7000));
+ }
  return originalAsync(command,args,options);
 };
 cp.execFile=wrapped;require('node:module').syncBuiltinESMExports();
+fs.watchFile(${JSON.stringify(powerEvent)},{interval:50},()=>{
+ const event=fs.readFileSync(${JSON.stringify(powerEvent)},'utf8');
+ if(event==='suspend'||event==='resume')require('electron').powerMonitor.emit(event);
+});
 require(${JSON.stringify(path.join(repo, 'desktop/main.cjs'))});
 `);
 const options = { userData, ownerDb, knowledgeDb, entry, showPanel: true,
@@ -65,6 +75,8 @@ const shot = async (name, id = 'alpha') => {
 const refreshStatus = () => evaluate("document.dispatchEvent(new Event('visibilitychange'))");
 try {
   app = await startApp(options); p = app.panel;
+  // 离屏验收页在其它测试窗口出现时也保持可见，不能把 macOS 遮挡当成产品刷新失败。
+  await p.send('Emulation.setFocusEmulationEnabled', { enabled: true });
   check('首次显示逐项目授权范围', await state('alpha', 'off') && await evaluate(`document.querySelector('${area('alpha')}').textContent.includes('不读源码与会话正文')`));
   await shot('01-off-and-scope');
   await click(`${area('alpha')} [data-observe-action="enable"]`);
@@ -119,8 +131,63 @@ try {
   await p.send('Emulation.clearDeviceMetricsOverride');
   await click(`${area('alpha')} [data-observe-action="enable"]`);
   check('恢复后能追上暂停期间的提交', await waitFor(p, `document.querySelector('${area('alpha')}').textContent.includes('暂停期间的新提交')`, 20000));
+  if (reliability) {
+    await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+    git('alpha', ['checkout', '--quiet', '-b', 'feature/recovery-thread']);
+    check('分支变化有持续覆盖提醒', await waitFor(p, `!!document.querySelector('${area('alpha')} .observation-coverage')`));
+    await sleep(1800); await refreshStatus();
+    check('后续普通检查不使覆盖提醒自动消失', await waitFor(p, `!!document.querySelector('${area('alpha')} [data-observe-action="acknowledge"]')`));
+    await shot('11-coverage-notice');
+    await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'dark' }] });
+    await shot('11b-coverage-notice-dark');
+    await p.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: 'light' }] });
+    await click(`${area('alpha')} [data-observe-action="acknowledge"]`);
+    check('明确核对后收起提醒且不清空未读', await waitFor(p, `!document.querySelector('${area('alpha')} .observation-coverage')`) && human.get('alpha').at === OLD);
+    if (!(await evaluate(`document.querySelector('${area('alpha')} details').open`))) await click(`${area('alpha')} summary`);
+    check('用户可看到最近检查与累计结果', await evaluate(`document.querySelector('${area('alpha')}').textContent.includes('最近检查')&&document.querySelectorAll('${area('alpha')} .observation-history li').length>0`));
+    await shot('12-check-history');
+    const program = path.join(root, 'untrusted-filter.cjs'), marker = path.join(root, 'filter-executed');
+    fs.writeFileSync(path.join(root, 'alpha', '.gitattributes'), '*.txt filter=fixture\n');
+    fs.writeFileSync(path.join(root, 'alpha', 'tracked.txt'), 'before\n');
+    git('alpha', ['add', '.']); commit('alpha', '建立自定义过滤器边界夹具');
+    fs.writeFileSync(program, `require('node:fs').writeFileSync(${JSON.stringify(marker)},'executed');process.stdin.pipe(process.stdout);`);
+    const quote = (text) => process.platform === 'win32' ? JSON.stringify(text.replaceAll('\\', '/')) : `'${text.replaceAll("'", "'\\''")}'`;
+    git('alpha', ['config', 'filter.fixture.clean', `${quote(process.execPath)} ${quote(program)}`]);
+    fs.writeFileSync(path.join(root, 'alpha', 'tracked.txt'), 'after!\n');
+    check('过滤器项目明确显示未知，不把禁用扩展后的结果当作事实', await waitFor(p, `document.querySelector('${area('alpha')}').textContent.includes('工作区状态未知（自定义过滤器未执行）')`));
+    check('应用与定位刷新均未执行来源过滤器', !fs.existsSync(marker));
+    await shot('13-filtered-worktree-unknown');
+    git('alpha', ['config', '--unset', 'filter.fixture.clean']); git('alpha', ['add', '.']); commit('alpha', '完成过滤器边界验收');
+    fs.rmSync(delayProof, { force: true }); fs.writeFileSync(delay, 'delay'); await refreshStatus();
+    for (let attempt = 0; attempt < 100 && !fs.existsSync(delayProof); attempt++) await sleep(50);
+    check('已核实源查询确实在等待，不用过期界面状态代替', fs.existsSync(delayProof));
+    check('休眠前已有真实在途检查', await state('alpha', 'running'));
+    const beforeSuspend = await evaluate("(async()=>{const r=await window.companion.observation.status();const p=r.projects.find(p=>p.projectId==='alpha');return {at:p.lastSuccessAt,discarded:p.statistics.discarded};})()");
+    fs.writeFileSync(powerEvent, 'suspend'); await refreshStatus();
+    check('系统休眠事件暂缓观察并保留上次资料', await state('alpha', 'suspended'));
+    check('休眠真实取消在途检查并追加取消审计', await evaluate(`(async()=>{const r=await window.companion.observation.status();const p=r.projects.find(p=>p.projectId==='alpha');return p.lastSuccessAt===${JSON.stringify(beforeSuspend.at)}&&p.statistics.discarded>${beforeSuspend.discarded}&&p.history.some(h=>h.outcome==='discarded'&&h.reason==='系统休眠，检查已取消');})()`));
+    await shot('14-suspended');
+    fs.rmSync(delay); fs.writeFileSync(powerEvent, 'resume');
+    check('唤醒后立即补查并产生新成功结果', await waitFor(p, `(async()=>{const r=await window.companion.observation.status();const p=r.projects.find(p=>p.projectId==='alpha');return p.state==='ready'&&p.lastSuccessAt>${JSON.stringify(beforeSuspend.at)}&&p.history.some(h=>h.trigger==='resume'&&h.outcome==='success');})()`, 20000));
+    await refreshStatus(); await shot('15-resumed');
+    const watchDb = new DatabaseSync(path.join(root, 'watch/watch.sqlite'));
+    try {
+      watchDb.exec(`CREATE TRIGGER reject_pause BEFORE UPDATE OF enabled ON watch_project_observations WHEN NEW.enabled=0
+        BEGIN SELECT RAISE(ABORT,'fixture persistence failure'); END`);
+      await click(`${area('alpha')} [data-observe-action="pause"]`);
+      check('暂停落盘失败仍停止本进程并给出保存重试', await state('alpha', 'paused')
+        && await evaluate(`document.querySelector('${area('alpha')}').textContent.includes('重试保存暂停')&&document.querySelector('${area('alpha')}').textContent.includes('重启前请重试')`));
+      check('夹具确实阻止了授权落盘', watchDb.prepare("SELECT enabled FROM watch_project_observations WHERE project_id='alpha'").get().enabled === 1);
+      await shot('16-pause-storage-failure');
+      watchDb.exec('DROP TRIGGER reject_pause'); await click(`${area('alpha')} [data-observe-action="pause"]`);
+      check('重试保存暂停后持久授权确实关闭', await state('alpha', 'paused')
+        && watchDb.prepare("SELECT enabled FROM watch_project_observations WHERE project_id='alpha'").get().enabled === 0);
+      await click(`${area('alpha')} [data-observe-action="enable"]`); check('保存恢复观察后可以继续检查', await state('alpha', 'ready'));
+    } finally { watchDb.exec('DROP TRIGGER IF EXISTS reject_pause'); watchDb.close(); }
+  }
   check('渲染控制台无异常', consoleErrors(p).length === 0);
   await app.stop(); app = await startApp(options); p = app.panel;
+  await p.send('Emulation.setFocusEmulationEnabled', { enabled: true });
   check('重启保留授权和成功简报，未授权项目仍关闭', await state('alpha', 'ready') && await state('beta', 'off'));
   check('重启与观察没有改变全局草稿', await waitFor(p, "document.querySelector('#input').value==='全局未发送草稿，不能因自动采集丢失'"));
   await shot('10-restart');
@@ -132,7 +199,7 @@ try {
 } finally {
   if (app) { fs.writeFileSync(path.join(shots, 'electron.log'), app.log.join('')); await app.stop(); }
   fs.writeFileSync(path.join(shots, 'acceptance.json'), JSON.stringify({ passed, checks,
-    environment: 'macOS; real Electron/Git/IPC/SQLite; 60s scheduler compressed to 800ms only in test host; optional Git launch delay for in-flight pause; no real model/network calls',
+    environment: `${process.platform}; real Electron/Git/IPC/SQLite; 30–60s scheduler delays compressed to 800ms only in test host; optional Git launch delay and simulated powerMonitor events; no real model/network calls`,
     screenshots: fs.readdirSync(shots).filter((name) => name.endsWith('.png')) }, null, 2));
   owner.close(); console.log('Evidence ' + shots); console.log('Isolated fixture ' + root);
 }

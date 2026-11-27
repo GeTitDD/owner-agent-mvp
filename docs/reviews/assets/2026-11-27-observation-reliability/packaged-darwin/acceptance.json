@@ -1,0 +1,33 @@
+{
+  "passed": true,
+  "checks": [
+    "产物显示明确的逐项目观察入口",
+    "01-before-consent 无横向溢出",
+    "产物首次观察成功",
+    "没有加速时钟也能自动读到新提交",
+    "真实小仓库更新延迟在两分钟内",
+    "02-real-minute-update 无横向溢出",
+    "产物失败时说明原因并保留成功资料",
+    "失败后旧成功简报仍在",
+    "03-error-preserves-facts 无横向溢出",
+    "产物可从真实 Git 故障中恢复",
+    "产物可暂停",
+    "04-paused 无横向溢出",
+    "全过程未改人的已读水位或草稿",
+    "产物渲染控制台无异常",
+    "产物重启保留暂停和成功资料",
+    "05-restarted 无横向溢出",
+    "项目没有应用新增文件"
+  ],
+  "platform": "darwin",
+  "scheduler": "真实 60000ms 周期；未注入调度、Git、数据库或 IPC 替身",
+  "latencyMs": 54939,
+  "coverage": "真实产物主路径；不代替真实系统休眠、Windows 人工使用或三工作日验证",
+  "screenshots": [
+    "01-before-consent.png",
+    "02-real-minute-update.png",
+    "03-error-preserves-facts.png",
+    "04-paused.png",
+    "05-restarted.png"
+  ]
+}

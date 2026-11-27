@@ -15,7 +15,7 @@
 //
 // 依赖注入：git 执行器从 deps.git 取，签名 `{ root, args } => stdout`（非零退出即抛出）。
 // 只读与参数向量的断言在测试里靠注入假实现完成；真实执行器只在缺省时构造。
-import { execFileSync } from 'node:child_process';
+import { runReadOnlyGitSync } from '../readonly-git.mjs';
 import { normalizeWatchTarget, WatchTargetError } from './target.mjs';
 import { failedResult, isAfter, isoOf, okResult, toMillis } from './collect-result.mjs';
 
@@ -27,13 +27,6 @@ export const PROJECT_COMMIT_LIMIT = 50;
 /** 字段分隔用 ASCII 单元分隔符：出现在提交标题里的概率远低于制表符或竖线。 */
 const FIELD = '\x1f';
 
-const gitEnv = () => ({
-  ...process.env,
-  GIT_OPTIONAL_LOCKS: '0',
-  GIT_TERMINAL_PROMPT: '0',
-  GIT_NO_LAZY_FETCH: '1'
-});
-
 /**
  * 缺省 git 执行器：固定参数向量 + 只读全局选项，不走 shell。
  * 返回 stdout 原文；非零退出、超时、git 不存在都直接抛出，由采集器转成原因。
@@ -41,17 +34,7 @@ const gitEnv = () => ({
  * @param {{root:string, args:string[]}} input
  * @returns {string}
  */
-export const defaultGitRunner = ({ root, args }) => execFileSync(
-  'git',
-  ['--no-optional-locks', '-c', 'core.fsmonitor=false', '-C', root, ...args],
-  {
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    timeout: GIT_TIMEOUT_MS,
-    windowsHide: true,
-    env: gitEnv()
-  }
-);
+export const defaultGitRunner = ({ root, args, onPolicy }) => runReadOnlyGitSync({ root, args, onPolicy, timeout: GIT_TIMEOUT_MS });
 
 /** 错误压成一行：git 的 stderr 可能好几行，界面只需要一句原因。 */
 const describe = (error) => String(error?.message ?? error ?? '').trim().split(/\r?\n/u)[0].trim();
@@ -98,7 +81,9 @@ export async function collectProject(target, { since = null, now = new Date(), d
     });
   }
 
-  const git = deps.git ?? defaultGitRunner;
+  let workingTreeLimited = false;
+  const git = deps.git ?? ((input) => defaultGitRunner({ ...input,
+    onPolicy: (policy) => { workingTreeLimited ||= policy.workingTreeLimited; } }));
   const attempt = async (args) => {
     try {
       return { out: await git({ root, args }), error: null };
@@ -151,7 +136,9 @@ export async function collectProject(target, { since = null, now = new Date(), d
   // 只看有无：porcelain 有一行就是脏，行里的路径与状态码都不带出去。
   const count = String(status.out ?? '').split(/\r?\n/u).filter((line) => line.trim() !== '').length;
   const dirty = count > 0;
-  items.push({ kind: 'workingTree', dirty, ...(includeCount ? { count } : {}) });
+  items.push({ kind: 'workingTree', dirty: workingTreeLimited ? null : dirty,
+    ...(includeCount ? { count: workingTreeLimited ? null : count } : {}),
+    ...(workingTreeLimited ? { unknownReason: 'custom-filters' } : {}) });
 
   return okResult({ type, ref, items, now });
 }
