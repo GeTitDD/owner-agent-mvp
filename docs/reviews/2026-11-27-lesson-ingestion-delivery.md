@@ -39,9 +39,9 @@
 
 当前 app.asar SHA-256：`9e446fb1f7ad9794c22d7a23c98c3b39faf8d4891b4f21d3ea46c2f012553146`。四个相关生产文件逐字节匹配工作区。
 
-- [原实现重复写入复现](assets/2026-11-27-lesson-ingestion/baseline-duplicate.log)
-- [专项与相关测试](assets/2026-11-27-lesson-ingestion/focused-tests.log)
-- [完整测试](assets/2026-11-27-lesson-ingestion/full-tests.log)
+- [原实现重复写入复现](assets/2026-11-27-lesson-ingestion/baseline-duplicate.txt)
+- [专项与相关测试](assets/2026-11-27-lesson-ingestion/focused-tests.txt)
+- [完整测试](assets/2026-11-27-lesson-ingestion/full-tests.txt)
 - [开发态结果](assets/2026-11-27-lesson-ingestion/development-result.json)
 - [当前产物结果](assets/2026-11-27-lesson-ingestion/packaged-result.json)
 - [产物核对](assets/2026-11-27-lesson-ingestion/package-proof.json)
