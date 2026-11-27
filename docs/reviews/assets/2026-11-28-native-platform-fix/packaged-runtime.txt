@@ -1,0 +1,1 @@
+SELF_TEST {"test":"monty","ok":true,"version":"1.0.0","electron":"45.2.3","packaged":true,"at":"2026-11-27T23:26:37.053Z","result":"5050"}

@@ -117,6 +117,7 @@
     "appId": "com.owner.companion",
     "productName": "Owner Companion",
     "asar": true,
+    "beforePack": "scripts/prepare-native-deps.mjs",
     "files": [
       "desktop/**/*",
       "src/**/*",

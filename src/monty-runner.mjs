@@ -6,9 +6,9 @@
 // - 资源上限：内存、单次执行时长、递归深度、输出字节。
 import { CollectString, Monty } from '@pydantic/monty';
 import { MountDir } from '@pydantic/monty/node';
-import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { resolveMontyWorkerPath } from './monty-platform.mjs';
 
 const requireFromHere = createRequire(import.meta.url);
 
@@ -26,14 +26,7 @@ export function resolveMontyBinaryPath() {
       nodeModules = path.resolve(path.dirname(entry), '..', '..', '..');
     }
     const scopeDir = path.join(nodeModules, '@pydantic');
-    const names = fs.readdirSync(scopeDir).filter((name) => name.startsWith('monty-'));
-    const binName = process.platform === 'win32' ? 'monty.exe' : 'monty';
-    for (const name of names) {
-      const raw = path.join(scopeDir, name, binName);
-      const unpacked = raw.replace(`${path.sep}app.asar${path.sep}`, `${path.sep}app.asar.unpacked${path.sep}`);
-      if (unpacked !== raw && fs.existsSync(unpacked)) return unpacked;
-      if (fs.existsSync(raw)) return raw;
-    }
+    return resolveMontyWorkerPath(scopeDir);
   } catch { /* fall through to Monty's own resolution */ }
   return null;
 }

@@ -1,0 +1,15 @@
+  • electron-builder  version=26.18.0 os=25.4.0
+  • loaded configuration  file=package.json ("build" field)
+  ⨯ The "path" argument must be of type string. Received undefined  failedTask=build stackTrace=TypeError: The "path" argument must be of type string. Received undefined
+    at Object.join (node:path:1354:7)
+    at prepareNativeDependency (file:///Users/evansevans/Codex%20CLI/owner-agent-mvp/scripts/lib/native-build-deps.mjs:34:48)
+    at beforePack (file:///Users/evansevans/Codex%20CLI/owner-agent-mvp/scripts/prepare-native-deps.mjs:7:24)
+    at emitInternal (/Users/evansevans/Codex CLI/owner-agent-mvp/node_modules/app-builder-lib/src/util/asyncEventEmitter.ts:61:31)
+    at AsyncEventEmitter.emit (/Users/evansevans/Codex CLI/owner-agent-mvp/node_modules/app-builder-lib/src/util/asyncEventEmitter.ts:68:26)
+    at Packager.emitBeforePack (/Users/evansevans/Codex CLI/owner-agent-mvp/node_modules/app-builder-lib/src/packager.ts:343:5)
+    at WinPackager.doPack (/Users/evansevans/Codex CLI/owner-agent-mvp/node_modules/app-builder-lib/src/platformPackager.ts:235:5)
+    at WinPackager.pack (/Users/evansevans/Codex CLI/owner-agent-mvp/node_modules/app-builder-lib/src/platformPackager.ts:167:5)
+    at Packager.doBuild (/Users/evansevans/Codex CLI/owner-agent-mvp/node_modules/app-builder-lib/src/packager.ts:539:11)
+    at executeFinally (/Users/evansevans/Codex CLI/owner-agent-mvp/node_modules/builder-util/src/promise.ts:12:14)
+    at Packager.build (/Users/evansevans/Codex CLI/owner-agent-mvp/node_modules/app-builder-lib/src/packager.ts:459:31)
+    at executeFinally (/Users/evansevans/Codex CLI/owner-agent-mvp/node_modules/builder-util/src/promise.ts:12:14)

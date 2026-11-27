@@ -1,0 +1,50 @@
+[
+  {
+    "step": "targeted",
+    "command": [
+      "node",
+      "--test",
+      "tests/native-build-deps.test.mjs",
+      "tests/monty-runner.test.mjs"
+    ],
+    "startedAt": "2026-11-27T23:20:33.035143+00:00",
+    "finishedAt": "2026-11-27T23:20:34.290674+00:00",
+    "exitCode": 0
+  },
+  {
+    "step": "syntax",
+    "command": [
+      "npm",
+      "run",
+      "check"
+    ],
+    "startedAt": "2026-11-27T23:20:34.291030+00:00",
+    "finishedAt": "2026-11-27T23:20:53.561359+00:00",
+    "exitCode": 0
+  },
+  {
+    "step": "full-tests",
+    "command": [
+      "npm",
+      "test"
+    ],
+    "startedAt": "2026-11-27T23:20:53.561839+00:00",
+    "finishedAt": "2026-11-27T23:23:04.970803+00:00",
+    "exitCode": 0
+  },
+  {
+    "step": "windows-build",
+    "command": [
+      "node_modules/.bin/electron-builder",
+      "--win",
+      "dir",
+      "--x64",
+      "--publish",
+      "never",
+      "--config.directories.output=.verify/native-platform-fix/windows"
+    ],
+    "startedAt": "2026-11-27T23:23:04.974511+00:00",
+    "finishedAt": "2026-11-27T23:23:06.046350+00:00",
+    "exitCode": 1
+  }
+]
