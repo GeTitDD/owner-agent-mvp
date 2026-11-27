@@ -85,8 +85,12 @@ try {
   mode = 'overclaim'; await preview(); before = await confirm(); check('人工来源过度声明收尾', await finished(before));
   check('人工资料不能被模型升级为独立事实', model.requests.length === 1 && personal.listLessons().length === 0 && await ev("document.querySelector('#messages').innerText.includes('不能声明已证实机制或事实')")); await shot('05-overclaim-rejected');
   mode = 'slow'; await preview(); before = await confirm();
-  check('确认后才发出请求且有停止入口', await waitFor(p, "document.querySelector('#send').textContent==='停止'&&!!document.querySelector('.is-streaming')") && model.requests.length === 2);
-  const deadline = Date.now() + 10000; while (!release && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20)); check('在途夹具确实等待', typeof release === 'function');
+  const loadingBeforeRequest = await waitFor(p, "document.querySelector('#send').textContent==='停止'&&!!document.querySelector('.is-streaming')");
+  console.log('加载时序核对 '+JSON.stringify({loading:loadingBeforeRequest,requestsAtLoading:model.requests.length}));
+  // 加载状态先于异步 HTTP 到达；等服务端的在途闸门，而非把不同事件误作同步动作。
+  const deadline = Date.now() + 10000; while (!release && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 20));
+  check('确认后才发出请求且有停止入口', loadingBeforeRequest && model.requests.length === 2 && await ev("document.querySelector('#send').textContent==='停止'&&!!document.querySelector('.is-streaming')"));
+  check('在途夹具确实等待', typeof release === 'function');
   await fill('当前项目的新草稿\n停止后仍保留'); await scope('b'); await fill('另一个项目的独立草稿');
   check('切项目不泄露提炼进度正文', !await ev("document.querySelector('#messages').innerText.includes('正在按已确认')")); await scope('a'); await click('#send');
   check('停止收尾', await finished(before)); release(); release = null;

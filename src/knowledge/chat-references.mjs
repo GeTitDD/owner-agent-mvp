@@ -6,7 +6,8 @@ export function recordCompletedChatReferences({ personalStore, memory, result, t
   const items = memory?.items ?? [];
   if (!items.length) return { status: 'empty', count: 0 };
   try {
-    const references = items.map(({ id, kind, revision }) => ({ id, kind, revision: revision ?? null }));
+    const references = items.map(({ id, kind, revision, payloadHash, referenceHash }) => ({ id, kind, revision: revision ?? null,
+      payloadHash: payloadHash ?? null, referenceHash: referenceHash ?? null }));
     const receipt = personalStore.recordChatReferences({ turnId, sessionId, projectId,
       contextHash: sha256(canonical({ text: memory.text, references })), items: references });
     return { status: 'recorded', count: receipt.count };

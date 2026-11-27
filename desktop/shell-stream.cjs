@@ -866,7 +866,8 @@
           return;
         }
         const result = await knowledge.promoteLesson({
-          lessonId: cardNode.dataset.lessonId || card.lessonId
+          lessonId: cardNode.dataset.lessonId || card.lessonId,
+          expectedReferenceHash: card.expectedReferenceHash || ''
         });
         if (!result?.ok) {
           answerLabel = '提升失败';
@@ -885,6 +886,7 @@
             blocks: [window.OwnerShellCompose.candidateReviewBlock(result.candidate)]
           };
         }
+        if (reply && result?.ok && !card.expectedReferenceHash) reply.text = '这张旧卡没有保存引用版本，以下重新读取了当前经验；请核对正文和范围后再确认。\n\n' + reply.text;
       } else if (card.kind === 'candidate' && action==='approve' && !card.editKind) {
         const fresh=await knowledge.candidateDraft({id:card.proposalId});
         answerLabel='已打开最新审阅';reply={text:'请核对最新正文和范围后再确认；本次尚未写入知识。',blocks:[window.OwnerShellCompose.candidateReviewBlock(fresh.candidate)]};

@@ -4589,12 +4589,16 @@ const registerIpc = () => {
     if (!fromCompanion(event)) throw new Error('Unauthorized');
     if (!personalStore) throw new Error('知识库未初始化，暂时不能把经验提为候选。');
     promotionModule = promotionModule ?? await importEsm('../src/knowledge-loop/promotion.mjs');
-    const result = promotionModule.promoteLessonToCandidate({
-      personalStore,
-      lessonId: String(input?.lessonId ?? ''),
-      ownerStore: store,
-      actor: 'local-user'
-    });
+    let result;
+    try {
+      result = promotionModule.promoteLessonToCandidate({
+        personalStore,
+        lessonId: String(input?.lessonId ?? ''),
+        expectedReferenceHash: String(input?.expectedReferenceHash ?? ''),
+        ownerStore: store,
+        actor: 'local-user'
+      });
+    } catch (error) { return { ok: false, reason: error?.message || '经验未准备好，请重新检索后审阅。' }; }
     candidateViewModule ??= await importEsm('../src/knowledge/candidate-view.mjs');
     return {
       ok: true,

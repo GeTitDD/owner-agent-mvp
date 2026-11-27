@@ -353,6 +353,7 @@
         .filter((action) => action.id && action.label)
         .slice(0, 2),
       lessonId: str(data.lessonId),
+      expectedReferenceHash: str(data.expectedReferenceHash),
       ideaId: str(data.ideaId),
       editKind: ['idea','candidate'].includes(data.editKind)?data.editKind:'',
       expectedHash: str(data.expectedHash),

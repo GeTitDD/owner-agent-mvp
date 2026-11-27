@@ -275,6 +275,11 @@ export class PersonalKnowledgeStore {
       );
       CREATE INDEX IF NOT EXISTS knowledge_lesson_evidence_record ON knowledge_lesson_evidence(record_id);
     `);
+    // 旧引用没有可核对的历史摘要，保持 NULL，不能用当前经验倒填历史。
+    const referenceColumns = this.db.prepare('PRAGMA table_info(knowledge_chat_references)').all().map(row => row.name);
+    for (const column of ['payload_hash', 'reference_hash']) {
+      if (!referenceColumns.includes(column)) this.db.exec(`ALTER TABLE knowledge_chat_references ADD COLUMN ${column} TEXT`);
+    }
     // In-place migration for databases created before proposal revision pinning.
     // Legacy proposals with unknown base revision intentionally fail closed on approval.
     const proposalColumns = this.db.prepare('PRAGMA table_info(personal_proposals)').all().map(x => x.name);
@@ -638,6 +643,7 @@ export class PersonalKnowledgeStore {
       if(decision==='approved' && proposal.meta?.sourceLessonHash){
         const lesson=this.getLesson(proposal.meta.sourceLessonIds?.[0]);
         if(!lesson || lesson.syncArchivedAt || lesson.payloadHash!==proposal.meta.sourceLessonHash || lesson.verificationStatus==='superseded')throw new KnowledgeConflict('来源经验在准备候选后已变化或被取代，未接受；请拒绝旧候选，再从经验重新准备。原输入保留。');
+        if(proposal.meta.sourceLessonStatus && lesson.verificationStatus!==proposal.meta.sourceLessonStatus)throw new KnowledgeConflict('来源经验的验证状态在准备候选后已变化，请重新检索并审阅。当前输入保留。');
         if(edits && lesson.verificationStatus==='disputed')throw new KnowledgeConflict('来源经验仍有争议，请先裁决，不把争议自动升级为知识。');
       }
       let appliedId=null;
@@ -755,7 +761,10 @@ export class PersonalKnowledgeStore {
       safeText(item.id, 200, 'chat reference id', true);
       valid(item.kind === 'lesson' ? item.revision === null : Number.isSafeInteger(item.revision) && item.revision > 0,
         'Invalid chat reference revision');
-      return { ...item, revision: item.revision ?? 0 };
+      const payloadHash = item.payloadHash ?? null, referenceHash = item.referenceHash ?? null;
+      valid(payloadHash === null || /^[a-f0-9]{64}$/u.test(payloadHash), 'Invalid chat reference payload hash');
+      valid(referenceHash === null || /^[a-f0-9]{64}$/u.test(referenceHash), 'Invalid chat reference version hash');
+      return { ...item, revision: item.revision ?? 0, payloadHash, referenceHash };
     });
     const stamp = now();
     this.db.exec('BEGIN IMMEDIATE');
@@ -764,8 +773,8 @@ export class PersonalKnowledgeStore {
       valid(!prior || (prior.session_id === sessionId && prior.project_id === projectId && prior.context_hash === contextHash),
         '该轮引用身份已存在，未覆盖原记录');
       const insert = this.db.prepare(`INSERT OR IGNORE INTO knowledge_chat_references
-        (turn_id,session_id,project_id,context_hash,item_id,kind,revision,created_at) VALUES(?,?,?,?,?,?,?,?)`);
-      for (const item of references) insert.run(turnId,sessionId,projectId,contextHash,item.id,item.kind,item.revision,stamp);
+        (turn_id,session_id,project_id,context_hash,item_id,kind,revision,created_at,payload_hash,reference_hash) VALUES(?,?,?,?,?,?,?,?,?,?)`);
+      for (const item of references) insert.run(turnId,sessionId,projectId,contextHash,item.id,item.kind,item.revision,stamp,item.payloadHash,item.referenceHash);
       this.db.exec('COMMIT');
     } catch(error) { this.db.exec('ROLLBACK'); throw error; }
     return { count: new Set(references.map(item => `${item.kind}:${item.id}@${item.revision}`)).size };
@@ -777,7 +786,8 @@ export class PersonalKnowledgeStore {
     const cap = Number.isSafeInteger(limit) ? Math.min(1000, Math.max(1,limit)) : 200;
     return this.db.prepare(`SELECT * FROM knowledge_chat_references WHERE ${where} ORDER BY created_at DESC,turn_id DESC LIMIT ?`)
       .all(...params,cap).map(row => ({ turnId:row.turn_id, sessionId:row.session_id, projectId:row.project_id,
-        contextHash:row.context_hash, id:row.item_id, kind:row.kind, revision:row.revision || null, createdAt:row.created_at }));
+        contextHash:row.context_hash, id:row.item_id, kind:row.kind, revision:row.revision || null,
+        payloadHash:row.payload_hash ?? null, referenceHash:row.reference_hash ?? null, createdAt:row.created_at }));
   }
   updateUsageOutcome(id,{outcome,observedBenefit,outcomeEvidenceRefs,benefitEvidenceRefs}={}) {
     const usage=this.getUsage(id);

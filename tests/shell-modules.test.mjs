@@ -398,3 +398,16 @@ test('并发跳过结果仍能直接审阅已有经验，写入数保持为零',
   assert.equal(card.lessonId, saved.id); assert.equal(card.title, saved.phenomenon); assert.ok(card.actions.some(action => action.id === 'promote'));
   assert.match(card.note, /已保存经验/u); assert.ok(reply.blocks[0].rows.some(([key, value]) => key === '写入' && value === '0 条经验'));
 });
+
+test('经验召回卡保留引用版本，明确展示条件、例外与旧版本未知', () => {
+  const item = { id: 'lesson-pinned', kind: 'lesson', title: '并发版本依据', content: '原始正文',
+    ref: 'lesson:lesson-pinned@' + 'a'.repeat(64), referenceHash: 'a'.repeat(64),
+    applicability: ['仅单进程'], exceptions: ['跨进程需独立互斥'], statusLabel: '推断', reason: '当前项目记录', matchReason: '命中', evidenceRefs: [] };
+  const card = compose.lessonsReply({ memory: { items: [item] } }).blocks[0];
+  assert.equal(card.expectedReferenceHash, item.referenceHash);
+  assert.deepEqual(card.rows.find(row => row[0] === '适用条件'), ['适用条件', '仅单进程']);
+  assert.deepEqual(card.rows.find(row => row[0] === '例外 / 边界'), ['例外 / 边界', '跨进程需独立互斥']);
+  const legacy = compose.lessonsReply({ memory: { items: [{ ...item, referenceHash: undefined }] } }).blocks[0];
+  assert.equal(legacy.expectedReferenceHash, '');
+  assert.match(legacy.rows.find(row => row[0] === '引用版本 SHA-256')[1], /未保存版本/u);
+});

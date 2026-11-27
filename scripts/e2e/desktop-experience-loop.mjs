@@ -1,3 +1,4 @@
+import { memoryReferenceVersion } from '../../src/knowledge/reference-version.mjs';
 // 实测缺口的回归：真实 Electron/SQLite/SDK，本机模型协议；不会调用个人模型或写入项目文件。
 import {execFileSync} from 'node:child_process';
 import fs from 'node:fs';import os from 'node:os';import path from 'node:path';import assert from 'node:assert/strict';
@@ -17,16 +18,20 @@ for(const [id,name,domain]of [['a','桃花坞 · 真实并发状态写回经验�
 const a=chats.createSession({projectId:'a',title:'经验沉淀'}).id;chats.markOpened(a);
 const model=await startModelFixture();const piHome=path.join(root,'pi');seedModelFixture(path.join(piHome,'agent'),model.baseUrl);
 fs.writeFileSync(path.join(userData,'companion.json'),JSON.stringify({model:'fixture-local/check',gatewayUrl:'http://127.0.0.1:1',pstackSkills:path.join(root,'empty'),mattSkills:path.join(root,'empty')}));
-const options={userData,ownerDb,knowledgeDb,env:{OWNER_AGENT_CHAT_FAKE:'0',OWNER_AGENT_PI_HOME:piHome,OWNER_AGENT_WATCH_DIR:path.join(root,'watch')}};
+const options={executable:process.env.OWNER_AGENT_PACKAGED_EXECUTABLE||'',userData,ownerDb,knowledgeDb,env:{OWNER_AGENT_CHAT_FAKE:'0',OWNER_AGENT_PI_HOME:piHome,OWNER_AGENT_WATCH_DIR:path.join(root,'watch')}};
 const boundary='跨进程还需独立互斥或 CAS，不能把 Promise 队列当跨进程锁';
 const observation='并发状态写回经验：多个任务并行处理时，共享状态文档的 loadRun→修改→persistRun 会因陈旧快照互相覆盖。对策是让 saveTask 与 reconcile 的短读改写统一排队，任务计算仍并行；仅首次 drain 对账恢复中断任务，后续保留活跃任务 running 与锁。适用于同一进程共享状态文档；'+boundary+'。依据：桃花坞提交 b01ee7c0。';
 let app,p,passed=false;const checks=[];const check=(label,value)=>{assert.ok(value,label);checks.push(label);console.log('OK '+label);};const evaluate=code=>p.evaluate(code);
-const click=async selector=>{const point=await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e||e.disabled||!e.getClientRects().length)throw Error('不可点击 '+${JSON.stringify(selector)});e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();const x=r.x+r.width/2,y=r.y+r.height/2;if(!e.contains(document.elementFromPoint(x,y)))throw Error('被遮挡 '+${JSON.stringify(selector)});return{x,y};})()`);for(const type of ['mousePressed','mouseReleased'])await p.send('Input.dispatchMouseEvent',{type,...point,button:'left',clickCount:1});};
+// 实际安装包的控件启用和布局重排异步完成；只在命中测试确实可点击后派发鼠标事件。
+const click=async selector=>{const probe=`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e||e.disabled||!e.getClientRects().length)return null;e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2,hit=document.elementFromPoint(x,y);return{x,y,ready:e.contains(hit),hit:hit?.id||hit?.className||hit?.tagName};})()`;if(!await waitFor(p,`${probe}?.ready`,5000))throw Error('控件未达到可点击状态 '+selector+' '+JSON.stringify(await evaluate(probe)));const point=await evaluate(probe);for(const type of ['mousePressed','mouseReleased'])await p.send('Input.dispatchMouseEvent',{type,x:point.x,y:point.y,button:'left',clickCount:1});};
 const fill=async(text,selector='#input')=>{await click(selector);await evaluate(`document.querySelector(${JSON.stringify(selector)}).select()`);if(text)await p.send('Input.insertText',{text});else{await p.send('Input.dispatchKeyEvent',{type:'keyDown',key:'Backspace',windowsVirtualKeyCode:8});await p.send('Input.dispatchKeyEvent',{type:'keyUp',key:'Backspace',windowsVirtualKeyCode:8});}};
 const send=async text=>{const before=await evaluate("document.querySelectorAll('#messages .msg').length");await fill(text);await click('#send');check('本轮回复完成',await waitFor(p,`document.querySelectorAll('#messages .msg').length>${before+1}&&document.querySelector('#send').textContent==='发送'`,20000));};
 const field=name=>`[data-experience-field="${name}"]`;const shot=async name=>{await sleep(200);await capture(p,path.join(shots,name+'.png'));check(name+'：页面无横向溢出',await evaluate('document.documentElement.scrollWidth<=innerWidth+1'));};
 const scope=async id=>{await click('#projectToggle');await click(`#projectList .project-name[data-project="${id}"]`);check('进入目标项目 '+id,await waitFor(p,`document.querySelector('#projectToggle').dataset.scope===${JSON.stringify(id)}&&!document.querySelector('#input').disabled`));};
 const requestText=()=>JSON.stringify(model.requests.at(-1)?.body.messages);
+// 截图必须对准本轮目标状态，不能让同一回复中的其它经验卡替代验收证据。
+const focusText=async text=>{const found=await evaluate(`(()=>{const text=${JSON.stringify(text)};const nodes=[...document.querySelectorAll('#messages .msg:last-child *')];const node=nodes.find(e=>e.getClientRects().length&&e.textContent.includes(text)&&![...e.children].some(c=>c.textContent.includes(text)));if(!node)return false;node.scrollIntoView({block:'center'});return true;})()`);check('截图定位目标内容：'+text.slice(0,28),found);};
+
 try{
  app=await startApp(options);p=app.panel;check('初始会话可用',await waitFor(p,"!document.querySelector('#input').disabled"));
  await send('/提炼经验');check('无原料时明确执行记录边界与下一步',await evaluate("document.querySelector('#messages').innerText.includes('Git 提交或普通聊天')&&document.querySelector('#messages').innerText.includes('/记灵感')")&&model.requests.length===0);await shot('01-empty-source-guidance');
@@ -53,6 +58,35 @@ try{
  await send('/记灵感 接受前必须核对适用范围和边界，不能把确认当成已验证。');await click('#messages .msg:last-child [data-receipt-action="promote-lesson"]');await waitFor(p,`!!document.querySelector(${JSON.stringify(field('mechanism'))})`);await fill('范围不明确会把局部修复误作普遍规律',field('mechanism'));await fill('在同一张审阅卡填写适用条件与例外，并显式选择领域',field('countermeasure'));await click('[data-review-action="save-lesson"]');await waitFor(p,`!!document.querySelector(${JSON.stringify(field('scope'))})`);
  await evaluate(`document.querySelector(${JSON.stringify(field('scope'))}).value='domain';document.querySelector(${JSON.stringify(field('scope'))}).dispatchEvent(new Event('change',{bubbles:true}))`);await fill('软件工程经验沉淀',field('applicability'));await fill('具体项目约束仍需独立核对，不自动验证',field('exceptions'));await fill('software-engineering',field('domains'));await shot('15-domain-scope-in-review');await click('[data-review-action="approve"]');check('从流内直接确认领域共享，无需绕到工作台',await waitFor(p,`!document.querySelector(${JSON.stringify(field('scope'))})`)&&personal.list().length===2&&personal.list().every(item=>item.scope==='domain'&&item.verificationStatus==='unverified'));
  await scope('b');await send('/经验 接受前');check('流内共享的同一知识在另一个项目命中',await evaluate("document.querySelector('#messages').innerText.includes('接受前必须核对适用范围')"));await shot('16-shared-entry-other-project');
+ // 本轮引用版本走真实界面、IPC 和 SQLite；只读旧卡不能借 ID 静默换用当前经验。
+ await scope('a');
+ const versioned=personal.recordLessonOrDispute({projectId:'a',sourceRecordId:'fixture:reference-version',phenomenon:'引用版本锁定的并发边界',mechanism:'提供上下文后来源仍可更新',countermeasure:'记录实际提供版本并重新核对旧卡',content:'本轮版本核对正文：记录提供时的范围与边界。',scope:{layer:'project',projectId:'a',domainIds:['software-engineering']},verificationStatus:'inferred',evidenceRefs:[],applicability:['同一进程内共享状态文档'],exceptions:['跨进程仍需独立互斥，不能沿用进程内队列']});
+ const currentVersion=()=>memoryReferenceVersion({row:personal.getLesson(versioned.id),kind:'lesson'});
+ const initialVersion=currentVersion();
+ await send('/经验 引用版本锁定');
+ check('召回卡片明确展示经验版本及条件例外',await evaluate(`document.querySelector('#messages .msg:last-child').innerText.includes(${JSON.stringify(initialVersion.referenceHash)})&&document.querySelector('#messages .msg:last-child').innerText.includes('同一进程内共享状态文档')&&document.querySelector('#messages .msg:last-child').innerText.includes('跨进程仍需独立互斥')`));await focusText('同一进程内共享状态文档');await shot('17-versioned-lesson');await focusText(initialVersion.referenceHash);await shot('17b-versioned-identity');
+ const pendingBeforeVersion=personal.proposals().length;
+ personal.appendLessonEvidence(versioned.id,{projectId:'a',sourceRecordId:'fixture:reference-later'},[{ref:'fixture:reference-later',recordId:'fixture:reference-later',kind:'idea',excerpt:'另一窗口补充来源，旧卡不应自动续用'}]);
+ await click('#messages .msg:last-child [data-review-action="promote"]');
+ check('旧经验卡通过真实 IPC 拒绝准备新版本候选',await waitFor(p,"document.querySelector('#messages').innerText.includes('经验在这张卡片生成后已变化')")&&personal.proposals().length===pendingBeforeVersion);await focusText('经验在这张卡片生成后已变化');await shot('18-stale-lesson-card');
+ await send('/经验 引用版本锁定');
+ const providedVersion=currentVersion();
+ await send('引用版本锁定的并发边界如何使用？');
+ check('普通提问实际 SDK 请求带完整经验版本与边界',requestText().includes(`lesson:${versioned.id}@${providedVersion.referenceHash}`)&&requestText().includes('同一进程内共享状态文档')&&requestText().includes('跨进程仍需独立互斥'));
+ const providedReceipt=personal.listChatReferences({kind:'lesson',knowledgeId:versioned.id})[0];
+ check('完成回执保存实际提供经验版本且没有虚构采纳收益',providedReceipt?.referenceHash===providedVersion.referenceHash&&providedReceipt?.payloadHash===providedVersion.payloadHash&&personal.listUsages({knowledgeId:versioned.id}).length===0&&personal.listFeedback().length===0);await focusText(providedVersion.referenceHash);await shot('19-versioned-chat-receipt');
+ personal.appendLessonEvidence(versioned.id,{projectId:'a',sourceRecordId:'fixture:reference-after-answer'},[{ref:'fixture:reference-after-answer',recordId:'fixture:reference-after-answer',kind:'idea',excerpt:'回答结束后的另一次补充'}]);
+ check('来源已产生不同的当前引用版本',currentVersion().referenceHash!==providedVersion.referenceHash);
+ await app.stop();app=await startApp(options);p=app.panel;
+ check('重启历史仍保留当轮版本，不改写为当前经验',await waitFor(p,`document.querySelector('#messages').innerText.includes(${JSON.stringify(providedVersion.referenceHash)})`)&&personal.listChatReferences({kind:'lesson',knowledgeId:versioned.id})[0].referenceHash===providedVersion.referenceHash);await focusText(providedVersion.referenceHash);await shot('20-versioned-history-after-restart');
+ await send('/经验 引用版本锁定');await click('#messages .msg:last-child [data-review-action="promote"]');
+ check('重新检索当前版本后能打开审阅',await waitFor(p,`!!document.querySelector(${JSON.stringify(field('scope'))})`));
+ await fill('用户填写的版本核对标题',field('title'));await fill('同一进程共享状态',field('applicability'));await fill('跨进程需要独立互斥',field('exceptions'));
+ personal.db.prepare("UPDATE knowledge_lessons SET verification_status='disputed' WHERE id=?").run(versioned.id);
+ await click('[data-review-action="approve"]');
+ check('来源状态变化拒绝旧审核且用户字段保留',await waitFor(p,"document.querySelector('[data-experience-error]')?.textContent.includes('状态')")&&await evaluate(`document.querySelector(${JSON.stringify(field('title'))}).value==='用户填写的版本核对标题'`));await focusText('来源经验的验证状态');await shot('21-stale-source-status');
+ await p.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});await shot('22-stale-source-status-dark');await p.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]});
+ check('版本旅程渲染控制台无异常',consoleErrors(p).length===0);
  for(const [cwd,before]of Object.entries(baseline)){check(path.basename(cwd)+' 既有差异和 HEAD 保持原样',execFileSync('git',['rev-parse','HEAD'],{cwd,encoding:'utf8'})===before.head&&execFileSync('git',['diff','--binary'],{cwd,encoding:'utf8'})===before.diff);}
  passed=true;
-}catch(error){console.error(error);if(p){await capture(p,path.join(shots,'failure.png')).catch(()=>{});console.log((await evaluate('document.body.innerText').catch(()=>'' )).slice(-5000));}throw error;}finally{if(app){fs.writeFileSync(path.join(shots,'electron.log'),app.log.join(''));await app.stop();}fs.writeFileSync(path.join(shots,'acceptance.json'),JSON.stringify({passed,checks,root,projects:Object.values(realRoots).some(Boolean)?'explicit real project roots, isolated application databases':'temporary fixture repositories',model:'installed SDK + loopback HTTP/SSE fixture; no real provider',requests:model.requests.length,screenshots:fs.readdirSync(shots).filter(n=>/\.png$/u.test(n))},null,2));await model.close();owner.close();personal.close();console.log('Evidence '+shots);console.log('Isolated data '+root);}
+}catch(error){console.error(error);if(p){await capture(p,path.join(shots,'failure.png')).catch(()=>{});console.log((await evaluate('document.body.innerText').catch(()=>'' )).slice(-5000));}throw error;}finally{if(app){fs.writeFileSync(path.join(shots,'electron.log'),app.log.join(''));await app.stop();}fs.writeFileSync(path.join(shots,'acceptance.json'),JSON.stringify({passed,checks,root,packaged:Boolean(options.executable),projects:Object.values(realRoots).some(Boolean)?'explicit real project roots, isolated application databases':'temporary fixture repositories',model:'installed SDK + loopback HTTP/SSE fixture; no real provider',requests:model.requests.length,screenshots:fs.readdirSync(shots).filter(n=>/\.png$/u.test(n))},null,2));await model.close();owner.close();personal.close();console.log('Evidence '+shots);console.log('Isolated data '+root);}

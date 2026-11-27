@@ -349,5 +349,6 @@
   "src/knowledge/recall-query.mjs",
   "tests/recall-query.test.mjs",
   "tests/fixtures/lesson-race-worker.mjs",
-  "tests/lesson-ingestion-concurrency.test.mjs"
+  "tests/lesson-ingestion-concurrency.test.mjs",
+  "src/knowledge/reference-version.mjs"
 ]

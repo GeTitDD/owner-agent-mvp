@@ -465,10 +465,10 @@
       note: '提升只生成候选；接受后才会写进知识库。'
     }));
     const references = memory ? (memory.items ?? []).map(item => item.kind === 'lesson'
-      ? ({ type: 'review', kind: 'lesson', lessonId: item.id, title: item.title,
-        rows: [['正文',item.content],['状态 / 范围',`${item.statusLabel} · ${item.reason}`],['命中',item.matchReason],['引用',`[${item.ref}]`]],
+      ? ({ type: 'review', kind: 'lesson', lessonId: item.id, title: item.title, expectedReferenceHash: item.referenceHash ?? '',
+        rows: [['正文',item.content],['适用条件',(item.applicability??[]).join('；')||'未记录，使用前需核对'],['例外 / 边界',(item.exceptions??[]).join('；')||'未记录，不能推断无例外'],['状态 / 范围',`${item.statusLabel} · ${item.reason}`],['命中',item.matchReason],['引用',`[${item.ref}]`],['引用版本 SHA-256',item.referenceHash||'旧记录未保存版本，无法核对']],
         actions: [{id:'promote',label:'审阅并沉淀'}],note:'只读经验参考；审阅正文和范围后才能确认为知识。' })
-      : ({type:'kv',title:item.title,rows:[['类型 / 状态',`知识 · ${item.statusLabel}`],['正文',item.content],['范围',item.reason],['命中',item.matchReason],['引用',`[${item.ref}]`],['证据',item.evidenceRefs.join('；')||'未提供']]})) : cards;
+      : ({type:'kv',title:item.title,rows:[['类型 / 状态',`知识 · ${item.statusLabel}`],['正文',item.content],['适用条件',(item.applicability??[]).join('；')||'未记录，使用前需核对'],['例外 / 边界',(item.exceptions??[]).join('；')||'未记录，不能推断无例外'],['范围',item.reason],['命中',item.matchReason],['引用',`[${item.ref}]`],['引用版本 SHA-256',item.referenceHash||'旧记录未保存版本，无法核对'],['证据',item.evidenceRefs.join('；')||'未提供']]})) : cards;
     const empty = !candidates.length && !references.length;
     const text = empty
       ? (keyword
@@ -1815,7 +1815,7 @@
         const rows = [];
         if (cites.length) rows.push(['引用', cites.slice(0, 6).join('、')]);
         if (missing.length) rows.push(['未找到', missing.slice(0, 6).join('、')]);
-        const refs=(result?.memory?.items??[]).map(item=>[`${item.kind==='knowledge'?'知识':'经验'} · ${item.statusLabel}`,`[${item.ref}] ${item.title}\n${item.reason} · ${item.matchReason}\n${item.content}\n证据：${item.evidenceRefs.join('；')||'未提供'}`]);
+        const refs=(result?.memory?.items??[]).map(item=>[`${item.kind==='knowledge'?'知识':'经验'} · ${item.statusLabel}`,`[${item.ref}] ${item.title}\n${item.reason} · ${item.matchReason}\n${item.content}\n适用条件：${(item.applicability??[]).join('；')||'未记录，使用前需核对'}\n例外 / 边界：${(item.exceptions??[]).join('；')||'未记录，不能推断无例外'}\n引用版本 SHA-256：${item.referenceHash||'旧记录未保存版本，无法核对'}\n证据：${item.evidenceRefs.join('；')||'未提供'}`]);
         const blocks=rows.length?[{type:'kv',title:'文件引用',rows}]:[];
         blocks.push(...skillUsageBlocks(result));
         blocks.push({type:'kv',title:'本轮经验引用（只读）',rows:refs.length?refs:[['说明',result?.memory?.reason||'本轮没有命中本地经验或知识；不能把通用回答当作已保存经验。']]});

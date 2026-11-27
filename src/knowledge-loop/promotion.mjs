@@ -9,6 +9,7 @@
 //   「3 条」按经验行数算（ADR-0007 的「同类经验 3 条」），不拿执行记录数兜底（P0-5）。
 // 本模块不联网、不调真实模型、不引入依赖；测试用 PersonalKnowledgeStore(':memory:')。
 import { lessonContent } from '../knowledge/lesson-content.mjs';
+import { memoryReferenceVersion } from '../knowledge/reference-version.mjs';
 import { flatText } from '../utils.mjs';
 import { lessonStatusOf } from '../lesson-status.mjs';
 import { CANDIDATE_CONTRACT, candidateToProposal } from './contracts.mjs';
@@ -97,7 +98,7 @@ const candidateFor = (personalStore, lessonId, status) => {
  *   已有待审候选时 created 为 false 并原样返回那条候选；已被接受过的不再重复提交。
  */
 export function promoteLessonToCandidate({
-  personalStore, lessonId, ownerStore, actor = 'local-user', note = '', playbook = 'edae', steps = []
+  personalStore, lessonId, ownerStore, actor = 'local-user', note = '', playbook = 'edae', steps = [], expectedReferenceHash = ''
 } = {}) {
   if (!personalStore || typeof personalStore.submitProposal !== 'function'
     || typeof personalStore.getLesson !== 'function') {
@@ -107,6 +108,9 @@ export function promoteLessonToCandidate({
   if (!id) throw new Error('lessonId is required');
   const lesson = personalStore.getLesson(id);
   if (!lesson) throw new Error('Lesson not found');
+  if (lesson.syncArchivedAt || statusOf(lesson) === 'superseded') throw new Error('经验已归档或被取代，请重新检索后审阅。');
+  const version = memoryReferenceVersion({ row: lesson, kind: 'lesson', ownerStore });
+  if (expectedReferenceHash && version.referenceHash !== expectedReferenceHash) throw new Error('经验在这张卡片生成后已变化，请重新检索后审阅。原卡片与输入保留。');
 
   const pending = candidateFor(personalStore, lesson.id, 'pending');
   if (pending) {
@@ -137,7 +141,7 @@ export function promoteLessonToCandidate({
     playbook,
     steps
   });
-  const meta = { ...mapped.meta, sourceLessonIds: [lesson.id], sourceLessonHash: lesson.payloadHash ?? null, sourceProjectId: lessonProjectId(lesson) };
+  const meta = { ...mapped.meta, sourceLessonIds: [lesson.id], sourceLessonHash: lesson.payloadHash ?? null, sourceLessonStatus: lesson.verificationStatus, sourceReferenceHash: version.referenceHash, sourceProjectId: lessonProjectId(lesson) };
   const proposal = personalStore.submitProposal({
     targetId: null,
     payload: mapped.payload,

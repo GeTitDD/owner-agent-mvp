@@ -1,5 +1,5 @@
 // 显式查询、普通聊天与关联资料共用同一只读入口；权限、状态、正文和引用不在视图各算一遍。
-import { lessonContent } from './lesson-content.mjs';
+import { memoryReferenceVersion } from './reference-version.mjs';
 import { decisionStatusOf } from '../memory/decision-status.mjs';
 const statusLabels={verified:'已验证',unverified:'待验证',inferred:'推断',needs_reverification:'需重新验证',disputed:'有争议',active:'生效中'};
 const stop=new Set(['这个','那个','我们','项目','经验','知识','之前','已经','怎么','如何','处理','是否','需要','请问','根据','帮我','告诉','相关','一下','什么','本轮','使用','提供','保存','接受']);
@@ -28,19 +28,20 @@ export function recallExperience({personalStore,ownerStore,projectId='',query=''
   if(!(owner&&owner===current?.id)&&!(shared&&domains.some(d=>rowDomains.includes(d)))&&!fromLink&&!sharedForLink)continue;
   const status=row.kind==='decision'?decisionStatusOf(row):row.verificationStatus;
   if(status==='superseded'||(row.kind==='decision'&&status!=='active')){excluded.superseded++;continue;}
-  const body=isLesson?lessonContent(row,{ownerStore}):clean(row.content);
+  const version=memoryReferenceVersion({row,kind,ownerStore});const body=version.content;
   const title=isLesson?row.phenomenon:row.title;
   const hay=[title,body,...(row.tags??[])].join(' ').toLowerCase();
   const matched=terms.filter(term=>hay.includes(term));
   const exact=!!q&&hay.includes(q);
   if(q&&!includeAll&&!exact&&!matched.length&&!fromLink&&!sharedForLink)continue;
-  const ref=isLesson?`lesson:${row.id}`:`knowledge:${row.id}@${row.revision}`;
   const same=owner===current?.id;const layer=shared?'domain':'project';
+  const {evidenceRefs,sourceRef,payloadHash,applicability,exceptions,unknowns,referenceHash}=version;
+  const ref=isLesson?`lesson:${row.id}@${referenceHash}`:`knowledge:${row.id}@${row.revision}`;
   visible.push({id:row.id,kind:isLesson?'lesson':'knowledge',revision:isLesson?null:row.revision,ref,title,content:body,
+   payloadHash,referenceHash,applicability,exceptions,unknowns,
    mechanism:isLesson?row.mechanism:'',countermeasure:isLesson?row.countermeasure:'',
    status,statusLabel:statusLabels[status]||'状态未知',scope:layer,projectId:owner||null,domains:rowDomains,
-   sourceRef:row.sourceRef||(isLesson?`record:${row.sourceRecordId}`:''),
-   evidenceRefs:[...new Set([...(row.evidenceRefs??[]),...(row.evidence??[]).map(e=>e.ref)])],
+   sourceRef,evidenceRefs,
    reason:fromLink&&!same?'显式关联项目的只读资料':shared?'与当前/关联项目领域一致':'当前项目记录',
    matchReason:exact?'完整关键词命中':matched.length?`命中：${matched.join('、')}`:'最近记录',
    score:(exact?100:0)+matched.length*5+((fromLink||sharedForLink)?20:0),updatedAt:row.updatedAt||row.createdAt||'',
@@ -56,7 +57,7 @@ export function recallExperience({personalStore,ownerStore,projectId='',query=''
  for(const item of rows){
   if(items.length>=cap)break;
   const refs=item.evidenceRefs.slice(0,8).join('；')||'未提供证据引用';
-  const part=`[${item.ref}] ${item.title}\n类型：${item.kind==='knowledge'?'知识':'经验（只读参考）'} · ${item.statusLabel}${item.status==='disputed'?'，有争议，不能作定论':''}\n范围：${item.scope==='domain'?`领域 ${item.domains.join('、')}`:`项目 ${item.projectId}`} · ${item.reason} · ${item.matchReason}\n正文：\n${item.content}\n来源：${item.sourceRef||'未记录'}\n证据：${refs}${item.evidenceRefs.length>8?'；另有证据引用未注入':''}\n`;
+  const part=`[${item.ref}] ${item.title}\n类型：${item.kind==='knowledge'?'知识':'经验（只读参考）'} · ${item.statusLabel}${item.status==='disputed'?'，有争议，不能作定论':''}\n范围：${item.scope==='domain'?`领域 ${item.domains.join('、')}`:`项目 ${item.projectId}`} · ${item.reason} · ${item.matchReason}\n正文：\n${item.content}\n适用条件：${item.applicability.join('；')||'未记录，使用前需核对'}\n例外 / 边界：${item.exceptions.join('；')||'未记录，不能推断无例外'}\n待核对：${item.unknowns.join('；')||'未记录'}\n引用版本 SHA-256：${item.referenceHash}\n来源：${item.sourceRef||'未记录'}\n证据：${refs}${item.evidenceRefs.length>8?'；另有证据引用未注入':''}\n`;
   if(text.length+part.length>maxChars){omitted.push({id:item.id,ref:item.ref,title:item.title,reason:'正文超出本轮引用容量，未截断后当成完整依据'});continue;}
   items.push(item);text+=(text?'\n':'')+part;
  }

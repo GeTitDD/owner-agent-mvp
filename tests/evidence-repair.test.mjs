@@ -127,3 +127,72 @@ test('工作台 HTTP 分别返回完成对话引用与任务 Usage，不将引�
     assert.deepEqual(await (await fetch(base+'/api/knowledge/chat-references?knowledgeId=other')).json(),[]);
   } finally {if(server)await server.close();db.close();fs.rmSync(root,{recursive:true,force:true});}
 });
+
+import { recallExperience } from '../src/knowledge/recall.mjs';
+const referenceOwner = { getProject: id => ({ id, primary_domain: 'software-engineering' }) };
+
+test('召回经验绑定实际提供载荷与引用版本，状态变化也产生不同版本依据', () => withStore(db => {
+  const saved = lesson(db, 'a', { recordId: 'idea:version-one', kind: 'idea' });
+  const recall = () => recallExperience({ personalStore: db, ownerStore: referenceOwner, projectId: 'a', query: '旧快照覆盖' });
+  const first = recall().items.find(item => item.id === saved.id);
+  assert.equal(first.payloadHash, saved.payloadHash);
+  assert.match(first.referenceHash, /^[a-f0-9]{64}$/u);
+  assert.equal(first.ref, `lesson:${saved.id}@${first.referenceHash}`);
+  db.db.prepare("UPDATE knowledge_lessons SET verification_status='disputed' WHERE id=?").run(saved.id);
+  const later = recall().items.find(item => item.id === saved.id);
+  assert.equal(later.payloadHash, first.payloadHash, '原始载荷未变');
+  assert.notEqual(later.referenceHash, first.referenceHash, '提供的状态变化不能沿用旧引用摘要');
+  assert.equal(first.status, 'inferred'); assert.equal(later.status, 'disputed');
+}));
+
+test('回答期间来源变化，完成回执仍保存当轮经验摘要而非当前经验版本', () => withStore(db => {
+  const saved = lesson(db, 'a', { recordId: 'idea:version-one', kind: 'idea' });
+  const recalled = recallExperience({ personalStore: db, ownerStore: referenceOwner, projectId: 'a', query: '旧快照覆盖' });
+  const provided = recalled.items.find(item => item.id === saved.id);
+  lesson(db, 'a', { recordId: 'idea:version-two', kind: 'idea' });
+  assert.notEqual(db.getLesson(saved.id).payloadHash, saved.payloadHash);
+  const result = recordCompletedChatReferences({ personalStore: db, memory: recalled, result: success, turnId: 'pinned-turn', sessionId: 's1', projectId: 'a' });
+  assert.equal(result.status, 'recorded');
+  const [receipt] = db.listChatReferences({ knowledgeId: saved.id, kind: 'lesson' });
+  assert.equal(receipt.payloadHash, saved.payloadHash);
+  assert.match(receipt.referenceHash, /^[a-f0-9]{64}$/u);
+  assert.equal(receipt.referenceHash, provided.referenceHash);
+  assert.deepEqual(db.listUsages({ knowledgeId: saved.id }), []); assert.deepEqual(db.listFeedback(), []);
+}));
+
+test('旧数据库引用升级保留未知版本，不从当前经验反填历史摘要', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'owner-reference-migration-'));
+  const file = path.join(root, 'knowledge.sqlite');
+  let db = new PersonalKnowledgeStore(file);
+  try {
+    db.db.exec('DROP TABLE knowledge_chat_references');
+    db.db.exec(`CREATE TABLE knowledge_chat_references (turn_id TEXT NOT NULL,session_id TEXT NOT NULL,project_id TEXT NOT NULL,context_hash TEXT NOT NULL,item_id TEXT NOT NULL,kind TEXT NOT NULL,revision INTEGER NOT NULL,created_at TEXT NOT NULL,PRIMARY KEY(turn_id,kind,item_id,revision))`);
+    db.db.prepare('INSERT INTO knowledge_chat_references VALUES(?,?,?,?,?,?,?,?)').run('legacy-turn','legacy-session','a','a'.repeat(64),'old-lesson','lesson',0,'2026-11-01T00:00:00Z');
+    db.close(); db = new PersonalKnowledgeStore(file);
+    const [receipt] = db.listChatReferences({ kind: 'lesson', knowledgeId: 'old-lesson' });
+    assert.equal(receipt.revision, null); assert.equal(receipt.payloadHash, null); assert.equal(receipt.referenceHash, null);
+    assert.equal(receipt.turnId, 'legacy-turn');
+  } finally { db.close(); fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+import { promoteLessonToCandidate } from '../src/knowledge-loop/promotion.mjs';
+test('旧经验卡片拒绝审阅已变化载荷，重新召回后可准备候选', () => withStore(db => {
+  const saved = lesson(db, 'a', { recordId: 'idea:review-one', kind: 'idea' });
+  const recall = () => recallExperience({ personalStore: db, ownerStore: referenceOwner, projectId: 'a', query: '旧快照覆盖' }).items.find(item => item.id === saved.id);
+  const first = recall(); lesson(db, 'a', { recordId: 'idea:review-two', kind: 'idea' });
+  assert.throws(() => promoteLessonToCandidate({ personalStore: db, ownerStore: referenceOwner, lessonId: saved.id, expectedReferenceHash: first.referenceHash }), /重新检索/u);
+  assert.equal(db.proposals().length, 0);
+  const current = recall();
+  const prepared = promoteLessonToCandidate({ personalStore: db, ownerStore: referenceOwner, lessonId: saved.id, expectedReferenceHash: current.referenceHash });
+  assert.equal(prepared.meta.sourceReferenceHash, current.referenceHash); assert.equal(db.proposals('pending').length, 1);
+}));
+
+test('正文不变但状态变化时，旧经验卡与已打开候选都拒绝继续确认', () => withStore(db => {
+  const saved = lesson(db, 'a', { recordId: 'idea:status-review', kind: 'idea' });
+  const provided = recallExperience({ personalStore: db, ownerStore: referenceOwner, projectId: 'a', query: '旧快照覆盖' }).items[0];
+  const prepared = promoteLessonToCandidate({ personalStore: db, ownerStore: referenceOwner, lessonId: saved.id, expectedReferenceHash: provided.referenceHash });
+  db.db.prepare("UPDATE knowledge_lessons SET verification_status='disputed' WHERE id=?").run(saved.id);
+  assert.throws(() => promoteLessonToCandidate({ personalStore: db, ownerStore: referenceOwner, lessonId: saved.id, expectedReferenceHash: provided.referenceHash }), /重新检索/u);
+  assert.throws(() => db.reviewProposal(prepared.proposal.id, { decision: 'approved' }), /状态.*变化/u);
+  assert.equal(db.proposal(prepared.proposal.id).status, 'pending'); assert.equal(db.list().length, 0);
+}));
