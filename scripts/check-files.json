@@ -328,5 +328,9 @@
   "tests/observation-reliability.test.mjs",
   "scripts/acceptance/observation-soak.mjs",
   "scripts/e2e/observer-packaged-smoke.mjs",
-  "scripts/e2e/observer-packaged-ui.mjs"
+  "scripts/e2e/observer-packaged-ui.mjs",
+  "src/development-threads.mjs",
+  "tests/development-threads.test.mjs",
+  "desktop/shell-development-threads.cjs",
+  "scripts/e2e/desktop-development-threads.mjs"
 ]

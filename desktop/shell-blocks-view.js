@@ -831,6 +831,11 @@
   };
 
   const RENDERERS = {
+    'development-threads': (model) => {
+      const node = el('section', 'block development-threads', '正在读取研发线程…');
+      node.dataset.developmentThreads = model.projectId;
+      return node;
+    },
     'chat-recovery': renderRecovery,
     card: renderCard,
     table: renderTable,

@@ -134,6 +134,8 @@ try {
   check('消息序号严格递增且无重复', seqs.every((seq, i) => !i || seq > seqs[i - 1]));
   check('加载后草稿仍在', await draft() === initialDraft);
   await shot('05-history-scroll-anchor');
+  const retainedCount = await count();
+  const retainedFirstSeq = (await sequences())[0];
 
   // 让旧会话分页请求迟到，验证切换后它不会覆盖另一会话。
   await atTop(); controls({ delayOlder: 2000 }); await click('#historyOlder');
@@ -145,7 +147,8 @@ try {
   check('迟到历史未污染新会话或重新显示分页', await count() === 1 && !(await text()).includes('工作记录') && await evaluate('document.querySelector("#historyNav").hidden'));
   await shot('06-stale-page-isolated');
   controls({ delayOlder: 0 }); await select(a);
-  check('返回长会话回到最新一页', await count() === 100 && (await text()).includes('（假回答）收到：最初的问题'));
+  check('返回长会话保留已展开窗口和原消息边界', await count() === retainedCount
+    && (await sequences())[0] === retainedFirstSeq && (await text()).includes('（假回答）收到：最初的问题'));
 
   await fill('@@');
   check('长会话可以进入引用消息的勾选模式', await waitFor(panel, `!document.querySelector('#atPanel').hidden&&!!document.querySelector('[data-at-method="prompt"]')`));
@@ -154,9 +157,10 @@ try {
   await click('#messages .msg:first-child .bubble');
   const selectedSeq = await evaluate('document.querySelector("#messages .msg[data-selected=true]").dataset.seq');
   await atTop(); await evaluate('document.querySelector("#historyOlder").focus()');
+  const beforeKeyboardPage = await count();
   await panel.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Enter', code: 'Enter', text: '\r', unmodifiedText: '\r', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
   await panel.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Enter', code: 'Enter', windowsVirtualKeyCode: 13, nativeVirtualKeyCode: 13 });
-  check('键盘也能加载更早消息', await waitFor(panel, 'document.querySelectorAll("#messages .msg").length===200'));
+  check('键盘也能加载更早消息', await waitFor(panel, `document.querySelectorAll("#messages .msg").length===${beforeKeyboardPage + 100}`));
   check('前插历史后仍选中原消息，索引没有错位', await evaluate(`[...document.querySelectorAll('#messages .msg[data-selected=true]')].map(e=>e.dataset.seq).join()===${JSON.stringify(selectedSeq)}&&document.querySelector('.at-prompt-count').textContent.includes('1')`));
   await panel.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', windowsVirtualKeyCode: 27 });
   await panel.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', windowsVirtualKeyCode: 27 });

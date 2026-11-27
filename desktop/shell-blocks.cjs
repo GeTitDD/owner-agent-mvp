@@ -438,6 +438,7 @@
 
   const NORMALIZERS = {
     'chat-recovery': (data) => recoveryApi.normalize(data),
+    'development-threads': (data) => ({ type: 'development-threads', projectId: str(data.projectId) }),
     card: normalizeCard,
     table: normalizeTable,
     kpi: normalizeKpi,

@@ -42,6 +42,8 @@ contextBridge.exposeInMainWorld('companion', Object.freeze({
     get: () => invoke('companion:sync-status-get'),
     attempt: () => invoke('companion:sync-attempt')
   }),
+  developmentThreads: Object.freeze(Object.fromEntries(['list','get','create','update','link','eligible','brief','source','resume','newSession']
+    .map(method => [method, (input) => invoke(`companion:development-threads-${method}`, input)]))),
   cardSessions: Object.freeze({
     reviewDraft: (input) => invoke('companion:review-draft', input),
     draft: (input) => invoke('companion:card-draft-get', input),

@@ -571,7 +571,7 @@
         locateBusy = false;
       }
       renderLocate();
-      void loadObservation({ force: true });
+      await loadObservation({ force: true });
     };
 
     /**
@@ -615,7 +615,7 @@
     };
 
     /** 范围变了：回到全局要读定位屏，项目下直接收起定位屏。 */
-    const applyScopeChange = () => {
+    const applyScopeChange = async () => {
       applySessionScope();
       // 上一行的标记回执不该跟着换项目继续挂着。
       locateReceipt = '';
@@ -623,7 +623,7 @@
       if (!viewProjectId) {
         // 定位屏在流的最上面：进全局先把它露出来，而不是停在最后一条消息上。
         ctx.ui.stream.resetScroll();
-        void loadLocate();
+        await loadLocate();
       }
     };
 
@@ -769,22 +769,26 @@
     let selecting = Promise.resolve();
     const selectSession = (id, { remember = true } = {}) => {
       selecting = selecting.catch(() => {}).then(async () => {
-        await ctx.ui.compose?.flushDraft?.();
-        const next = String(id ?? '');
-        currentId = sessions.some((item) => item.id === next) ? next : '';
-        const projectId = knownScope(projects, projectsApi.viewProjectIdOf(currentSession()));
-        await ctx.ui.compose?.restoreDraft?.({ id: currentId, projectId });
-        if (currentId && remember) {
-          try {
-            await store.touch({ id: currentId });
-          } catch {
-            // 记不住「上次选的哪条」不该挡住切换本身。
+        capsule.setAttribute('aria-busy', 'true');
+        try {
+          await ctx.ui.compose?.flushDraft?.();
+          const next = String(id ?? '');
+          currentId = sessions.some((item) => item.id === next) ? next : '';
+          const projectId = knownScope(projects, projectsApi.viewProjectIdOf(currentSession()));
+          await ctx.ui.compose?.restoreDraft?.({ id: currentId, projectId });
+          if (currentId && remember) {
+            try {
+              await store.touch({ id: currentId });
+            } catch {
+              // 记不住「上次选的哪条」不该挡住切换本身。
+            }
           }
-        }
-        await ctx.ui.stream.load();
-        ctx.ui.stream.render();
-        renderSessions();
-        applyScopeChange();
+          await ctx.ui.stream.load();
+          ctx.ui.stream.render();
+          renderSessions();
+          await applyScopeChange();
+          ctx.ui.stream.restoreReadingAfterScope?.();
+        } finally { capsule.setAttribute('aria-busy', 'false'); }
       });
       return selecting;
     };

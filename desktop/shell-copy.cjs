@@ -287,6 +287,7 @@
   };
 
   const RENDERERS = {
+    'development-threads': (model) => `研发线程入口（动态读取）· ${model.projectId || '全局'}。请在应用内打开 /线程 查看当前有来源的简报；本导出未复制来源正文。`,
     'chat-recovery': (model) => finish([`### ${model.title}`, '', model.note]),
     card: cardMarkdown,
     table: tableMarkdown,

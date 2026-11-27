@@ -114,6 +114,7 @@
    * 不把风险样本当成真实能力列出来；命令仍走普通消息的同一条执行路径。
    */
   const BUILTIN_COMMANDS = Object.freeze([
+    Object.freeze({ id: '线程', text: '/线程', description: '围绕目标关联会话，查看恢复简报并继续原工作线' }),
     Object.freeze({ id: '记灵感', text: '/记灵感', insert:'/记灵感 ', description: '写下一条灵感，补充内容后发送；保存在本机' }),
     Object.freeze({ id: '记忆同步', text: '/记忆同步', aliases:Object.freeze(['/同步','/sync']),description: '打开跨设备同步设置：先检查清单，确认后才传输' }),
     Object.freeze({ id: 'setup', text: '/setup', description: '探测本机：逐项判定，一次确认写盘' }),
@@ -151,6 +152,7 @@
     const publish = /^\/发布(?:\s+(确认))?$/u.exec(raw);
     if (publish) return { kind: 'publish', confirm: publish[1] === '确认' };
     if (raw === '/项目库') return { kind: 'library', confirm: false };
+    if (raw === '/线程') return { kind: 'developmentThreads', confirm: false };
     if (raw === '/变化') return { kind: 'since', confirm: false };
     if (['/记忆同步','/同步','/sync'].includes(raw)) return {kind:'memorySync',confirm:false};
     if (raw === '/监控') return { kind: 'monitor', confirm: false };
@@ -1548,7 +1550,10 @@
         await store.append({ id: sessionId, role: 'user', text: raw });
         let reply;
         try {
-          if (command.kind === 'monitor'||command.kind === 'memorySync') {
+          if (command.kind === 'developmentThreads') {
+            reply = { text: '研发线程：选择一条工作线恢复背景，或在项目内创建独立线程。',
+              blocks: [{ type: 'development-threads', projectId }] };
+          } else if (command.kind === 'monitor'||command.kind === 'memorySync') {
             const opened = ctx.ui.config?.openSection?.(command.kind==='monitor'?'watch':'sync') === true;
             reply = {
               text: opened

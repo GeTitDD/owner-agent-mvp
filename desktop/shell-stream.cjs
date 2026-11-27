@@ -84,6 +84,9 @@
     let historyError = '';
     let historyFailureDetail = '';
     let preserveOnRender = false;
+    const readingStates = new Map();
+    let restoredReading = null;
+    let scopeReading = null;
     const reviewing = new Set();
     const recovering = new Set();
     // 悬停态只记一个节点：最后被指到的那一个（块或消息）亮按钮，另一个立刻收起。
@@ -271,13 +274,22 @@
       preserveOnRender = false;
       // 用可见消息作锚，前插历史或更新卡片时保持阅读位置；不依赖新增内容的高度。
       const top = threadNode.getBoundingClientRect().top;
-      const anchor = preserveScroll ? [...messagesNode.children].find((node) => node.getBoundingClientRect().bottom > top) : null;
+      const viewportBottom = threadNode.getBoundingClientRect().bottom;
+      const anchor = preserveScroll ? [...messagesNode.children].find((node) => {
+        const bounds = node.getBoundingClientRect(); return bounds.bottom > top && bounds.top < viewportBottom;
+      }) : null;
       const anchorSeq = anchor?.dataset.seq;
       const offset = anchor ? anchor.getBoundingClientRect().top - top : 0;
       const oldScroll = threadNode.scrollTop;
       // 重画会换掉旧节点：悬停态跟着旧节点一起作废，避免按钮挂在不存在的块上。
       setCopyActive(null);
       messagesNode.replaceChildren(...messages.map(renderMessage));
+      for (const item of messagesNode.children) {
+        [...item.querySelectorAll('[data-development-threads]')].forEach((node, index) => {
+          ctx.ui.developmentThreads.mount(node, { projectId: node.dataset.developmentThreads,
+            key: `${loadedId}:${item.dataset.seq}:${index}` });
+        });
+      }
       renderHistory();
       // 重画会换掉旧节点：勾选态与选中标记要跟着新节点重新穿上。
       applySelection();
@@ -293,6 +305,10 @@
       if (preserveScroll) {
         const next = anchorSeq && messagesNode.querySelector(`[data-seq="${anchorSeq}"]`);
         threadNode.scrollTop = next ? oldScroll + next.getBoundingClientRect().top - top - offset : oldScroll;
+      } else if (restoredReading) {
+        const saved = restoredReading; restoredReading = null;
+        const restored = messagesNode.querySelector(`[data-seq="${saved.seq}"]`);
+        threadNode.scrollTop = restored ? restored.getBoundingClientRect().top - top + threadNode.scrollTop - saved.offset : saved.scroll;
       } else threadNode.scrollTop = threadNode.scrollHeight;
     };
 
@@ -301,7 +317,17 @@
       const id = currentId();
       const version = ++loadVersion;
       const sameSession = loadedId === id;
-      const firstSeq = sameSession ? messages[0]?.seq : null;
+      if (!sameSession && loadedId) {
+        const top = threadNode.getBoundingClientRect().top;
+        const viewportBottom = threadNode.getBoundingClientRect().bottom;
+        const anchor = [...messagesNode.children].find((node) => {
+          const bounds = node.getBoundingClientRect(); return bounds.bottom > top && bounds.top < viewportBottom;
+        });
+        readingStates.set(loadedId, { firstSeq: messages[0]?.seq, seq: anchor?.dataset.seq,
+          offset: anchor ? anchor.getBoundingClientRect().top - top : 0, scroll: threadNode.scrollTop });
+      }
+      const savedReading = !sameSession ? readingStates.get(id) : null;
+      const firstSeq = sameSession ? messages[0]?.seq : savedReading?.firstSeq;
       olderLoading = false;
       historyError = '';
       if (!id) {
@@ -312,14 +338,14 @@
         let detail = await store.get({ id, limit: historyPageSize });
         let rows = detail?.messages ?? [];
         // 已展开的历史继续留在流中；从最新快照向前补齐，也同步撤回和旧卡片的状态。
-        while (sameSession && firstSeq && detail?.page?.hasMore && rows[0]?.seq > firstSeq) {
+        while (firstSeq && detail?.page?.hasMore && rows[0]?.seq > firstSeq) {
           if (version !== loadVersion || currentId() !== id) return;
           const older = await store.get({ id, limit: historyPageSize, beforeSeq: detail.page.nextBeforeSeq });
           rows = [...older.messages, ...rows];
           detail = { ...detail, page: older.page };
         }
         if (version !== loadVersion || currentId() !== id) return;
-        if (sameSession && firstSeq) {
+        if ((sameSession || savedReading) && firstSeq) {
           const visible = rows.filter((row) => row.seq >= firstSeq);
           if (visible.length) {
             const trimmed = visible.length !== rows.length;
@@ -333,6 +359,8 @@
         messageCount = detail?.messageCount ?? messages.length;
       }
       preserveOnRender = sameSession && !pinnedToBottom();
+      restoredReading = savedReading || null;
+      scopeReading = savedReading || null;
       if (!sameSession) {
         exportPathNode.textContent = '';
         exportPathNode.hidden = true;
@@ -379,6 +407,8 @@
 
     /** 回到流的顶部：进全局模式时用，别停在最后一条消息上。 */
     const resetScroll = () => {
+      // 返回已读过的全局会话同样保留位置；首次进入时仍先露出定位屏。
+      if (readingStates.has(currentId())) return;
       threadNode.scrollTop = 0;
     };
 
@@ -1345,6 +1375,14 @@
       load,
       render: renderThread,
       resetScroll,
+      // 顶栏在流重画后切换定位屏显隐；按最终布局再校正一次，避免全局区高度挤走锚点。
+      restoreReadingAfterScope: () => {
+        const saved = scopeReading; scopeReading = null;
+        if (!saved) return;
+        const anchor = saved.seq && messagesNode.querySelector(`[data-seq="${saved.seq}"]`);
+        const top = threadNode.getBoundingClientRect().top;
+        threadNode.scrollTop = anchor ? anchor.getBoundingClientRect().top - top + threadNode.scrollTop - saved.offset : saved.scroll;
+      },
       // 定位打开的是一段内容：先露出本次回复开头，而不是一张长审核卡的最底部。
       revealLatestReply: () => {
         const lastUser = messages.findLastIndex((message) => message.role === 'user');

@@ -117,6 +117,7 @@
   ui.at = atApi.create(ctx);
   // #124：关联胶囊栏独立于 `@@` 面板：面板收起后胶囊仍留在输入框上方。
   ui.atProject = atProjectApi.create(ctx);
+  ui.developmentThreads = window.OwnerDevelopmentThreads.create(ctx);
   ui.stream = streamApi.create(ctx);
   // #125：指针胶囊与「关联会话」卡片共用一份状态；方法卡关闭后胶囊仍在，发送后清空。
   ui.sessionPoints = window.OwnerShellAtSession.create(ctx);

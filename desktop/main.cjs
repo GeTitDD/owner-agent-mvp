@@ -121,6 +121,7 @@ let decisionRetrievalModule = null;
 let decisionScanModule = null;
 let decisionScanStore = null;
 let chatSessionStore = null;
+let developmentThreadStore = null;
 // 对话的模型后端（只读 Pi 会话）：按需创建，换模型时释放，退出时释放。
 let chatModule = null;
 let chatService = null;
@@ -617,6 +618,13 @@ async function startServices() {
     console.error('chat session store unavailable:', error.message);
     chatSessionStore = null;
   }
+  try {
+    if (chatSessionStore) {
+      const { DevelopmentThreadStore } = await importEsm('../src/development-threads.mjs');
+      developmentThreadStore = new DevelopmentThreadStore({ db: store.db, chats: chatSessionStore,
+        observation: (id) => projectObserver?.status(id) ?? null });
+    }
+  } catch (error) { console.error('development thread store unavailable:', error.message); }
   // #89：项目库快照。表建在 owner 库上，复用同一条连接；不可用只影响库的发布，
   // 不阻塞其余功能，所以失败只记日志、退回「没有草稿/版本」的空快照状态。
   try {
@@ -3283,6 +3291,17 @@ const registeredProject = async (projectId, missingMessage = '新建会话要选
 const registerIpc = () => {
   const fromCompanion = (event) =>
     [pet?.webContents, panel?.webContents].filter(Boolean).includes(event.sender);
+
+  // 来源仍是会话与观察快照；每次消息打开及继续都在业务层重新核对线程归属。
+  for (const method of ['list', 'get', 'create', 'update', 'link', 'eligible', 'brief', 'source', 'resume', 'newSession']) {
+    ipcMain.handle(`companion:development-threads-${method}`, async (event, input) => {
+      if (!fromCompanion(event)) throw new Error('Unauthorized');
+      if (!developmentThreadStore) throw new Error('线程存储未就绪，请重启后重试；草稿已保留。');
+      if (method === 'get' || method === 'brief') return developmentThreadStore[method](String(input?.id ?? ''));
+      if (method === 'eligible') return developmentThreadStore.eligible(String(input?.projectId ?? ''));
+      return developmentThreadStore[method](input ?? {});
+    });
+  }
 
   ipcMain.handle('companion:snapshot', async (event, input) => {
     if (!fromCompanion(event)) throw new Error('Unauthorized');
