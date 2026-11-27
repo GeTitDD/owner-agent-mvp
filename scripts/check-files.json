@@ -347,5 +347,7 @@
   "tests/idea-extraction.test.mjs",
   "scripts/e2e/desktop-idea-extraction.mjs",
   "src/knowledge/recall-query.mjs",
-  "tests/recall-query.test.mjs"
+  "tests/recall-query.test.mjs",
+  "tests/fixtures/lesson-race-worker.mjs",
+  "tests/lesson-ingestion-concurrency.test.mjs"
 ]

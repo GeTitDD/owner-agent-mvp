@@ -199,6 +199,7 @@ export class PersonalKnowledgeStore {
     if (filename !== ':memory:') mkdirSync(path.dirname(filename),{recursive:true,mode:0o700});
     this.logger = logger ?? console;
     this.db = new DatabaseSync(filename);
+    this.db.exec('PRAGMA busy_timeout=5000');
     this.db.exec(`
       PRAGMA journal_mode=WAL;
       PRAGMA foreign_keys=ON;
@@ -857,55 +858,96 @@ export class PersonalKnowledgeStore {
   // ---- 三层沉淀：经验（Lesson）与证据 ----
   // 只在本类末尾追加，不改上面已有的方法与建表语句（后续票会继续在同一处追加）。
 
-  addLesson(lesson,{evidence=[]}={}) {
-    valid(lesson && typeof lesson === 'object' && !Array.isArray(lesson),'Lesson must be an object');
-    valid(Array.isArray(evidence),'Lesson evidence must be an array');
-    const id = typeof lesson.id === 'string' && lesson.id ? lesson.id : `lesson_${randomUUID().replaceAll('-','').slice(0,24)}`;
-    const projectId = safeText(lesson.projectId,90,'lesson project id',true);
-    const sourceRecordId = safeText(lesson.sourceRecordId,200,'lesson source record id',true);
-    const phenomenon = safeText(lesson.phenomenon,200,'lesson phenomenon',true);
-    const scopeLayer = lesson.scope?.layer ?? 'project';
-    valid(['project','domain'].includes(scopeLayer),'Invalid lesson scope layer');
-    const verificationStatus = lesson.verificationStatus ?? 'inferred';
-    // 新建时只允许「待验证 / 推断 / 争议」：已验证与已被取代只能由裁决或人工确认写出。
-    valid(CREATABLE_LESSON_STATUSES.includes(verificationStatus),'Invalid lesson verification status');
-    const evidenceRefs = Array.isArray(lesson.evidenceRefs) ? lesson.evidenceRefs : [];
-    // 追不到证据的结论只能算推断：没有证据行就不可能成为待验证。
-    valid(verificationStatus !== 'unverified' || evidenceRefs.length > 0,'Lesson evidence is required before it can be marked unverified');
-    // 去重键由 contracts.lessonDedupeKey 提供（规范化现象 + 作用域）；缺失时按同一公式回退。
-    const dedupeKey = safeText(
-      lesson.dedupeKey
-        ?? sha256(canonical({contract:'lesson/v1',phenomenon:phenomenon.toLowerCase(),layer:scopeLayer,projectId})),
-      128,'lesson dedupe key',true
-    );
-    const rows = evidence.map((item)=>{
-      valid(item && typeof item === 'object' && !Array.isArray(item),'Lesson evidence must be objects');
-      const ref = safeText(item.ref,500,'lesson evidence reference',true);
-      const excerpt = item.excerpt ?? '';
-      return {
-        id:`le_${randomUUID().replaceAll('-','').slice(0,24)}`,
-        recordId:safeText(item.recordId ?? sourceRecordId,200,'lesson evidence record id',true),
-        ref,
-        kind:safeText(item.kind ?? 'other',40,'lesson evidence kind',true),
-        excerpt:safeText(excerpt,2000,'lesson evidence excerpt'),
-        contentHash:safeText(item.contentHash ?? sha256(String(excerpt)),128,'lesson evidence hash',true)
-      };
-    });
-    valid(new Set(rows.map((row)=>row.ref)).size === rows.length,'Duplicate lesson evidence reference');
-    const stamp = now();
-    // 状态不进 payload（P0-2）：同一概念只存一列，写库时把调用方可能带来的状态字段剥掉。
-    const payload = { ...lessonPayloadBody(lesson),id,projectId,sourceRecordId,phenomenon,dedupeKey,createdAt:lesson.createdAt ?? stamp };
-    const body = canonical(payload);
-    this.db.exec('BEGIN IMMEDIATE');
+  // 模型请求不在锁内；只有同步的来源核对和经验读改写共享这条事务边界。
+  #lessonWriteDepth = 0;
+  #repeatedLessonResults = new WeakSet();
+  #withLessonWrite(write) {
+    const depth = this.#lessonWriteDepth;
+    const savepoint = `lesson_write_${depth}`;
+    this.db.exec(depth ? `SAVEPOINT ${savepoint}` : 'BEGIN IMMEDIATE');
+    this.#lessonWriteDepth = depth + 1;
     try {
+      const result = write();
+      valid(!result || typeof result.then !== 'function', 'Lesson writes must be synchronous');
+      this.db.exec(depth ? `RELEASE SAVEPOINT ${savepoint}` : 'COMMIT');
+      return result;
+    } catch (error) {
+      if (depth) { this.db.exec(`ROLLBACK TO SAVEPOINT ${savepoint}`); this.db.exec(`RELEASE SAVEPOINT ${savepoint}`); }
+      else this.db.exec('ROLLBACK');
+      throw error;
+    } finally { this.#lessonWriteDepth = depth; }
+  }
+
+  // 完整来源集合不限于首条 source_record_id，也包括合并记录、证据和方法收据。
+  #lessonForSource(lesson) {
+    const project = safeText(lesson.projectId, 90, 'lesson project id', true);
+    const source = safeText(lesson.sourceRecordId, 200, 'lesson source record id', true);
+    const scope = this.lessonScopeKey(lesson);
+    const rows = this.db.prepare('SELECT id,payload FROM knowledge_lessons WHERE project_id=? ORDER BY created_at,id').all(project);
+    const evidenceHasSource = this.db.prepare('SELECT 1 FROM knowledge_lesson_evidence WHERE lesson_id=? AND record_id=? LIMIT 1');
+    for (const row of rows) {
+      const payload = JSON.parse(row.payload);
+      if (this.lessonScopeKey(payload) !== scope) continue;
+      const records = new Set([payload.sourceRecordId, ...(Array.isArray(payload.recordIds) ? payload.recordIds : []),
+        ...(Array.isArray(payload.extractions) ? payload.extractions.filter(item => item.projectId === project).map(item => item.sourceRecordId) : [])]);
+      if (records.has(source) || evidenceHasSource.get(row.id, source)) return this.getLesson(row.id);
+    }
+    return null;
+  }
+  #repeatLessonResult(lesson) { this.#repeatedLessonResults.add(lesson); return lesson; }
+  // 仅为本次返回对象提供宿主判定，不把临时标记写进经验正文或同步载荷。
+  isRepeatedSourceResult(lesson) { return Boolean(lesson && this.#repeatedLessonResults.has(lesson)); }
+
+  addLesson(lesson,{evidence=[]}={}) {
+    return this.#withLessonWrite(() => {
+      valid(lesson && typeof lesson === 'object' && !Array.isArray(lesson),'Lesson must be an object');
+      valid(Array.isArray(evidence),'Lesson evidence must be an array');
+      const id = typeof lesson.id === 'string' && lesson.id ? lesson.id : `lesson_${randomUUID().replaceAll('-','').slice(0,24)}`;
+      const projectId = safeText(lesson.projectId,90,'lesson project id',true);
+      const sourceRecordId = safeText(lesson.sourceRecordId,200,'lesson source record id',true);
+      const phenomenon = safeText(lesson.phenomenon,200,'lesson phenomenon',true);
+      const scopeLayer = lesson.scope?.layer ?? 'project';
+      valid(['project','domain'].includes(scopeLayer),'Invalid lesson scope layer');
+      const verificationStatus = lesson.verificationStatus ?? 'inferred';
+      // 新建时只允许「待验证 / 推断 / 争议」：已验证与已被取代只能由裁决或人工确认写出。
+      valid(CREATABLE_LESSON_STATUSES.includes(verificationStatus),'Invalid lesson verification status');
+      const evidenceRefs = Array.isArray(lesson.evidenceRefs) ? lesson.evidenceRefs : [];
+      // 追不到证据的结论只能算推断：没有证据行就不可能成为待验证。
+      valid(verificationStatus !== 'unverified' || evidenceRefs.length > 0,'Lesson evidence is required before it can be marked unverified');
+      // 去重键由 contracts.lessonDedupeKey 提供（规范化现象 + 作用域）；缺失时按同一公式回退。
+      const dedupeKey = safeText(
+        lesson.dedupeKey
+          ?? sha256(canonical({contract:'lesson/v1',phenomenon:phenomenon.toLowerCase(),layer:scopeLayer,projectId})),
+        128,'lesson dedupe key',true
+      );
+      const rows = evidence.map((item)=>{
+        valid(item && typeof item === 'object' && !Array.isArray(item),'Lesson evidence must be objects');
+        const ref = safeText(item.ref,500,'lesson evidence reference',true);
+        const excerpt = item.excerpt ?? '';
+        return {
+          id:`le_${randomUUID().replaceAll('-','').slice(0,24)}`,
+          recordId:safeText(item.recordId ?? sourceRecordId,200,'lesson evidence record id',true),
+          ref,
+          kind:safeText(item.kind ?? 'other',40,'lesson evidence kind',true),
+          excerpt:safeText(excerpt,2000,'lesson evidence excerpt'),
+          contentHash:safeText(item.contentHash ?? sha256(String(excerpt)),128,'lesson evidence hash',true)
+        };
+      });
+      valid(new Set(rows.map((row)=>row.ref)).size === rows.length,'Duplicate lesson evidence reference');
+      const priorSource = this.#lessonForSource(lesson);
+      if (priorSource) return this.#repeatLessonResult(priorSource);
+      const stamp = now();
+      // 状态不进 payload（P0-2）：同一概念只存一列，写库时把调用方可能带来的状态字段剥掉。
+      const payload = { ...lessonPayloadBody(lesson),id,projectId,sourceRecordId,phenomenon,dedupeKey,createdAt:lesson.createdAt ?? stamp };
+      const body = canonical(payload);
       this.db.prepare(`INSERT INTO knowledge_lessons(id,project_id,source_record_id,phenomenon,scope_layer,verification_status,dedupe_key,created_at,payload,payload_hash)
         VALUES(?,?,?,?,?,?,?,?,?,?)`).run(id,projectId,sourceRecordId,phenomenon,scopeLayer,verificationStatus,dedupeKey,stamp,body,sha256(body));
       const insert = this.db.prepare(`INSERT INTO knowledge_lesson_evidence(id,lesson_id,record_id,ref,kind,excerpt,content_hash,created_at)
         VALUES(?,?,?,?,?,?,?,?)`);
       for(const row of rows) insert.run(row.id,id,row.recordId,row.ref,row.kind,row.excerpt,row.contentHash,stamp);
-      this.db.exec('COMMIT');
-    } catch(error) { this.db.exec('ROLLBACK'); throw error; }
-    return this.getLesson(id);
+
+      return this.getLesson(id);
+    });
   }
   getLesson(id) {
     const row = this.db.prepare('SELECT * FROM knowledge_lessons WHERE id=?').get(id);
@@ -951,7 +993,19 @@ export class PersonalKnowledgeStore {
   // 比较用的是提炼时产出的规范化现象短句（contracts.lessonDedupeKey），不是整段文本。
 
   /** 按去重键找已有经验：键 = 规范化现象 + 作用域层 + 项目，由 contracts.lessonDedupeKey 产出。 */
-  lessonByDedupe(dedupeKey) {
+  lessonByDedupe(dedupeKey, { scopeLesson = null } = {}) {
+    // 旧去重键保持兼容；写入时另外核对完整作用域，不能误用另一个领域集合的第一行。
+    if (scopeLesson) {
+      const wantedScope = this.lessonScopeKey(scopeLesson);
+      const candidates = this.db.prepare('SELECT id FROM knowledge_lessons WHERE dedupe_key=? AND sync_archived_at IS NULL ORDER BY created_at,id')
+        .all(safeText(dedupeKey, 128, 'lesson dedupe key', true));
+      for (const row of candidates) {
+        const lesson = this.getLesson(row.id);
+        if (this.lessonScopeKey(lesson) === wantedScope) return lesson;
+      }
+      return null;
+    }
+
     const key = safeText(dedupeKey,128,'lesson dedupe key',true);
     const row = this.db.prepare('SELECT id FROM knowledge_lessons WHERE dedupe_key=? AND sync_archived_at IS NULL ORDER BY created_at,id LIMIT 1').get(key);
     return row ? this.getLesson(row.id) : null;
@@ -967,23 +1021,32 @@ export class PersonalKnowledgeStore {
    * 「已知同一作用域、只要把证据写进去」的调用方与测试。返回值带 support。
    */
   recordLesson(lesson, { evidence = [] } = {}) {
-    valid(lesson && typeof lesson === 'object' && !Array.isArray(lesson),'Lesson must be an object');
-    valid(Array.isArray(evidence),'Lesson evidence must be an array');
-    const projectId = safeText(lesson.projectId,90,'lesson project id',true);
-    const phenomenon = safeText(lesson.phenomenon,200,'lesson phenomenon',true);
-    const scopeLayer = lesson.scope?.layer ?? 'project';
-    valid(['project','domain'].includes(scopeLayer),'Invalid lesson scope layer');
-    // 去重键沿用 contracts.lessonDedupeKey 的公式（规范化现象 + 作用域层 + 项目），这里不另造一套。
-    const dedupeKey = safeText(
-      lesson.dedupeKey
-        ?? sha256(canonical({contract:'lesson/v1',phenomenon:phenomenon.toLowerCase(),layer:scopeLayer,projectId})),
-      128,'lesson dedupe key',true
-    );
-    const existing = this.lessonByDedupe(dedupeKey);
-    const stored = existing
-      ? this.appendLessonEvidence(existing.id, lesson, evidence)
-      : this.addLesson({ ...lesson, dedupeKey }, { evidence });
-    return { ...stored, support: this.lessonSupport(stored.id) };
+    return this.#withLessonWrite(() => {
+      valid(lesson && typeof lesson === 'object' && !Array.isArray(lesson),'Lesson must be an object');
+      valid(Array.isArray(evidence),'Lesson evidence must be an array');
+      const projectId = safeText(lesson.projectId,90,'lesson project id',true);
+      const phenomenon = safeText(lesson.phenomenon,200,'lesson phenomenon',true);
+      const scopeLayer = lesson.scope?.layer ?? 'project';
+      valid(['project','domain'].includes(scopeLayer),'Invalid lesson scope layer');
+      // 去重键沿用 contracts.lessonDedupeKey 的公式（规范化现象 + 作用域层 + 项目），这里不另造一套。
+      const dedupeKey = safeText(
+        lesson.dedupeKey
+          ?? sha256(canonical({contract:'lesson/v1',phenomenon:phenomenon.toLowerCase(),layer:scopeLayer,projectId})),
+        128,'lesson dedupe key',true
+      );
+      const priorSource = this.#lessonForSource(lesson);
+      if (priorSource) {
+        const same = this.lessonConflictText(priorSource.phenomenon) === this.lessonConflictText(phenomenon)
+          && this.lessonConflictText(priorSource.countermeasure) === this.lessonConflictText(lesson.countermeasure);
+        const stored = same ? this.appendLessonEvidence(priorSource.id, lesson, evidence) : priorSource;
+        return this.#repeatLessonResult({ ...stored, support: this.lessonSupport(stored.id) });
+      }
+      const existing = this.lessonByDedupe(dedupeKey, { scopeLesson: lesson });
+      const stored = existing
+        ? this.appendLessonEvidence(existing.id, lesson, evidence)
+        : this.addLesson({ ...lesson, dedupeKey }, { evidence });
+      return { ...stored, support: this.lessonSupport(stored.id) };
+    });
   }
 
   /**
@@ -991,14 +1054,13 @@ export class PersonalKnowledgeStore {
    * 计数按证据表重算而不是逐次累加，所以重复提交不会把数字抬高。
    */
   appendLessonEvidence(lessonId, lesson, evidence = []) {
-    const id = safeText(lessonId,90,'lesson id',true);
-    const sourceRecordId = safeText(lesson?.sourceRecordId,200,'lesson source record id',true);
-    valid(Array.isArray(evidence),'Lesson evidence must be an array');
-    const stamp = now();
-    const insert = this.db.prepare(`INSERT OR IGNORE INTO knowledge_lesson_evidence(id,lesson_id,record_id,ref,kind,excerpt,content_hash,created_at)
-      VALUES(?,?,?,?,?,?,?,?)`);
-    this.db.exec('BEGIN IMMEDIATE');
-    try {
+    return this.#withLessonWrite(() => {
+      const id = safeText(lessonId,90,'lesson id',true);
+      const sourceRecordId = safeText(lesson?.sourceRecordId,200,'lesson source record id',true);
+      valid(Array.isArray(evidence),'Lesson evidence must be an array');
+      const stamp = now();
+      const insert = this.db.prepare(`INSERT OR IGNORE INTO knowledge_lesson_evidence(id,lesson_id,record_id,ref,kind,excerpt,content_hash,created_at)
+        VALUES(?,?,?,?,?,?,?,?)`);
       // 锁定后才读原文：另一个进程已经追加的证据与方法收据不能被旧快照覆盖。
       const row = this.db.prepare('SELECT project_id,payload,verification_status,sync_archived_at FROM knowledge_lessons WHERE id=?').get(id);
       valid(Boolean(row),'Lesson not found');
@@ -1058,9 +1120,9 @@ export class PersonalKnowledgeStore {
       const body = canonical(next);
       this.db.prepare('UPDATE knowledge_lessons SET payload=?,payload_hash=?,verification_status=? WHERE id=?')
         .run(body,sha256(body),verificationStatus,id);
-      this.db.exec('COMMIT');
-    } catch(error) { this.db.exec('ROLLBACK'); throw error; }
-    return this.getLesson(id);
+
+      return this.getLesson(id);
+    });
   }
 
   /** 追溯这条经验的来源记录数；包含灵感来源，不作为独立执行复现的计数。 */
@@ -1188,11 +1250,10 @@ export class PersonalKnowledgeStore {
    * 每个项目自己的记录 ID 从该行证据表推出（按项目聚合、去重），不把别的项目的证据复制过来。
    */
   syncLessonReproduction(phenomenon, { layer = 'project' } = {}) {
-    const peers = this.lessonsByPhenomenon(phenomenon, { layer });
-    if (!peers.length) return [];
-    const write = this.db.prepare('UPDATE knowledge_lessons SET payload=?,payload_hash=? WHERE id=?');
-    this.db.exec('BEGIN IMMEDIATE');
-    try {
+    return this.#withLessonWrite(() => {
+      const peers = this.lessonsByPhenomenon(phenomenon, { layer });
+      if (!peers.length) return [];
+      const write = this.db.prepare('UPDATE knowledge_lessons SET payload=?,payload_hash=? WHERE id=?');
       for(const peer of peers) {
         let payload = {};
         try { payload = JSON.parse(this.db.prepare('SELECT payload,sync_archived_at FROM knowledge_lessons WHERE id=?').get(peer.id)?.payload ?? '{}') ?? {}; } catch { payload = {}; }
@@ -1204,9 +1265,9 @@ export class PersonalKnowledgeStore {
         const body = canonical(next);
         write.run(body,sha256(body),peer.id);
       }
-      this.db.exec('COMMIT');
-    } catch(error) { this.db.exec('ROLLBACK'); throw error; }
-    return peers.map((peer)=>this.getLesson(peer.id));
+
+      return peers.map((peer)=>this.getLesson(peer.id));
+    });
   }
 
   /**
@@ -1441,31 +1502,30 @@ export class PersonalKnowledgeStore {
    * 「争议前是什么状态」，把两条原样留着等人裁决。
    */
   markLessonsDisputed(lessonIds, { reason = '', actor = 'user' } = {}) {
-    valid(Array.isArray(lessonIds) && lessonIds.length >= 1 && lessonIds.length <= 20,
-      'Lesson ids must be an array of 1 to 20 ids');
-    const ids = [...new Set(lessonIds.map((id)=>safeText(id,90,'lesson id',true)))];
-    const rows = ids.map((id)=>{
-      const row = this.db.prepare('SELECT payload,verification_status,sync_archived_at FROM knowledge_lessons WHERE id=?').get(id);
-      valid(Boolean(row),'Lesson not found');
-    valid(!row.sync_archived_at,'这条经验已归档，请先恢复后再修改。');
-      let payload = {};
-      try { payload = JSON.parse(row.payload) ?? {}; } catch { payload = {}; }
-      return { id, payload, status: row.verification_status ?? 'inferred' };
-    });
-    valid(rows.length >= 2,'A dispute needs at least two lessons');
-    const scopeKey = this.lessonScopeKey(rows[0].payload);
-    const phenomenon = this.lessonConflictText(rows[0].payload.phenomenon);
-    for(const row of rows) {
-      valid(this.lessonScopeKey(row.payload) === scopeKey,'Disputed lessons must share one scope');
-      valid(this.lessonConflictText(row.payload.phenomenon) === phenomenon,'Disputed lessons must share one phenomenon');
-    }
-    valid(new Set(rows.map((row)=>this.lessonConflictText(row.payload.countermeasure))).size > 1,
-      'Disputed lessons must differ in countermeasure');
-    const stamp = now();
-    const text = reason ? safeText(reason,500,'dispute reason') : '同一现象、同一作用域出现不同对策';
-    const who = safeText(String(actor ?? 'user'),90,'dispute actor',true);
-    this.db.exec('BEGIN IMMEDIATE');
-    try {
+    return this.#withLessonWrite(() => {
+      valid(Array.isArray(lessonIds) && lessonIds.length >= 1 && lessonIds.length <= 20,
+        'Lesson ids must be an array of 1 to 20 ids');
+      const ids = [...new Set(lessonIds.map((id)=>safeText(id,90,'lesson id',true)))];
+      const rows = ids.map((id)=>{
+        const row = this.db.prepare('SELECT payload,verification_status,sync_archived_at FROM knowledge_lessons WHERE id=?').get(id);
+        valid(Boolean(row),'Lesson not found');
+      valid(!row.sync_archived_at,'这条经验已归档，请先恢复后再修改。');
+        let payload = {};
+        try { payload = JSON.parse(row.payload) ?? {}; } catch { payload = {}; }
+        return { id, payload, status: row.verification_status ?? 'inferred' };
+      });
+      valid(rows.length >= 2,'A dispute needs at least two lessons');
+      const scopeKey = this.lessonScopeKey(rows[0].payload);
+      const phenomenon = this.lessonConflictText(rows[0].payload.phenomenon);
+      for(const row of rows) {
+        valid(this.lessonScopeKey(row.payload) === scopeKey,'Disputed lessons must share one scope');
+        valid(this.lessonConflictText(row.payload.phenomenon) === phenomenon,'Disputed lessons must share one phenomenon');
+      }
+      valid(new Set(rows.map((row)=>this.lessonConflictText(row.payload.countermeasure))).size > 1,
+        'Disputed lessons must differ in countermeasure');
+      const stamp = now();
+      const text = reason ? safeText(reason,500,'dispute reason') : '同一现象、同一作用域出现不同对策';
+      const who = safeText(String(actor ?? 'user'),90,'dispute actor',true);
       for(const row of rows) {
         const previous = row.payload.dispute && typeof row.payload.dispute === 'object' ? row.payload.dispute : {};
         const next = lessonPayloadBody({
@@ -1483,9 +1543,9 @@ export class PersonalKnowledgeStore {
         this.db.prepare('UPDATE knowledge_lessons SET payload=?,payload_hash=?,verification_status=? WHERE id=?')
           .run(body,sha256(body),'disputed',row.id);
       }
-      this.db.exec('COMMIT');
-    } catch(error) { this.db.exec('ROLLBACK'); throw error; }
-    return ids.map((id)=>this.getLesson(id));
+
+      return ids.map((id)=>this.getLesson(id));
+    });
   }
 
   /**
@@ -1563,57 +1623,68 @@ export class PersonalKnowledgeStore {
    * - 没有同现象同作用域的经验：照旧新建。
    */
   recordLessonOrDispute(lesson, { evidence = [] } = {}) {
-    valid(lesson && typeof lesson === 'object' && !Array.isArray(lesson),'Lesson must be an object');
-    valid(Array.isArray(evidence),'Lesson evidence must be an array');
-    const projectId = safeText(lesson.projectId,90,'lesson project id',true);
-    const phenomenon = safeText(lesson.phenomenon,200,'lesson phenomenon',true);
-    const layer = lesson.scope?.layer ?? 'project';
-    valid(['project','domain'].includes(layer),'Invalid lesson scope layer');
-    const candidate = {
-      ...lesson,
-      projectId,
-      phenomenon,
-      scope:{
-        layer,
-        projectId:layer === 'domain' ? null : (lesson.scope?.projectId ?? projectId),
-        domainIds:Array.isArray(lesson.scope?.domainIds) ? [...lesson.scope.domainIds] : []
+    return this.#withLessonWrite(() => {
+      valid(lesson && typeof lesson === 'object' && !Array.isArray(lesson),'Lesson must be an object');
+      valid(Array.isArray(evidence),'Lesson evidence must be an array');
+      const projectId = safeText(lesson.projectId,90,'lesson project id',true);
+      const phenomenon = safeText(lesson.phenomenon,200,'lesson phenomenon',true);
+      const layer = lesson.scope?.layer ?? 'project';
+      valid(['project','domain'].includes(layer),'Invalid lesson scope layer');
+      const candidate = {
+        ...lesson,
+        projectId,
+        phenomenon,
+        scope:{
+          layer,
+          projectId:layer === 'domain' ? null : (lesson.scope?.projectId ?? projectId),
+          domainIds:Array.isArray(lesson.scope?.domainIds) ? [...lesson.scope.domainIds] : []
+        }
+      };
+      const priorSource = this.#lessonForSource(candidate);
+      if (priorSource) {
+        const same = this.lessonConflictText(priorSource.phenomenon) === this.lessonConflictText(phenomenon)
+          && this.lessonConflictText(priorSource.countermeasure) === this.lessonConflictText(lesson.countermeasure);
+        if (!same) return this.#repeatLessonResult({ ...priorSource, support: this.lessonSupport(priorSource.id) });
+        const stored = this.appendLessonEvidence(priorSource.id, candidate, evidence);
+        const synced = this.syncLessonReproduction(priorSource.phenomenon).find(item => item.id === stored.id) ?? stored;
+        return this.#repeatLessonResult({ ...synced, support: this.lessonSupport(synced.id) });
       }
-    };
-    // 同级 = 同一现象 + 同一作用域（层 + 项目 / 域集合）；跨项目复现交给 syncLessonReproduction。
-    const scopeKey = this.lessonScopeKey(candidate);
-    const phenomenonKey = this.lessonConflictText(phenomenon);
-    const peers = this.listLessons({ limit:1000 }).filter((item)=>
-      this.lessonStatusOf(item) !== 'superseded'
-      && this.lessonScopeKey(item) === scopeKey
-      && this.lessonConflictText(item.phenomenon) === phenomenonKey);
-    const sameCountermeasure = peers.filter((item)=>
-      this.lessonConflictText(item.countermeasure) === this.lessonConflictText(lesson.countermeasure));
-    // 已有同对策的经验：先把证据并进去；同级若已有别的对策，整个作用域标争议。
-    if(sameCountermeasure.length) {
-      const stored = this.appendLessonEvidence(sameCountermeasure[0].id, lesson, evidence);
-      const contested = new Set(peers.map((item)=>this.lessonConflictText(item.countermeasure)));
-      if(peers.length > 1 && contested.size > 1) {
-        this.markLessonsDisputed(peers.map((item)=>item.id),
-          { reason:'同一现象、同一作用域出现不同对策', actor:'system' });
+      // 同级 = 同一现象 + 同一作用域（层 + 项目 / 域集合）；跨项目复现交给 syncLessonReproduction。
+      const scopeKey = this.lessonScopeKey(candidate);
+      const phenomenonKey = this.lessonConflictText(phenomenon);
+      const peers = this.listLessons({ limit:1000 }).filter((item)=>
+        this.lessonStatusOf(item) !== 'superseded'
+        && this.lessonScopeKey(item) === scopeKey
+        && this.lessonConflictText(item.phenomenon) === phenomenonKey);
+      const sameCountermeasure = peers.filter((item)=>
+        this.lessonConflictText(item.countermeasure) === this.lessonConflictText(lesson.countermeasure));
+      // 已有同对策的经验：先把证据并进去；同级若已有别的对策，整个作用域标争议。
+      if(sameCountermeasure.length) {
+        const stored = this.appendLessonEvidence(sameCountermeasure[0].id, lesson, evidence);
+        const contested = new Set(peers.map((item)=>this.lessonConflictText(item.countermeasure)));
+        if(peers.length > 1 && contested.size > 1) {
+          this.markLessonsDisputed(peers.map((item)=>item.id),
+            { reason:'同一现象、同一作用域出现不同对策', actor:'system' });
+        }
+        const synced = this.syncLessonReproduction(phenomenon)
+          .find((item)=>item.id === stored.id) ?? stored;
+        return { ...synced, support:this.lessonSupport(synced.id) };
       }
-      const synced = this.syncLessonReproduction(phenomenon)
-        .find((item)=>item.id === stored.id) ?? stored;
-      return { ...synced, support:this.lessonSupport(synced.id) };
-    }
-    // 没有同级经验：按项目新建（或命中本项目的去重键后追加证据），再同步跨项目复现台账。
-    if(peers.length === 0) {
-      const stored = this.recordLesson(lesson, { evidence });
-      const synced = this.syncLessonReproduction(phenomenon)
-        .find((item)=>item.id === stored.id) ?? stored;
-      return { ...synced, support:this.lessonSupport(synced.id) };
-    }
-    // 同级出现新对策：另起一行、双方标争议，不自动覆盖、不自动合并。
-    const stored = this.addLesson(candidate, { evidence });
-    this.syncLessonReproduction(phenomenon);
-    this.markLessonsDisputed([...peers.map((item)=>item.id), stored.id],
-      { reason:'同一现象、同一作用域出现不同对策', actor:'system' });
-    const merged = this.getLesson(stored.id);
-    return { ...merged, support:this.lessonSupport(merged.id) };
+      // 没有同级经验：按项目新建（或命中本项目的去重键后追加证据），再同步跨项目复现台账。
+      if(peers.length === 0) {
+        const stored = this.recordLesson(lesson, { evidence });
+        const synced = this.syncLessonReproduction(phenomenon)
+          .find((item)=>item.id === stored.id) ?? stored;
+        return { ...synced, support:this.lessonSupport(synced.id) };
+      }
+      // 同级出现新对策：另起一行、双方标争议，不自动覆盖、不自动合并。
+      const stored = this.addLesson(candidate, { evidence });
+      this.syncLessonReproduction(phenomenon);
+      this.markLessonsDisputed([...peers.map((item)=>item.id), stored.id],
+        { reason:'同一现象、同一作用域出现不同对策', actor:'system' });
+      const merged = this.getLesson(stored.id);
+      return { ...merged, support:this.lessonSupport(merged.id) };
+    });
   }
 
   /**

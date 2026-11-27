@@ -105,9 +105,10 @@ test('经验的状态或证据在预览后变化，也会阻止覆盖；不只�
 });
 
 test('完整同步枚举不受知识 2000 条与经验 1000 条的界面上限截断', () => {
+
   const a=store();try{
     for(let i=0;i<2005;i+=1)a.create(note({title:`知识 ${i}`}));
-    for(let i=0;i<1005;i+=1)a.addLesson(lesson({phenomenon:`经验 ${i}`}));
+    for(let i=0;i<1005;i+=1)a.addLesson(lesson({sourceRecordId:`sync-capacity:${i}`,phenomenon:`经验 ${i}`}));
     assert.equal(a.list({limit:99999}).length,2000);assert.equal(a.listLessons({limit:99999}).length,1000);
     const records=a.syncRecords();assert.equal(records.filter(r=>r.kind==='knowledge').length,2005);assert.equal(records.filter(r=>r.kind==='lesson').length,1005);
   }finally{a.close();}

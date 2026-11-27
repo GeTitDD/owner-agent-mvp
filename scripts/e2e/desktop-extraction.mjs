@@ -5,6 +5,8 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 import { OwnerStore } from '../../src/owner-store.mjs';
 import { PersonalKnowledgeStore } from '../../src/personal-store.mjs';
+import { normalizeLesson } from '../../src/knowledge-loop/contracts.mjs';
+import { listExecutionRecords } from '../../src/knowledge-loop/execution-records.mjs';
 import { ChatSessionStore } from '../../src/chat-sessions.mjs';
 import { createPassingProject } from '../knowledge-loop/fixtures.mjs';
 import { startApp, waitFor, capture, consoleErrors } from './lib/cdp.mjs';
@@ -16,7 +18,7 @@ const userData = path.join(root, 'data'); fs.mkdirSync(userData);
 const ownerDb = path.join(root, 'owner.sqlite'), knowledgeDb = path.join(root, 'knowledge.sqlite');
 const owner = new OwnerStore(ownerDb), personal = new PersonalKnowledgeStore(knowledgeDb), chats = new ChatSessionStore({ db: owner.db });
 const seeded = {};
-for (const id of ['a', 'b', 'c']) seeded[id] = createPassingProject({ store: owner, root: path.join(root, 'project-' + id), projectId: id,
+for (const id of ['a', 'b', 'c', 'd']) seeded[id] = createPassingProject({ store: owner, root: path.join(root, 'project-' + id), projectId: id,
   name: `提炼流程验收 ${id}：长中文项目名称与适用条件、例外和来源版本` });
 const session = chats.createSession({ projectId: 'a', title: '声明式提炼与重试' }).id; chats.markOpened(session);
 const model = await startModelFixture(); const piHome = path.join(root, 'pi'); seedModelFixture(path.join(piHome, 'agent'), model.baseUrl);
@@ -117,16 +119,41 @@ try {
   for (const id of ['b', 'c']) { await scope(id); await send(); check('项目 ' + id + ' 独立保存经验', personal.listLessons({ projectId: id }).length === 1); }
   const all = personal.listLessons();
   check('相同现象按三个夹具项目分别成行', all.length === 3 && new Set(all.map(item => item.id)).size === 3 && all.every(item => item.extractions.every(receipt => receipt.projectId === item.projectId)));
+  await scope('d'); mode = 'slow'; const peerBefore = await begin(); await waitGate();
+  check('并发保存时真实模型请求仍在途', await ev("document.querySelector('#send').textContent==='停止'"));
+  await shot('12b-peer-loading', '.is-streaming');
+  const peerCalls = model.requests.length;
+  const peerRecord = listExecutionRecords({ ownerStore: owner, projectId: 'd' }).records[0];
+  assert.ok(peerRecord, '项目 D 必须有真实投影的执行记录');
+  // 当前脚本与 Electron 主进程不同；仅在临时验收数据库模拟另一轮先完成的保存。
+  const peerWinner = personal.recordLessonOrDispute(normalizeLesson({ projectId: 'd', sourceRecordId: peerRecord.id,
+    phenomenon: '重试逻辑变更需要边界核对', mechanism: '', countermeasure: '另一进程先保存的对策',
+    applicability: ['先完成版本的条件'], exceptions: ['迟到解释不能覆盖首个结果'],
+    scope: { layer: 'project', projectId: 'd', domainIds: [] }, verificationStatus: 'inferred', evidenceRefs: [],
+    unknowns: ['跨进程回执夹具，机制与收益未验证'], extractor: 'fixture-peer-writer' }));
+  check('另一进程能在模型等待时保存同一来源', personal.getLesson(peerWinner.id).countermeasure === '另一进程先保存的对策');
+  release(); release = null; mode = 'valid';
+  check('迟到提炼按已有结果收尾', await finished(peerBefore));
+  check('迟到结果不重复写入或覆盖首个内容', personal.getLesson(peerWinner.id).payloadHash === peerWinner.payloadHash && personal.listLessons({ projectId: 'd' }).length === 1);
+  check('回执显示跳过且不否认实际模型调用', model.requests.length === peerCalls && await ev("document.querySelector('#messages .msg.agent:last-child').innerText.includes('跳过已有')&&!document.querySelector('#messages .msg.agent:last-child').innerText.includes('未再次调用模型')"));
+  await shot('12c-peer-first-result');
+  check('跳过后直接提供正确的已有经验审阅入口', await ev("document.querySelector('#messages .msg.agent:last-child [data-block=review]')?.textContent.includes('另一进程先保存的对策')&&!!document.querySelector('#messages .msg.agent:last-child [data-review-action=promote]')"));
+  await shot('12d-peer-existing-lesson', '.msg.agent:last-child [data-block=review]');
+  await click('.msg.agent:last-child [data-review-action=promote]');
+  check('已有经验无需重新提炼即可打开审阅', await waitFor(p, "document.querySelector('[data-experience-field=applicability]')?.value.includes('先完成版本的条件')"));
+  await shot('12e-peer-review', '[data-experience-field=applicability]');
+  await click('[data-review-action=cancel-experience]'); check('取消已有经验审阅不写正式知识', personal.list().length === 0);
+  await scope('c');
   check('实际 SDK 请求没有任何工具，记录间不混入历史', model.requests.every(item => !item.body.tools?.length && item.body.messages.filter(message => message.role === 'user').length === 1));
   check('渲染无异常', consoleErrors(p).length === 0);
   await app.stop(); await start();
   check('重启保留实际方法与输入版本记录', await waitFor(p, "document.querySelector('#messages').textContent.includes('本次实际提炼来源')"));
-  check('重启后 SQLite 来源版本未丢失', personal.listLessons().every(item => /^[a-f0-9]{64}$/u.test(item.extractions[0].inputHash)));
+  check('重启后 SQLite 来源版本未丢失', personal.listLessons().filter(item => item.projectId !== 'd').every(item => /^[a-f0-9]{64}$/u.test(item.extractions[0].inputHash)) && personal.getLesson(peerWinner.id).sourceRecordId === peerRecord.id && personal.getLesson(peerWinner.id).payloadHash === peerWinner.payloadHash);
   await shot('13-restarted-provenance'); check('重启渲染无异常', consoleErrors(p).length === 0); passed = true;
 } catch (error) { if (p) await capture(p, path.join(shots, 'failure.png')).catch(() => {}); throw error; }
 finally {
   release?.(); if (app) await app.stop(); await model.close(); owner.close(); personal.close();
   fs.writeFileSync(path.join(shots, 'result.json'), JSON.stringify({ passed, assertions: checks.length, checks, screenshots,
-    packaged: Boolean(options.executable), modelCalls: 'loopback protocol fixture only', projectScope: 'three temporary fixture projects; not real semantic acceptance' }, null, 2));
+    packaged: Boolean(options.executable), modelCalls: 'loopback protocol fixture only', projectScope: 'three extraction fixture projects plus one cross-process receipt fixture; not real semantic acceptance' }, null, 2));
   if (passed) fs.rmSync(root, { recursive: true, force: true });
 }

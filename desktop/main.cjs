@@ -4549,7 +4549,9 @@ const registerIpc = () => {
         inferred: result.inferred,
         failed: result.failed,
         pending: result.pending.length,
-        lessons: result.lessons.map(lessonListItem)
+        lessons: result.lessons.map(lessonListItem),
+        existingLessons: (result.skipped ?? []).map(item => personalStore.getLesson(item.lessonId))
+          .filter(item => item && item.projectId === projectId && !item.syncArchivedAt).map(lessonListItem)
       };
     } catch (error) {
       return { ok: false, selectedSkill, reason: `提炼失败：${error?.message ?? error}` };

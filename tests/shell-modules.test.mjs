@@ -381,3 +381,20 @@ test('自然同步命令与英文别名都进入真实记忆同步，不落到�
  for(const command of ['/记忆同步','/同步','/sync']){assert.deepEqual(compose.parseCapabilityCommand(command),{kind:'memorySync',confirm:false});assert.equal(compose.isExactBuiltinCommand(command),true);}
  assert.ok(compose.BUILTIN_COMMANDS.some(command=>command.id==='记灵感'&&command.insert==='/记灵感 '));
 });
+
+
+test('已有经验回执不推断模型是否已经调用', () => {
+  const reply = compose.distillReply({ ok: true, attempted: 1, created: 0, pending: 0, failed: [], lessons: [], skipped: [{ recordId: 'record:late', lessonId: 'first' }] });
+  assert.match(reply.text, /未重复写入/u);
+  assert.doesNotMatch(reply.text, /未.*调用模型/u);
+  assert.ok(reply.blocks[0].rows.some(([key, value]) => key === '跳过已有' && value === '1 条'));
+});
+
+
+test('并发跳过结果仍能直接审阅已有经验，写入数保持为零', () => {
+  const saved = { id: 'existing-first', phenomenon: '先完成的经验', mechanism: '', countermeasure: '先完成的对策', verificationStatus: 'inferred', unknowns: ['尚未验证'] };
+  const reply = compose.distillReply({ ok: true, attempted: 1, created: 0, pending: 0, failed: [], lessons: [], existingLessons: [saved], skipped: [{ recordId: 'record:late', lessonId: saved.id }] });
+  const card = reply.blocks.find(block => block.type === 'review');
+  assert.equal(card.lessonId, saved.id); assert.equal(card.title, saved.phenomenon); assert.ok(card.actions.some(action => action.id === 'promote'));
+  assert.match(card.note, /已保存经验/u); assert.ok(reply.blocks[0].rows.some(([key, value]) => key === '写入' && value === '0 条经验'));
+});

@@ -344,6 +344,7 @@
       ['失败', `${result.failed?.filter(item => item.code !== 'canceled').length ?? 0} 条`],
       ['剩余待提炼', `${result.pending} 条`]
     ];
+    if (result.skipped?.length) rows.push(['跳过已有', `${result.skipped.length} 条`]);
     const errors = (result.failed ?? []).filter(item => item.code !== 'canceled');
     const stoppedRecords = (result.failed ?? []).filter(item => item.code === 'canceled');
     if (errors.length) {
@@ -351,8 +352,9 @@
         .map((item) => `${result.materialSource ? '所选原文' : item.recordId}: ${item.reason}`).join('；')]);
     }
     if (stoppedRecords.length) rows.push(['停止记录', result.materialSource ? '所选人工原文；需重新预览后继续' : stoppedRecords.slice(0, 3).map(item => item.recordId).join('；')]);
-    const table = Array.isArray(result.lessons) && result.lessons.length
-      ? result.lessons.slice(0, 5).map((lesson) => ({
+    const visibleLessons = [...new Map([...(result.lessons ?? []), ...(result.existingLessons ?? [])].filter(Boolean).map(lesson => [lesson.id, lesson])).values()];
+    const table = visibleLessons.length
+      ? visibleLessons.slice(0, 5).map((lesson) => ({
         type: 'review',
         kind: 'lesson',
         lessonId: String(lesson.id ?? ''),
@@ -366,11 +368,13 @@
           ['状态', lessonStatusText(lesson)]
         ],
         actions: [{ id: 'promote', label: '审阅并沉淀' }],
-        note: '提升只生成候选；接受后才会写进知识库。'
+        note: (result.skipped ?? []).some(item => item.lessonId === lesson.id)
+          ? '这是已保存经验，本轮未重复写入；审阅后再决定是否沉淀为知识。'
+          : '提升只生成候选；接受后才会写进知识库。'
       }))
       : [];
     return {
-      text: result.canceled ? `已停止提炼，保留已完成的 ${result.created} 条经验草稿；未完成记录仍待提炼。` : result.skipped?.length ? '这版资料已有经验，未再次调用模型或重复写入；可继续审阅已有经验。' : `提炼了 ${result.created} 条经验草稿（尝试 ${result.attempted}，失败 ${result.failed?.length ?? 0}）；仍需审阅，不会自动成为正式知识。`,
+      text: result.canceled ? `已停止提炼，保留已完成的 ${result.created} 条经验草稿；未完成记录仍待提炼。` : result.skipped?.length ? '这版资料已有经验，本轮未重复写入；可继续审阅已有经验。' : `提炼了 ${result.created} 条经验草稿（尝试 ${result.attempted}，失败 ${result.failed?.length ?? 0}）；仍需审阅，不会自动成为正式知识。`,
       blocks: [{ type: 'kv', title: '提炼回执', rows }, ...methodBlocks,
         ...((result.extractions?.length) ? [{ type: 'kv', title: '本次实际提炼来源', detailsLabel: `${result.extractions.length} 条记录 · 查看方法与输入版本`, rows: result.extractions.flatMap(item => [
           ['来源记录', `${item.projectId} / ${item.sourceRecordId}`], ['方法与版本', `${item.skill.id}\n${item.skill.version}`], ['输入 SHA-256', item.inputHash], ['模型 / 时间', `${item.model} · ${item.providedAt}`]

@@ -277,6 +277,7 @@ export class LessonDistiller {
       this.logger.warn?.(reason);
       return { ok: false, code: 'invalid-lesson', reason };
     }
+    if (this.personal.isRepeatedSourceResult?.(stored)) return { ok: true, already: true, lesson: stored, inferred: stored.verificationStatus === 'inferred' };
     return { ok: true, lesson: stored, extraction: receipt, inferred: verificationStatus === 'inferred' };
   }
 
