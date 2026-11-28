@@ -8,6 +8,7 @@ import { PersonalKnowledgeStore } from '../../src/personal-store.mjs';
 import { ChatSessionStore } from '../../src/chat-sessions.mjs';
 import { ReferenceFeedbackStore } from '../../src/knowledge/reference-feedback.mjs';
 import { referenceFeedbackForm } from '../../src/knowledge/reference-feedback-view.mjs';
+import { memoryReferenceVersion } from '../../src/knowledge/reference-version.mjs';
 import { startApp, waitFor, capture, consoleErrors } from './lib/cdp.mjs';
 import { startModelFixture, seedModelFixture } from './lib/model-fixture.mjs';
 
@@ -75,11 +76,22 @@ try{
     unit=personal.list()[0];
     check('知识保留项目、条件、例外和未验证状态',unit.projectId==='a'&&unit.scope==='project'&&unit.verificationStatus==='unverified'&&unit.content.includes('跨进程')&&unit.sourceRef.includes(extracted.id));await shot('00d-saved-knowledge','.msg:last-child');
     check('保留唯一已批准来源候选且关联本次经验与知识',personal.proposals().length===1&&personal.proposals('approved').some(proposal=>proposal.applied_id===unit.id&&proposal.meta.sourceLessonIds.includes(extracted.id)));
+    const version=memoryReferenceVersion({row:unit,kind:'knowledge'});
+    check('接受知识完整固定来源推断与未知，不再变成待核对未记录',unit.content.includes(extracted.inferences[0])&&version.unknowns.length===extracted.unknowns.length&&version.unknowns.every((value,index)=>value===extracted.unknowns[index]));
+    await fill('#input','/经验 反馈体验并发边界');await click('#send');
+    check('实际查询可读到来源分类和未验证说明',await waitFor(p,"document.querySelector('#send').textContent==='发送'&&document.querySelector('#messages .msg:last-child').innerText.includes('来源提炼记录（内容确认不等于验证）')")&&model.requests.length===1);
+    await shot('00e-preserved-source-notes','.msg.agent:last-child');
+    await p.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});
+    await p.send('Emulation.setDeviceMetricsOverride',{width:360,height:900,deviceScaleFactor:1,mobile:false});
+    await shot('00f-preserved-source-dark-narrow','.msg.agent:last-child');
+    await p.send('Emulation.clearDeviceMetricsOverride');await p.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]});
+
   }
   await fill('#input','反馈体验并发时如何采用经验？');await click('#send');
   check('真实 SDK 回答提供知识并记录引用',await waitFor(p,"document.querySelector('#send').textContent==='发送'&&!!document.querySelector('[data-receipt-action=reference-feedback]')",20000)&&model.requests.length===expectedModelCalls);
   const feedbackProposalCount=personal.proposals().length;
   if(closedLoop)check('后续实际 SDK 请求包含同一知识修订与原始边界',JSON.stringify(model.requests.at(-1).body.messages).includes(`[knowledge:${unit.id}@1]`)&&JSON.stringify(model.requests.at(-1).body.messages).includes('跨进程和非幂等写入需独立互斥与额外确认'));
+  if(closedLoop)check('实际 SDK 复用保留来源推断和明确未知',JSON.stringify(model.requests.at(-1).body.messages).includes('人工记录提到重试造成重复写入，尚未独立验证')&&JSON.stringify(model.requests.at(-1).body.messages).includes('待核对：机制、真实运行结果及收益仍待核对'));
   const receipt=personal.listChatReferences({knowledgeId:unit.id})[0];check('回执固定具体知识修订',receipt?.revision===1&&receipt?.referenceHash?.length===64);
   identity={turnId:receipt.turnId,sessionId:receipt.sessionId,projectId:receipt.projectId,id:receipt.id,kind:receipt.kind,revision:receipt.revision,referenceHash:receipt.referenceHash};
   await open();check('预览采用和收益默认未知且没有反馈写入',await ev(`document.querySelector(${JSON.stringify(field('adoption'))}).value==='unknown'&&document.querySelector(${JSON.stringify(field('observedBenefit'))}).value==='unknown'`)&&view().history.length===0);await shot('01-feedback-default',field('adoption'));await shot('02-feedback-actions');

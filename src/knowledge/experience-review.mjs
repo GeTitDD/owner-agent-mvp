@@ -1,5 +1,6 @@
 // 流内审阅只接收允许编辑的字段。来源、验证状态和归属由数据库记录决定，不信任卡片快照。
 import { canonical, sha256 } from '../utils.mjs';
+import { reviewedSourceNotes } from './reviewed-source.mjs';
 import { ideaToLesson, promoteIdeaToLesson } from '../idea-lesson.mjs';
 const text=(value,label,max,required=false)=>{
  if(typeof value!=='string'||value.length>max||(required&&!value.trim())||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/u.test(value))throw Error(`${label}${required?'不能为空，且':''}最多 ${max} 字；原输入已保留。`);
@@ -27,6 +28,22 @@ export function confirmIdeaLesson({ownerStore,personalStore,ideaId,projectId,exp
  return promoteIdeaToLesson({store:ownerStore,personalStore,id:ideaId,projectId,edits:fields});
 }
 
+
+// 正文、分类说明和边界一起构成这次知识修订；超限宁可拒绝，不能静默丢来源。
+const checkedContent = content => {
+ if(content.length>25000)throw Error('正文和来源提炼记录合计超过 25000 字，未接受知识；请缩短正文，原输入已保留。');
+ return content;
+};
+
+/** 完整工作台可直接接受候选；同样固定当时的来源分类，不依赖流内编辑表单。 */
+export function preserveCandidateSource(payload,meta={}){
+ if(meta?.contract!=='knowledge-candidate/v1')return payload;
+ const notes=reviewedSourceNotes(meta);if(!notes)return payload;
+ const applicability=(meta.applicability??[]).join('；')||'未记录，使用前需核对';
+ const exceptions=(meta.exceptions??[]).join('；')||'未记录，不能推断无例外';
+ return {...payload,content:checkedContent(`${payload.content}${notes}\n\n适用条件：${applicability}\n例外 / 边界：${exceptions}`)};
+}
+
 /** 候选的编辑不会修改来源、证据或验证状态。领域范围必须显式指定至少一个领域。 */
 export function knowledgeReviewEdits(proposal,edits){
  const title=text(edits?.title,'标题',200,true);const content=text(edits?.content,'正文',20000,true);
@@ -36,5 +53,7 @@ export function knowledgeReviewEdits(proposal,edits){
  if(domains.length>20||domains.some(d=>!/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,79}$/u.test(d)))throw Error('领域 ID 使用字母、数字、点、下划线或连字符，最多 20 个。');
  const sourceProject=proposal.payload.projectId||proposal.meta?.sourceProjectId;
  if(edits.scope==='project'&&!sourceProject)throw Error('来源项目未记录，不能把领域知识凭空绑定到一个项目。');
- return {...proposal.payload,title,content: `${content}\n\n适用条件：${applicability}\n例外 / 边界：${exceptions}`,scope:edits.scope,layer:edits.scope==='domain'?'applied':'project',projectId:edits.scope==='domain'?null:sourceProject,domains:[...new Set(domains)]};
+ const preserved = `${content}${reviewedSourceNotes(proposal.meta)}\n\n适用条件：${applicability}\n例外 / 边界：${exceptions}`;
+ checkedContent(preserved);
+ return {...proposal.payload,title,content: preserved,scope:edits.scope,layer:edits.scope==='domain'?'applied':'project',projectId:edits.scope==='domain'?null:sourceProject,domains:[...new Set(domains)]};
 }

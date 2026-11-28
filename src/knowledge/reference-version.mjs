@@ -1,6 +1,7 @@
 // 召回与审阅共用实际提供版本；状态、边界和旧灵感正文都不能借当前行静默替换。
 import { canonical, sha256 } from '../utils.mjs';
 import { lessonContent } from './lesson-content.mjs';
+import { readReviewedSourceNotes } from './reviewed-source.mjs';
 import { decisionStatusOf } from '../memory/decision-status.mjs';
 
 // 审阅已经把人工确认的边界保存在正文尾段；只读这个固定段，不回查可能已变化的来源。
@@ -23,6 +24,7 @@ export function memoryReferenceVersion({ row, kind, ownerStore } = {}) {
   const boundaries=!isLesson&&sourceRef.startsWith('dreaming:')&&typeof row.content==='string'
     ? /\n\n适用条件：([^\n]+)\n例外 \/ 边界：([^\n]+)\n待核对：([^\n]+)$/u.exec(row.content.trim()):null;
   const reviewed = !isLesson ? reviewedBoundaries(sourceRef, row.content) : null;
+  const sourceNotes = !isLesson && sourceRef.startsWith('knowledge-loop:') ? readReviewedSourceNotes(row.content) : null;
   const projection = {
     contract: 'memory-reference/v1', id: row.id, kind: isLesson ? 'lesson' : 'knowledge',
     revision: isLesson ? null : row.revision,
@@ -35,7 +37,7 @@ export function memoryReferenceVersion({ row, kind, ownerStore } = {}) {
     evidenceRefs: [...new Set([...(row.evidenceRefs ?? []), ...(row.evidence ?? []).map(item => item.ref)])],
     applicability: Array.isArray(row.applicability) ? row.applicability : boundaries?[boundaries[1]]:reviewed?.applicability??[],
     exceptions: Array.isArray(row.exceptions) ? row.exceptions : boundaries?[boundaries[2]]:reviewed?.exceptions??[],
-    unknowns: Array.isArray(row.unknowns) ? row.unknowns : boundaries?[boundaries[3]]:[]
+    unknowns: Array.isArray(row.unknowns) ? row.unknowns : boundaries?[boundaries[3]]:sourceNotes?.unknowns??[]
   };
   return { ...projection, referenceHash: sha256(canonical(projection)) };
 }

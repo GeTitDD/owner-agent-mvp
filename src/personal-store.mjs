@@ -1,4 +1,4 @@
-import { knowledgeReviewEdits, proposalReviewHash } from './knowledge/experience-review.mjs';
+import { knowledgeReviewEdits, proposalReviewHash, preserveCandidateSource } from './knowledge/experience-review.mjs';
 // Personal Knowledge Workbench storage. Editable data lives alongside, but never overwrites,
 // the versioned domain package files. Every mutation appends an immutable revision.
 import { DatabaseSync } from 'node:sqlite';
@@ -675,9 +675,9 @@ export class PersonalKnowledgeStore {
           throw new KnowledgeConflict('Proposal cannot change target scope or project ownership');
         }
         if(edits && existing){const next=knowledgeReviewEdits(proposal,edits);if(next.scope!==existing.scope||next.projectId!==existing.projectId)throw new KnowledgeConflict('目标知识的归属不能通过旧候选改变。');}
-        const reviewedPayload=edits?knowledgeReviewEdits(proposal,edits):proposal.payload;
+        const reviewedPayload=edits?knowledgeReviewEdits(proposal,edits):preserveCandidateSource(proposal.payload,proposal.meta);
         const normalized=normalize(reviewedPayload,existing), body=canonical(unitPayloadBody(normalized)), stamp=now();
-        if(edits)this.db.prepare('UPDATE personal_proposals SET payload=? WHERE id=?').run(body,id);
+        if(edits||reviewedPayload!==proposal.payload)this.db.prepare('UPDATE personal_proposals SET payload=? WHERE id=?').run(body,id);
         const note=`Accepted proposal ${id}`;
         if(existing) {
           const rev=existing.revision+1;

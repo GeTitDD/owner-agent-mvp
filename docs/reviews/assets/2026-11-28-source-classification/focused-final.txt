@@ -1,0 +1,192 @@
+TAP version 13
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# (node:75705) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 长灵感提升后，正式候选仍包含完整边界与证据来源
+ok 1 - 长灵感提升后，正式候选仍包含完整边界与证据来源
+  ---
+  duration_ms: 6.993959
+  type: 'test'
+  ...
+# Subtest: 普通提问的提示包含本轮实际召回条目、修订与不可执行的数据边界
+ok 2 - 普通提问的提示包含本轮实际召回条目、修订与不可执行的数据边界
+  ---
+  duration_ms: 0.298458
+  type: 'test'
+  ...
+# Subtest: 同项目与共享领域命中同一正式知识，隔离其他项目、归档与已取代记录
+ok 3 - 同项目与共享领域命中同一正式知识，隔离其他项目、归档与已取代记录
+  ---
+  duration_ms: 8.93125
+  type: 'test'
+  ...
+# Subtest: 显式关联返回真实正文且不改变写入落点，不相信传入目录或不存在的项目
+ok 4 - 显式关联返回真实正文且不改变写入落点，不相信传入目录或不存在的项目
+  ---
+  duration_ms: 1.765625
+  type: 'test'
+  ...
+# Subtest: 先预览与补全，第一次确认存经验，第二次确认正文和领域范围；重复确认不增条目
+ok 5 - 先预览与补全，第一次确认存经验，第二次确认正文和领域范围；重复确认不增条目
+  ---
+  duration_ms: 4.822792
+  type: 'test'
+  ...
+# Subtest: 审阅固定尾段支持多行条件，读取固定修订且不从任意正文猜边界
+ok 6 - 审阅固定尾段支持多行条件，读取固定修订且不从任意正文猜边界
+  ---
+  duration_ms: 1.929583
+  type: 'test'
+  ...
+# Subtest: 来源在预览后变化、候选在展示后变化都拒绝旧确认，保持原记录
+ok 7 - 来源在预览后变化、候选在展示后变化都拒绝旧确认，保持原记录
+  ---
+  duration_ms: 2.468042
+  type: 'test'
+  ...
+# Subtest: 审阅草稿按会话和审阅版本隔离，关闭连接后完整恢复，清除与正式知识无关
+ok 8 - 审阅草稿按会话和审阅版本隔离，关闭连接后完整恢复，清除与正式知识无关
+  ---
+  duration_ms: 16.397833
+  type: 'test'
+  ...
+# Subtest: 归档、已取代与争议不会被静默当成正常推荐，领域知识去重掉已升级的经验
+ok 9 - 归档、已取代与争议不会被静默当成正常推荐，领域知识去重掉已升级的经验
+  ---
+  duration_ms: 6.014458
+  type: 'test'
+  ...
+# Subtest: 提炼候选接受后保留事实、推断与未知，召回不丢原版本的未验证边界
+ok 10 - 提炼候选接受后保留事实、推断与未知，召回不丢原版本的未验证边界
+  ---
+  duration_ms: 3.771291
+  type: 'test'
+  ...
+# Subtest: 完整工作台直接接受同一提炼候选也保留来源未知，不依赖流内编辑表单
+ok 11 - 完整工作台直接接受同一提炼候选也保留来源未知，不依赖流内编辑表单
+  ---
+  duration_ms: 2.235417
+  type: 'test'
+  ...
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# (node:75706) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 接受候选后从候选层移到知识层，并带上待验证徽章
+ok 12 - 接受候选后从候选层移到知识层，并带上待验证徽章
+  ---
+  duration_ms: 8.910042
+  type: 'test'
+  ...
+# Subtest: 拒绝候选后条目离开候选层，不写入知识
+ok 13 - 拒绝候选后条目离开候选层，不写入知识
+  ---
+  duration_ms: 1.995167
+  type: 'test'
+  ...
+# Subtest: 目标知识已被改过时失败，候选保持原状态
+ok 14 - 目标知识已被改过时失败，候选保持原状态
+  ---
+  duration_ms: 2.77825
+  type: 'test'
+  ...
+# Subtest: 非知识候选或无效动作直接拒绝，不改库
+ok 15 - 非知识候选或无效动作直接拒绝，不改库
+  ---
+  duration_ms: 2.176875
+  type: 'test'
+  ...
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# (node:75707) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 一条经验一键提为候选：进待审队列，payload 沿用候选契约
+ok 16 - 一条经验一键提为候选：进待审队列，payload 沿用候选契约
+  ---
+  duration_ms: 10.545166
+  type: 'test'
+  ...
+# Subtest: 候选走既有审核：接受后成为知识，经验仍是待验证
+ok 17 - 候选走既有审核：接受后成为知识，经验仍是待验证
+  ---
+  duration_ms: 3.596917
+  type: 'test'
+  ...
+# Subtest: 候选被拒：经验状态、内容、证据、争议裁决都不动
+ok 18 - 候选被拒：经验状态、内容、证据、争议裁决都不动
+  ---
+  duration_ms: 4.522875
+  type: 'test'
+  ...
+# Subtest: 同现象经验累积到 3 条才提议：执行记录再多也只算一条经验（P0-5）
+ok 19 - 同现象经验累积到 3 条才提议：执行记录再多也只算一条经验（P0-5）
+  ---
+  duration_ms: 19.846375
+  type: 'test'
+  ...
+# Subtest: 三条同现象经验（不同对策）也触发提议，且不自动合并或提升
+ok 20 - 三条同现象经验（不同对策）也触发提议，且不自动合并或提升
+  ---
+  duration_ms: 3.770666
+  type: 'test'
+  ...
+# Subtest: 提升不把经验升为已验证：推断仍是推断，候选只是待审
+ok 21 - 提升不把经验升为已验证：推断仍是推断，候选只是待审
+  ---
+  duration_ms: 2.090958
+  type: 'test'
+  ...
+# Subtest: 已提交待审的候选会出现在提议信号里，避免同一条经验被反复提交
+ok 22 - 已提交待审的候选会出现在提议信号里，避免同一条经验被反复提交
+  ---
+  duration_ms: 3.651875
+  type: 'test'
+  ...
+# Subtest: 来源分类按可阅读列表完整往返，保留多行、相似标题和空分类
+ok 23 - 来源分类按可阅读列表完整往返，保留多行、相似标题和空分类
+  ---
+  duration_ms: 1.915292
+  type: 'test'
+  ...
+# Subtest: 拒绝畸形来源说明，不把自由正文或旧尾段推断成来源分类
+ok 24 - 拒绝畸形来源说明，不把自由正文或旧尾段推断成来源分类
+  ---
+  duration_ms: 0.339959
+  type: 'test'
+  ...
+# Subtest: 只读取已知知识提炼来源，不从自由文本恢复未知项；空来源不改变旧版本哈希
+ok 25 - 只读取已知知识提炼来源，不从自由文本恢复未知项；空来源不改变旧版本哈希
+  ---
+  duration_ms: 1.233333
+  type: 'test'
+  ...
+# Subtest: 来源分类与正文合计超限时拒绝，不以截断原始未知项换取接受
+ok 26 - 来源分类与正文合计超限时拒绝，不以截断原始未知项换取接受
+  ---
+  duration_ms: 0.235083
+  type: 'test'
+  ...
+1..26
+# tests 26
+# suites 0
+# pass 26
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 297.615083

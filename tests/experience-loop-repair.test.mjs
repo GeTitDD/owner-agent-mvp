@@ -137,3 +137,43 @@ test('归档、已取代与争议不会被静默当成正常推荐，领域知�
   recalled=recallExperience({personalStore:p,ownerStore,projectId:'a',query:'并发'});assert.ok(!recalled.items.some(x=>x.id===unit.id));
  }finally{p.close();}
 });
+
+
+test('提炼候选接受后保留事实、推断与未知，召回不丢原版本的未验证边界',()=>{
+ const p=new PersonalKnowledgeStore(':memory:');try{
+  const owner={getProject:id=>({id,primary_domain:'software-engineering'})};
+  const lesson=p.addLesson({projectId:'a',sourceRecordId:'record:source',phenomenon:'请求序号写回',mechanism:'',countermeasure:'拒绝过期响应',verificationStatus:'inferred',scope:{layer:'project',projectId:'a',domainIds:[]},evidenceRefs:['record:source'],facts:['来源摘要记录了比较式'],inferences:['原文记载：过期请求提前返回\n此处未独立运行'],unknowns:['期望标识是否允许 undefined 尚未核对','未独立运行异步时序测试']});
+  const {proposal}=promoteLessonToCandidate({personalStore:p,lessonId:lesson.id});
+  const card=candidateReviewView({proposal,personalStore:p});
+  const result=knowledgeReviewFor({personalStore:p,id:proposal.id,decision:'approved',expectedHash:card.expectedHash,edits:{...card.editValues,applicability:'单个页面的请求序号',exceptions:'不同页面实例不共用序号'}});
+  assert.equal(result.ok,true,result.reason);
+  const row=p.get(result.appliedId), first=memoryReferenceVersion({row,kind:'knowledge'});
+  for(const value of [...lesson.facts,...lesson.inferences,...lesson.unknowns].flatMap(value=>value.split('\n')))assert.ok(row.content.includes(value),'接受后须完整保留来源分类：'+value);
+  assert.deepEqual(first.unknowns,lesson.unknowns);
+  assert.match(row.content,/内容确认不等于验证/u);
+  assert.equal(row.verificationStatus,'unverified');
+  const recalled=recallExperience({personalStore:p,ownerStore:owner,projectId:'a',query:'请求序号'});
+  assert.deepEqual(recalled.items[0].unknowns,lesson.unknowns);
+  assert.ok(recalled.text.includes('待核对：'+lesson.unknowns.join('；')));
+  p.db.prepare('UPDATE personal_proposals SET meta_json=? WHERE id=?').run(JSON.stringify({...proposal.meta,unknowns:['后改的来源不能替换固定知识']}),proposal.id);
+  assert.deepEqual(memoryReferenceVersion({row:p.get(row.id),kind:'knowledge'}),first);
+  p.update(row.id,{...row,content:'人工另存的新版本'},{expectedRevision:1});
+  const pinned=memoryReferenceVersion({row:readMemoryRevision(p,row.id,1,'a'),kind:'knowledge'});
+  assert.deepEqual(pinned,first);
+  assert.deepEqual(memoryReferenceVersion({row:p.get(row.id),kind:'knowledge'}).unknowns,[]);
+ }finally{p.close();}
+});
+
+test('完整工作台直接接受同一提炼候选也保留来源未知，不依赖流内编辑表单',()=>{
+ const p=new PersonalKnowledgeStore(':memory:');try{
+  const lesson=p.addLesson({projectId:'a',sourceRecordId:'record:direct',phenomenon:'直接审核来源边界',mechanism:'',countermeasure:'核对序号',verificationStatus:'inferred',scope:{layer:'project',projectId:'a',domainIds:[]},evidenceRefs:['record:direct'],facts:[],inferences:['这是来源解释而非运行证明'],unknowns:['未执行异步竞态测试'],applicability:['同一页面'],exceptions:['跨页面未知']});
+  const {proposal}=promoteLessonToCandidate({personalStore:p,lessonId:lesson.id});
+  const done=p.reviewProposal(proposal.id,{decision:'approved',reviewer:'fixture-reviewer'});
+  const row=p.get(done.applied_id), version=memoryReferenceVersion({row,kind:'knowledge'});
+  assert.ok(row.content.includes(lesson.inferences[0]));
+  assert.deepEqual(version.unknowns,lesson.unknowns);
+  assert.deepEqual(version.applicability,lesson.applicability);
+  assert.deepEqual(version.exceptions,lesson.exceptions);
+  assert.equal(done.payload.content,row.content);
+ }finally{p.close();}
+});
