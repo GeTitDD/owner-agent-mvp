@@ -5,6 +5,8 @@ import { PersonalKnowledgeStore } from '../src/personal-store.mjs';
 import { promoteIdeaToLesson } from '../src/idea-lesson.mjs';
 import { promoteLessonToCandidate } from '../src/knowledge-loop/promotion.mjs';
 import { buildChatPrompt } from '../src/pi-chat.mjs';
+import { memoryReferenceVersion } from '../src/knowledge/reference-version.mjs';
+import { readMemoryRevision } from '../src/knowledge/active-memory.mjs';
 const boundary = '跨进程还需独立互斥或 CAS，不能把 Promise 队列当跨进程锁';
 export const realObservation = '并发状态写回经验：多个任务并行处理时，共享状态文档的 loadRun→修改→persistRun 会因陈旧快照互相覆盖。对策是让 saveTask 与 reconcile 的短读改写统一排队，任务计算仍并行；仅首次 drain 对账恢复中断任务，后续保留活跃任务 running 与锁。适用于同一进程共享状态文档；'+boundary+'。依据：桃花坞提交 b01ee7c0。';
 test('长灵感提升后，正式候选仍包含完整边界与证据来源', () => {
@@ -76,6 +78,23 @@ test('先预览与补全，第一次确认存经验，第二次确认正文和�
   const done=knowledgeReviewFor(input);assert.equal(done.ok,true,done.reason);assert.equal(done.item.scope,'domain');assert.equal(done.item.projectId,null);assert.equal(done.item.verificationStatus,'unverified');assert.ok(done.item.content.includes(boundary));
   assert.equal(knowledgeReviewFor(input).ok,false);assert.equal(p.list().length,1);
   const recalled=recallExperience({personalStore:p,ownerStore:owner,projectId:'b',query:'怎么处理并发状态写回？'});assert.equal(recalled.items[0].id,done.appliedId);assert.ok(recalled.text.includes(boundary));
+  assert.deepEqual(recalled.items[0].applicability,[edits.applicability]);
+  assert.deepEqual(recalled.items[0].exceptions,[edits.exceptions]);
+  assert.doesNotMatch(recalled.text,/适用条件：未记录|例外 \/ 边界：未记录/u);
+ }finally{p.close();}
+});
+test('审阅固定尾段支持多行条件，读取固定修订且不从任意正文猜边界',()=>{
+ const p=new PersonalKnowledgeStore(':memory:');try{
+  const content='已确认的正文\n\n适用条件：旧条件\n例外 / 边界：旧例外\n\n适用条件：同一进程\n共享一份状态\n例外 / 边界：跨进程需独立锁\n不得直接推广';
+  const row=p.create({title:'边界版本',content,kind:'claim',scope:'project',layer:'project',projectId:'a',domains:[],tags:[],evidenceRefs:[],verificationStatus:'unverified',sourceRef:'knowledge-loop:lesson:source'});
+  const first=memoryReferenceVersion({row,kind:'knowledge'});
+  assert.deepEqual(first.applicability,['同一进程\n共享一份状态']);assert.deepEqual(first.exceptions,['跨进程需独立锁\n不得直接推广']);
+  p.update(row.id,{...row,content:'新版正文\n\n适用条件：新版条件\n例外 / 边界：新版例外'},{expectedRevision:1});
+  const pinned=memoryReferenceVersion({row:readMemoryRevision(p,row.id,1,'a'),kind:'knowledge'});
+  assert.equal(pinned.referenceHash,first.referenceHash);assert.deepEqual(pinned.exceptions,first.exceptions);
+  assert.deepEqual(memoryReferenceVersion({row:p.get(row.id),kind:'knowledge'}).applicability,['新版条件']);
+  assert.deepEqual(memoryReferenceVersion({row:{...row,sourceRef:'manual:freeform'},kind:'knowledge'}).applicability,[]);
+  assert.deepEqual(memoryReferenceVersion({row:{...row,content:'正文\n\n适用条件：条件\n例外 / 边界：例外\n例外 / 边界：另一处'},kind:'knowledge'}).applicability,[]);
  }finally{p.close();}
 });
 test('来源在预览后变化、候选在展示后变化都拒绝旧确认，保持原记录',()=>{

@@ -1,0 +1,9 @@
+{
+  "source": "previously agent-reviewed real-model trial record",
+  "revision": 1,
+  "applicabilityEntries": 1,
+  "exceptionEntries": 1,
+  "databaseSha256Unchanged": true,
+  "providerCalls": 0,
+  "independentHumanVerdict": null
+}
