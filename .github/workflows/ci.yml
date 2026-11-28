@@ -133,6 +133,8 @@ jobs:
         run: npm run e2e:desktop:development-threads
       - name: Windows long thread source reading journey
         run: npm run e2e:desktop:thread-reading
+      - name: Windows Markdown comparison table journey
+        run: npm run e2e:desktop:markdown-tables
       - name: Windows chat file citation journey
         run: npm run e2e:desktop:chat-citations
       - name: Windows corrected memory context journey
@@ -183,6 +185,12 @@ jobs:
           $env:OWNER_AGENT_PACKAGED_EXECUTABLE = Join-Path $pwd "dist-companion/win-unpacked/Owner Companion.exe"
           $env:SHOTS_DIR = ".verify/thread-reading-packaged"
           npm run e2e:desktop:thread-reading
+      - name: Packaged Windows Markdown comparison table journey
+        shell: pwsh
+        run: |
+          $env:OWNER_AGENT_PACKAGED_EXECUTABLE = Join-Path $pwd "dist-companion/win-unpacked/Owner Companion.exe"
+          $env:SHOTS_DIR = ".verify/markdown-tables-packaged"
+          npm run e2e:desktop:markdown-tables
       - name: Packaged Windows chat file citation journey
         shell: pwsh
         run: |
@@ -233,6 +241,8 @@ jobs:
             .verify/composer-sizing-packaged/
             .verify/thread-reading/
             .verify/thread-reading-packaged/
+            .verify/markdown-tables-desktop/
+            .verify/markdown-tables-packaged/
             .verify/chat-citations-desktop/
             .verify/chat-citations-packaged/
             .verify/memory-context-desktop/

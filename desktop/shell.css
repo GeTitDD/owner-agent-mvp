@@ -645,6 +645,39 @@ button.session-name { cursor: pointer; }
   background: none;
   font-size: 10.5px;
 }
+/* 对比表在气泡内部滚动，保留表头和列关系，不挤宽整个对话与输入区。 */
+.bubble .markdown-table-wrap {
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 8px 0;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  scrollbar-width: thin;
+}
+.bubble .markdown-table-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.bubble .markdown-table {
+  width: max-content;
+  min-width: 100%;
+  border-collapse: collapse;
+  font: inherit;
+}
+.bubble .markdown-table th,
+.bubble .markdown-table td {
+  min-width: 88px;
+  max-width: 220px;
+  padding: 7px 9px;
+  border-bottom: 1px solid var(--line);
+  border-right: 1px solid var(--line);
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.bubble .markdown-table tr > :first-child { max-width: 160px; }
+.bubble .markdown-table-hint { margin: 0 0 8px; font-size: 10.5px; color: var(--muted); }
+.bubble .markdown-table th { background: var(--line-soft); font-weight: 600; }
+.bubble .markdown-table tr > :last-child { border-right: 0; }
+.bubble .markdown-table tbody tr:last-child td { border-bottom: 0; }
 .bubble blockquote {
   margin: 8px 0;
   padding: 2px 0 2px 10px;

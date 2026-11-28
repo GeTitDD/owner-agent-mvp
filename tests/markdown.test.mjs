@@ -59,3 +59,20 @@ test('没有 Markdown 语法的长文本原样保留（不吞换行）', () => {
   assert.equal(blocks.length, 1);
   assert.equal(textOf(blocks[0].inline), '第一行\n第二行');
 });
+
+test('对比表格成为结构化表格，行内代码中的逻辑或和转义竖线不拆列', () => {
+  const table=parseMarkdown('| 输入 | 守卫 `||` | 结果 |\n|:---|:---:|---:|\n| A | `a \\|\\| b` | **为假** |\n| B | 保留 \\| 字符 | 待核对 |')[0];
+  assert.equal(table.type,'table');assert.equal(table.head.length,3);assert.deepEqual(table.align,['left','center','right']);assert.equal(table.rows.length,2);assert.equal(table.rows[0].length,3);assert.equal(textOf(table.head[1]),'守卫 ||');assert.equal(textOf(table.rows[0][1]),'a || b');assert.equal(textOf(table.rows[1][1]),'保留 | 字符');assert.equal(textOf(table.rows[0][2]),'为假');
+});
+test('无外侧竖线的表格、短行与前后段落均保留，额外单元格不静默截断',()=>{
+  const blocks=parseMarkdown('前文\nA | B\n--- | ---\n只有一格 |\n甲 | 乙\n超出 | 的 | 内容\n\n后文');
+  assert.deepEqual(blocks.map(b=>b.type),['paragraph','table','paragraph','paragraph']);assert.equal(textOf(blocks[0].inline),'前文');assert.equal(textOf(blocks[1].rows[0][1]),'');assert.equal(textOf(blocks[2].inline),'超出 | 的 | 内容');assert.equal(textOf(blocks[3].inline),'后文');
+});
+test('无分隔行的竖线文本、畸形表头与代码块不被误识别为表格',()=>{
+ for(const value of ['A | B\n甲 | 乙','| A | B |\n| --- |\n| 甲 | 乙 |','| A | B |\n| x | y |'])assert.equal(parseMarkdown(value)[0].type,'paragraph');
+ const code=parseMarkdown('```text\n| A | B |\n|---|---|\n|甲|乙|\n```')[0];assert.equal(code.type,'code');assert.ok(code.text.includes('|甲|乙|'));
+});
+
+test('表格行内代码保留 Windows 路径中的双反斜线',()=>{
+ const path=String.raw`\\server\project`;const table=parseMarkdown('| 路径 | 说明 |\n|---|---|\n| `'+path+'` | 原样保留 |')[0];assert.equal(textOf(table.rows[0][0]),path);
+});

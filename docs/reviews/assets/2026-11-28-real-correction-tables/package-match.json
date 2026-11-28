@@ -1,0 +1,17 @@
+{
+  "recoveryBaselineUnchanged": true,
+  "negativeBaselineIdentityVerified": true,
+  "asarSha256": "056ed97e6270483eed092d6411c03e876a507c206abe581a165bbc028de4b0f7",
+  "productionScriptsMatched": 219,
+  "originalHumanBaselineUnchanged": true,
+  "containsExtractionFocusFix": true,
+  "containsReviewedBoundaryFix": true,
+  "containsTechnicalQuoteGate": true,
+  "containsReviewedSourceClassification": true,
+  "containsMemoryContextRepair": true,
+  "containsReferencedWorkbenchUi": true,
+  "containsFixedSourceEvidence": true,
+  "containsMarkdownTables": true,
+  "productionStylesheetsMatched": 1,
+  "windowsExecuted": false
+}

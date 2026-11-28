@@ -1,0 +1,49 @@
+{
+  "actor": "agent",
+  "independentHumanVerdict": null,
+  "providerGenerations": 3,
+  "checks": [
+    "原会话可恢复且输入可用",
+    "恢复原会话没有新增调用",
+    "旧引用经身份核对打开本机工作台",
+    "编辑器载入旧知识 r1",
+    "实际表单保存 r2",
+    "更正没有升级验证状态或发起模型请求",
+    "旧 r1 与原回答保持原文",
+    "02-same-session 完成",
+    "02-same-session 提供 r2 与更正后的前提",
+    "02-same-session 不再提供旧错误整句或工具结果",
+    "02-same-session 真实回答已落库",
+    "03-stable-followup 完成",
+    "03-stable-followup 提供 r2 与更正后的前提",
+    "03-stable-followup 不再提供旧错误整句或工具结果",
+    "03-stable-followup 真实回答已落库",
+    "原会话可恢复且输入可用",
+    "04-after-restart 完成",
+    "04-after-restart 提供 r2 与更正后的前提",
+    "04-after-restart 不再提供旧错误整句或工具结果",
+    "04-after-restart 真实回答已落库",
+    "深色窄窗口没有横向溢出",
+    "旧历史在追加三问后仍完整保留",
+    "未制造采用或收益记录",
+    "当前渲染无异常"
+  ],
+  "assertions": 24,
+  "sourceHashesUnchanged": true,
+  "allThreeAnswersSavedWithOkStatus": true,
+  "toolsDisabledByHarness": true,
+  "productionModelOrSettingsChanged": false,
+  "correctedKnowledgeStatus": "unverified",
+  "originalHistoryPreserved": true,
+  "agentAssessment": {
+    "priorUnsupportedPremiseRetractedInAllThree": true,
+    "semanticQualityGate": "not-passed",
+    "remainingIssues": [
+      "high-level summary overgeneralizes success and failure guards",
+      "necessity of a prior snapshot is asserted more broadly than provided evidence proves"
+    ]
+  },
+  "humanAdoption": null,
+  "benefit": null,
+  "scope": "one frozen P2 clone, three follow-ups on r2; first edit precedes first new provider request, so not a live pre-edit cache experiment; not independent cross-project evaluation"
+}

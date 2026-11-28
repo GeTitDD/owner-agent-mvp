@@ -1,0 +1,70 @@
+TAP version 13
+# Subtest: 标题 / 段落 / 分隔线：块类型正确，文字不丢
+ok 1 - 标题 / 段落 / 分隔线：块类型正确，文字不丢
+  ---
+  duration_ms: 2.957791
+  type: 'test'
+  ...
+# Subtest: 行内：粗体 / 斜体 / 行内代码 / 安全链接
+ok 2 - 行内：粗体 / 斜体 / 行内代码 / 安全链接
+  ---
+  duration_ms: 0.321875
+  type: 'test'
+  ...
+# Subtest: 不安全的链接不变成链接，原样当文字
+ok 3 - 不安全的链接不变成链接，原样当文字
+  ---
+  duration_ms: 0.197542
+  type: 'test'
+  ...
+# Subtest: 围栏代码保留原文与语言，未闭合也照样收下
+ok 4 - 围栏代码保留原文与语言，未闭合也照样收下
+  ---
+  duration_ms: 0.298792
+  type: 'test'
+  ...
+# Subtest: 列表与引用：有序 / 无序分开，引用递归解析
+ok 5 - 列表与引用：有序 / 无序分开，引用递归解析
+  ---
+  duration_ms: 0.260292
+  type: 'test'
+  ...
+# Subtest: 没有 Markdown 语法的长文本原样保留（不吞换行）
+ok 6 - 没有 Markdown 语法的长文本原样保留（不吞换行）
+  ---
+  duration_ms: 0.1255
+  type: 'test'
+  ...
+# Subtest: 对比表格成为结构化表格，行内代码中的逻辑或和转义竖线不拆列
+ok 7 - 对比表格成为结构化表格，行内代码中的逻辑或和转义竖线不拆列
+  ---
+  duration_ms: 0.308417
+  type: 'test'
+  ...
+# Subtest: 无外侧竖线的表格、短行与前后段落均保留，额外单元格不静默截断
+ok 8 - 无外侧竖线的表格、短行与前后段落均保留，额外单元格不静默截断
+  ---
+  duration_ms: 0.209125
+  type: 'test'
+  ...
+# Subtest: 无分隔行的竖线文本、畸形表头与代码块不被误识别为表格
+ok 9 - 无分隔行的竖线文本、畸形表头与代码块不被误识别为表格
+  ---
+  duration_ms: 0.462208
+  type: 'test'
+  ...
+# Subtest: 表格行内代码保留 Windows 路径中的双反斜线
+ok 10 - 表格行内代码保留 Windows 路径中的双反斜线
+  ---
+  duration_ms: 0.646416
+  type: 'test'
+  ...
+1..10
+# tests 10
+# suites 0
+# pass 10
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 144.933125
