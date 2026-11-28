@@ -1,0 +1,9 @@
+{
+  "asarSha256": "5ee917b81c06bf8e1a02511b4717de139cb5a62537203acb35c30d0664df112d",
+  "productionScriptsMatched": 214,
+  "originalHumanBaselineUnchanged": true,
+  "containsExtractionFocusFix": true,
+  "containsReviewedBoundaryFix": true,
+  "containsTechnicalQuoteGate": true,
+  "windowsExecuted": false
+}

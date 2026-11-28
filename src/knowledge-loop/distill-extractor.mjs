@@ -4,6 +4,7 @@ import { bundledExtractionSkill } from '../bundled-skills.mjs';
 import { skillSnapshot } from '../knowledge/skill-policy.mjs';
 import { canonical, sha256 } from '../utils.mjs';
 import { normalizeLessonDraft } from './contracts.mjs';
+import { assertSourceComparisons } from './technical-quotes.mjs';
 
 export const DISTILL_MAX_EVIDENCE = 8;
 export const DISTILL_MAX_OUTPUT = 32768;
@@ -52,7 +53,10 @@ export function buildDistillPrompt({ record = {}, evidence = [], skill = null } 
     `允许的 evidenceRefs：${material.evidence.map(item => item.ref).join(', ') || '（没有证据）'}`,
     '提炼目标：从原文描述的具体项目问题、已有做法或决策中，提炼可供后续同类问题参考的经验；证据核对方法只用于约束可信程度，不得把提炼任务改成一份重新验收资料的计划。',
     'phenomenon 写原文中的具体问题或取舍；countermeasure 概括原文已经描述的处理方法与边界，不要仅列重新读取文件、运行测试或补证据清单。原文没有给出具体问题或方法时，明确说明不足，不编造。',
-    '人工资料仍须 facts 为空、mechanism 为空；未独立核对的解释与方法须在 inferences 中归因于原文，在 unknowns 中合并说明关键验证缺口。不要把缺少独立执行证据本身当作所有项目的共同经验，也不要因保持未知而丢掉原文已有的具体做法。'
+    '人工资料仍须 facts 为空、mechanism 为空；未独立核对的解释与方法须在 inferences 中归因于原文，在 unknowns 中合并说明关键验证缺口。不要把缺少独立执行证据本身当作所有项目的共同经验，也不要因保持未知而丢掉原文已有的具体做法。',
+    "原文给出技术关系时，逐项保留比较的左右操作数、比较符或否定词、参数顺序、单位和成功/失败分支。可在 countermeasure 中准确引用关键表达式；不要把不同对象的多条比较压成“这些字段都一致”，也不要把并列字段改成相互比较。技术标识符及成员链不得改名、缩写或抄漏；引用比较式须逐字对应原文，不改写为相反的比较符。只保留原文实际给出的对应关系，缺少关系时说明未知；引用代码不等于独立验证，人工记录仍不产生已证事实或机制。",
+    "对策仍不得超过 1000 字，删去重复背景、文件路径和测试符号清单，不删关键对应关系；关键表达式也可放入有原文归因的 inferences，每项仍不得超过 500 字。证据编号只需在 evidenceRefs 数组中逐字复制最少必要的允许编号，不在各段反复抄写长编号，也不重写或缩写编号。",
+    "条件必须保留触发方向：例如原文 if (A || B) return; action(); 表示任一拒绝条件为真就返回，只有这些条件均为假才执行 action；不要把拒绝与放行条件混成含糊的“全部成立”。可以直接引用简短控制流片段。countermeasure 优先控制在 500 字符以内（英文每个字母也计一字符），只写核心动作及条件，不复述文件路径或逐项测试符号清单；测试覆盖范围和未独立核对的部分放入 unknowns。必要的详细表达式可分放到带原文归因的 inferences，不因缩短对策丢掉对应关系。"
   ].join('\n');
 }
 
@@ -129,6 +133,7 @@ export function createLessonExtractor({ model = '', cwd, factory = DefaultPiSess
         const latest = extractionSkillInfo(skill);
         if (latest.version !== info.version || latest.policyVersion !== info.policyVersion) throw new Error('提炼方法在运行期间变化，请重新预览');
         const draft = parseLessonJson(active.getLastText(), { evidenceRefs: material.evidence.map(item => item.ref) });
+        if (record.sourceKind === 'manual-note') assertSourceComparisons(draft, record.sourceRelations);
         receipts.set(draft, { protocol: 'lesson-extraction/v1', sourceRecordId: record.id, projectId: record.projectId,
           skill: info, inputHash, evidenceRefs: material.evidence.map(item => item.ref), model: String(active.model || model), providedAt });
         return draft;

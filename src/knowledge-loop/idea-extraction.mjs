@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { canonical, sha256, flatText, requireId } from '../utils.mjs';
 import { distillMaterial, extractionSkillInfo } from './distill-extractor.mjs';
+import { sourceComparisons } from './technical-quotes.mjs';
 
 export const MANUAL_SOURCE_NOTICE = '人工记录，未经独立运行核对；事实与已证实机制必须为空，观察和解释只能作为有归因的推断。';
 const fullHash = item => sha256(canonical({ id: item.id, projectId: item.projectId ?? null,
@@ -28,6 +29,7 @@ export function readIdeaExtractionSource({ ownerStore, projectId, ideaId }) {
   }
   const record = { id: sourceRecordId, projectId, taskTitle: flatText(item.title, 160), occurredAt: item.createdAt || null,
     sourceKind: 'manual-note', sourceId: ideaId, sourceHash, sourceNotice: MANUAL_SOURCE_NOTICE,
+    sourceRelations: sourceComparisons(normalized.slice(0, 1760)),
     status: 'recorded', testStatus: 'unknown', changedFiles: [], evidenceRefs: evidence.map(row => row.ref) };
   return { record, evidence, projectRoot: project.root, projectName: project.name || projectId,
     source: { ideaId, projectId, sourceHash, sourceRecordId, globalIdea: !item.projectId,

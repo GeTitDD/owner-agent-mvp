@@ -52,6 +52,29 @@ test('没有应用执行记录也能预览真实人工原文；精确限定八�
   assert.notEqual(f.source().source.sourceHash, before);
 });
 
+test('技术依据只从实际发送前缀生成，不把未发送尾部或宿主派生字段外发', t => {
+  const f = fixture(t, '说明 '.repeat(70) + 'if (view?.caseId !== expected.caseId) return; ' + '长'.repeat(2000) + 'hiddenId !== neverSentId');
+  const source = f.source();
+  assert.deepEqual(source.record.sourceRelations, ['view?.caseId !== expected.caseId']);
+  const material = distillMaterial(source);
+  assert.equal(material.record.sourceRelations, undefined);
+  assert.ok(!JSON.stringify(material).includes('neverSentId'));
+});
+
+test('原文比较被抄错时不落半条经验，原始资料保留以便重新预览', async t => {
+  const f = fixture(t, 'if (view.caseId !== expected.caseId) return;');
+  const source = f.source();
+  const bad = createLessonExtractor({ model: MODEL, cwd: process.cwd(), factory: { create: async () => ({
+    model: MODEL, activeTools: () => [], prompt: async () => {}, dispose() {},
+    getLastText: () => JSON.stringify({ ...draft(source.evidence[0].ref), countermeasure: '原文 otherView.caseId !== expected.caseId 时返回' })
+  }) } }); t.after(() => bad.dispose());
+  const result = await f.distill(source, { extractor: input => bad.extract(input) });
+  assert.equal(result.ok, false); assert.match(result.reason, /技术比较.*原文/u);
+  assert.equal(f.personal.listLessons().length, 0);
+  assert.ok(f.owner.getIdeaItem(f.idea.id).rawText.includes('view.caseId'));
+  assert.equal(f.preview().ok, true);
+});
+
 test('归属不符时先读头，不读取另一项目正文；全局也不能隐式选择项目', t => {
   const f = fixture(t); const foreign = f.owner.addIdeaItem({ projectId: 'b', title: '其它项目', rawText: 'PRIVATE-FOREIGN' });
   const original = f.owner.getIdeaItem.bind(f.owner); let reads = 0;

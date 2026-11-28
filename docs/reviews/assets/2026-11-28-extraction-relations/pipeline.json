@@ -1,0 +1,32 @@
+[
+  {
+    "name": "full-tests",
+    "exitCode": 0,
+    "durationSeconds": 132.602
+  },
+  {
+    "name": "syntax",
+    "exitCode": 0,
+    "durationSeconds": 19.928
+  },
+  {
+    "name": "idea-extraction",
+    "exitCode": 0,
+    "durationSeconds": 25.891
+  },
+  {
+    "name": "execution-extraction",
+    "exitCode": 0,
+    "durationSeconds": 23.257
+  },
+  {
+    "name": "mac-build",
+    "exitCode": 0,
+    "durationSeconds": 18.189
+  },
+  {
+    "name": "packaged-idea-extraction",
+    "exitCode": 0,
+    "durationSeconds": 30.064
+  }
+]

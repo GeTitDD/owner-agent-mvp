@@ -43,6 +43,37 @@ test('经验提炼以原项目问题和已有做法为目标，证据核对不�
   extractor.dispose();
 });
 
+test('实际提炼提示保留技术关系与分支方向，并为长度和引用留出余量', async () => {
+  const f = fake(); const extractor = extractorFor({ factory: f.factory });
+  await extractor.extract({ record, evidence });
+  const prompt = f.state.prompts[0];
+  assert.match(prompt, /逐项保留比较的左右操作数/u);
+  assert.match(prompt, /成功\/失败分支/u);
+  assert.match(prompt, /只有这些条件均为假才执行 action/u);
+  assert.match(prompt, /countermeasure 优先控制在 500 字符以内/u);
+  assert.match(prompt, /逐字复制最少必要的允许编号/u);
+  assert.match(prompt, /缺少关系时说明未知/u);
+  assert.ok(prompt.indexOf('原文给出技术关系时') > prompt.indexOf('被观察数据结束。'));
+  extractor.dispose();
+});
+
+test('人工技术原文的比较式不能在对策或原文记载中改名、改符号或拼错', async () => {
+  const source = { ...record, sourceKind: 'manual-note', sourceRelations: ['requestId !== currentRequestId', 'view.caseId !== expected.caseId'] };
+  for (const extra of [
+    { countermeasure: '原文先判断 seq !== currentSeq 再返回' },
+    { countermeasure: '原文判断 requestId === currentRequestId' },
+    { inferences: ['原文记载 view.caseId !== expected.caseID 时返回'] }
+  ]) {
+    const f = fake({ text: () => JSON.stringify(draft({ mechanism: '', facts: [], ...extra })) });
+    const extractor = extractorFor({ factory: f.factory });
+    await assert.rejects(() => extractor.extract({ record: source, evidence }), /技术比较.*原文/u);
+    assert.equal(f.state.disposed, 1); extractor.dispose();
+  }
+  const f = fake({ text: () => JSON.stringify(draft({ mechanism: '', facts: [], countermeasure: '原文 requestId !== currentRequestId 时返回', inferences: ['推断：额外考虑 attemptCount > retryLimit 的风险，尚未核对'] })) });
+  const extractor = extractorFor({ factory: f.factory });
+  assert.equal((await extractor.extract({ record: source, evidence })).mechanism, ''); extractor.dispose();
+});
+
 test('合法输出保留条件、例外与事实/推断/未知；没有引用不能声明已知事实', () => {
   const parsed = parse(draft()); assert.equal(parsed.phenomenon, '重试少一次'); assert.deepEqual(parsed.exceptions, ['非幂等操作需另行确认']);
   assert.throws(() => parse(draft({ evidenceRefs: [] })), /无引用/u);
