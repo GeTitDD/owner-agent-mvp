@@ -28,6 +28,21 @@ test('提示词只含选定字段、有界证据和声明式方法；原料按�
   assert.doesNotMatch(prompt, /"ref":"r8"/u);
 });
 
+test('经验提炼以原项目问题和已有做法为目标，证据核对不替代经验内容', async () => {
+  const f = fake();
+  const extractor = extractorFor({ factory: f.factory });
+  await extractor.extract({ record: { ...record, sourceKind: 'manual-note' }, evidence });
+  const prompt = f.state.prompts[0];
+  assert.match(prompt, /从原文描述的具体项目问题、已有做法或决策中/u);
+  assert.match(prompt, /不得把提炼任务改成一份重新验收资料的计划/u);
+  assert.match(prompt, /countermeasure 概括原文已经描述的处理方法与边界/u);
+  assert.match(prompt, /原文没有给出具体问题或方法时，明确说明不足，不编造/u);
+  assert.match(prompt, /人工资料仍须 facts 为空、mechanism 为空/u);
+  assert.match(prompt, /在 inferences 中归因于原文/u);
+  assert.ok(prompt.indexOf('提炼目标：') > prompt.indexOf('被观察数据结束。'));
+  extractor.dispose();
+});
+
 test('合法输出保留条件、例外与事实/推断/未知；没有引用不能声明已知事实', () => {
   const parsed = parse(draft()); assert.equal(parsed.phenomenon, '重试少一次'); assert.deepEqual(parsed.exceptions, ['非幂等操作需另行确认']);
   assert.throws(() => parse(draft({ evidenceRefs: [] })), /无引用/u);
