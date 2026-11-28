@@ -11,6 +11,7 @@
 import { lessonContent } from '../knowledge/lesson-content.mjs';
 import { memoryReferenceVersion } from '../knowledge/reference-version.mjs';
 import { flatText } from '../utils.mjs';
+import { snapshotLessonEvidence } from '../knowledge/source-evidence.mjs';
 import { lessonStatusOf } from '../lesson-status.mjs';
 import { CANDIDATE_CONTRACT, candidateToProposal } from './contracts.mjs';
 
@@ -141,7 +142,7 @@ export function promoteLessonToCandidate({
     playbook,
     steps
   });
-  const meta = { ...mapped.meta, sourceLessonIds: [lesson.id], sourceLessonHash: lesson.payloadHash ?? null, sourceLessonStatus: lesson.verificationStatus, sourceReferenceHash: version.referenceHash, sourceProjectId: lessonProjectId(lesson) };
+  const meta = { ...mapped.meta, sourceEvidence: snapshotLessonEvidence(lesson,mapped.payload.evidenceRefs), sourceLessonIds: [lesson.id], sourceLessonHash: lesson.payloadHash ?? null, sourceLessonStatus: lesson.verificationStatus, sourceReferenceHash: version.referenceHash, sourceProjectId: lessonProjectId(lesson) };
   const proposal = personalStore.submitProposal({
     targetId: null,
     payload: mapped.payload,

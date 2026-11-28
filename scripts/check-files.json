@@ -389,5 +389,7 @@
   "scripts/e2e/desktop-memory-context.mjs",
   "src/knowledge/reference-workbench.mjs",
   "tests/reference-workbench.test.mjs",
-  "scripts/e2e/desktop-knowledge-edit.mjs"
+  "scripts/e2e/desktop-knowledge-edit.mjs",
+  "src/knowledge/source-evidence.mjs",
+  "tests/source-evidence.test.mjs"
 ]

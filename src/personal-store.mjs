@@ -953,7 +953,7 @@ export class PersonalKnowledgeStore {
           ref,
           kind:safeText(item.kind ?? 'other',40,'lesson evidence kind',true),
           excerpt:safeText(excerpt,2000,'lesson evidence excerpt'),
-          contentHash:safeText(item.contentHash ?? sha256(String(excerpt)),128,'lesson evidence hash',true)
+          contentHash:safeText(item.contentHash ?? sha256(String(excerpt).trim()),128,'lesson evidence hash',true)
         };
       });
       valid(new Set(rows.map((row)=>row.ref)).size === rows.length,'Duplicate lesson evidence reference');
@@ -1110,7 +1110,7 @@ export class PersonalKnowledgeStore {
           ref,
           safeText(item.kind ?? 'other',40,'lesson evidence kind',true),
           safeText(excerpt,2000,'lesson evidence excerpt'),
-          safeText(item.contentHash ?? sha256(String(excerpt)),128,'lesson evidence hash',true),
+          safeText(item.contentHash ?? sha256(String(excerpt).trim()),128,'lesson evidence hash',true),
           stamp
         );
         if(Number(inserted?.changes) > 0) known.add(ref);

@@ -1,0 +1,63 @@
+{
+  "actor": "agent",
+  "independentHumanVerdict": null,
+  "providerGenerations": 5,
+  "fixedContextComparisons": [
+    {
+      "variant": "evidence-only",
+      "model": "deepseek-flash",
+      "inputHash": "d90b427b626f393bb2ab8540f3d9b548737e35f2767e3019619bd552a87c2af4",
+      "startedAt": "2026-11-28T05:27:40.530Z",
+      "independentHumanVerdict": null,
+      "stopReason": "stop",
+      "errorMessage": null,
+      "toolCalls": 0,
+      "textCharacters": 2138,
+      "endedAt": "2026-11-28T05:27:55.213Z"
+    },
+    {
+      "variant": "evidence-and-check",
+      "model": "deepseek-flash",
+      "inputHash": "3e6a595c6917fa7f138a5af81b6104968303ce27c1cd8959aa725221f42d9a16",
+      "startedAt": "2026-11-28T05:27:55.214Z",
+      "independentHumanVerdict": null,
+      "stopReason": "stop",
+      "errorMessage": null,
+      "toolCalls": 0,
+      "textCharacters": 2399,
+      "endedAt": "2026-11-28T05:28:06.832Z"
+    },
+    {
+      "variant": "evidence-with-previous-generic-guidance",
+      "model": "deepseek-flash",
+      "inputHash": "692c611ae55a2c6c96c767a0ac69952c445125bd72d08a0c8eae5212abd364a4",
+      "startedAt": "2026-11-28T05:28:25.897Z",
+      "independentHumanVerdict": null,
+      "stopReason": "stop",
+      "errorMessage": null,
+      "toolCalls": 0,
+      "textCharacters": 1563,
+      "endedAt": "2026-11-28T05:28:35.781Z"
+    }
+  ],
+  "diagnosis": {
+    "evidenceOnly": "still repeated unsupported always-true boundary",
+    "evidenceWithPreviousGenericGuidance": "still repeated unsupported always-true boundary",
+    "targetedComparisonHint": "corrected comparison premise, but embeds bug-specific hint and is not a general repair or acceptance"
+  },
+  "actualApplication": {
+    "project": "P2",
+    "providerGenerations": 2,
+    "freshExtractionAndReuse": true,
+    "fixedEvidenceProvidedInKnowledgeRevision": true,
+    "oldAlwaysTrueBoundaryRepeated": false,
+    "remainingUnsupportedInference": "answer claims sequence-only or identity-only is insufficient without establishing required assumptions",
+    "semanticQualityGate": "not-passed",
+    "independentHumanAcceptance": false,
+    "humanAdoption": null,
+    "benefit": null
+  },
+  "productionModelSettingsChanged": false,
+  "experimentalGuidanceAdopted": false,
+  "newRealProjectSourcesRead": false
+}

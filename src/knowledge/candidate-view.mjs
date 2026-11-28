@@ -1,5 +1,6 @@
 // 待审候选的统一只读视图：定位计数、经验列表与提升回执使用相同的归属和正文口径。
 import { lessonContent } from './lesson-content.mjs';
+import { fixedSourceEvidence } from './source-evidence.mjs';
 import { proposalReviewHash } from './experience-review.mjs';
 import { CANDIDATE_CONTRACT } from '../knowledge-loop/contracts.mjs';
 
@@ -28,7 +29,8 @@ export function candidateReviewView({ proposal, personalStore, ownerStore, proje
   const domains = unique(list(payload.domains));
   const scopeLabel = projectId ? `仅项目：${projectName(projectId)}`
     : `${payload.layer === 'applied' ? '应用层' : '域级共享'}：${domains.join('、') || '未指定域（请核对范围）'}`;
-  const evidence = lessons.flatMap(({ lesson }) => list(lesson?.evidence));
+  const frozenEvidence = fixedSourceEvidence(meta);
+  const evidence = frozenEvidence ?? lessons.flatMap(({ lesson }) => list(lesson?.evidence));
   const refs = unique([...list(payload.evidenceRefs), ...evidence.map((row) => row.ref)]);
   const evidenceText = refs.map((ref) => {
     const excerpts = unique(evidence.filter((row) => row.ref === ref).map((row) => row.excerpt));
@@ -46,7 +48,7 @@ export function candidateReviewView({ proposal, personalStore, ownerStore, proje
     content: text(payload.content ?? payload.claim), scopeLabel,
     applicability: list(meta.applicability), exceptions: list(meta.exceptions),
     facts: list(meta.facts), inferences: list(meta.inferences), unknowns: list(meta.unknowns),
-    validationSuggestions: list(meta.validationSuggestions), evidenceText,
+    validationSuggestions: list(meta.validationSuggestions), evidenceText: frozenEvidence?.length ? '提升时已固定的来源节选（不代表运行验证）：\n'+evidenceText : evidenceText,
     sourceLabel: sources.join('\n') || '未记录来源',
     verificationLabel: ({ verified: '已验证', unverified: '待验证', needs_reverification: '需重新验证', disputed: '有争议' })[payload.verificationStatus] || '待验证',
     status: text(proposal.status), createdAt: text(proposal.created_at),
