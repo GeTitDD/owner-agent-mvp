@@ -9,7 +9,7 @@
 //   找不到的路径单独列出并提醒谨慎采信。
 import path from 'node:path';
 import os from 'node:os';
-import { mkdtempSync, rmSync, existsSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, existsSync, readFileSync, statSync } from 'node:fs';
 import { resolvePiModel } from './pi-model-catalog.mjs';
 import { READONLY_TOOLS, FORBIDDEN_TOOLS } from './pstack/playbooks.mjs';
 import { scanMattSkills, scanPstackSkills } from './knowledge/skills.mjs';
@@ -224,9 +224,13 @@ export function buildChatPrompt({
 }
 
 // 文件引用：允许 `src/a.mjs`、`./src/a.mjs`、`src\\a.mjs`，可带 :行号。
-// 纯文件名（没有目录分隔符）只认反引号里的写法，避免把「Node.js」这类词误判成路径。
+// 无目录的反引号内容也可能是代码成员：已存在文件或常见文件后缀才视为文件线索。
+// 扩展名必须完整匹配，避免将 state.workspace 截成 state.workspac。
 const CHAT_CITATION_RE =
-  /(^|[\s`'"“”‘’()[\]{}<>,，。：:；;])((?:\.{1,2}[\\/])?[A-Za-z0-9_@.+\-\\/]+\.[A-Za-z][A-Za-z0-9]{0,7})(?::(\d{1,6}))?/gu;
+  /(^|[\s`'"“”‘’()[\]{}<>,，。：:；;])((?:\.{1,2}[\\/])?[A-Za-z0-9_@.+\-\\/]+\.[A-Za-z][A-Za-z0-9_-]*)(?::(\d{1,6}))?(?![A-Za-z0-9_@+\-\\/]|\.[A-Za-z0-9_@+\-\\/])/gu;
+const CHAT_FILE_EXTENSIONS = new Set(('md mdx txt rst json jsonl yaml yml toml ini cfg conf env log csv tsv xml html htm css scss less sass '
+  + 'js jsx mjs cjs ts tsx mts cts vue svelte py pyw rb rs go c cc cpp cxx h hpp java kt kts swift sh bash zsh fish ps1 bat cmd '
+  + 'sql graphql gql proto ipynb r tex svg png jpg jpeg gif webp avif ico pdf zip gz wasm lock sum map').split(' '));
 
 /**
  * 从回答正文里提取文件引用并落地检查。
@@ -249,11 +253,14 @@ export function verifyChatCitations(projectRoot, text, { limit = MAX_CITATIONS }
     if (!/[\\/]/u.test(token) && boundary !== '`') continue;
     const normalized = token.replaceAll('\\', '/').replace(/^\.\//u, '');
     if (!normalized || normalized.split('/').includes('..')) continue;
-    if (seen.has(normalized)) continue;
-    seen.add(normalized);
     const absolute = path.resolve(absoluteRoot, normalized);
     const inside = absolute === absoluteRoot || absolute.startsWith(`${absoluteRoot}${path.sep}`);
-    if (inside && existsSync(absolute)) citations.push({ path: normalized, line });
+    let fileExists = false;
+    try { fileExists = inside && statSync(absolute).isFile(); } catch { /* 不存在或不可读的文件仍可提示缺失 */ }
+    if (!/[\\/]/u.test(token) && !fileExists && !CHAT_FILE_EXTENSIONS.has(path.extname(normalized).slice(1).toLowerCase())) continue;
+    if (seen.has(normalized)) continue;
+    seen.add(normalized);
+    if (fileExists) citations.push({ path: normalized, line });
     else missing.push(normalized);
     if (seen.size >= limit) break;
   }

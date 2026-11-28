@@ -1,0 +1,12 @@
+{
+  "passed": false,
+  "assertions": 2,
+  "checks": [
+    "应用就绪",
+    "真实 SDK 回复完成"
+  ],
+  "screenshots": [],
+  "packaged": false,
+  "providerCalls": 0,
+  "loopbackRequests": 1
+}

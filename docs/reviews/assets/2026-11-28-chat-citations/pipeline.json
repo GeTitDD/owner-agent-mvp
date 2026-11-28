@@ -1,0 +1,42 @@
+[
+  {
+    "name": "full-tests",
+    "exitCode": 0,
+    "durationSeconds": 131.372
+  },
+  {
+    "name": "syntax",
+    "exitCode": 0,
+    "durationSeconds": 19.6
+  },
+  {
+    "name": "card-shell",
+    "exitCode": 0,
+    "durationSeconds": 19.158
+  },
+  {
+    "name": "card-projects",
+    "exitCode": 0,
+    "durationSeconds": 16.181
+  },
+  {
+    "name": "slash",
+    "exitCode": 0,
+    "durationSeconds": 12.627
+  },
+  {
+    "name": "config-box",
+    "exitCode": 0,
+    "durationSeconds": 16.741
+  },
+  {
+    "name": "mac-build",
+    "exitCode": 0,
+    "durationSeconds": 17.828
+  },
+  {
+    "name": "packaged-citations",
+    "exitCode": 0,
+    "durationSeconds": 20.491
+  }
+]

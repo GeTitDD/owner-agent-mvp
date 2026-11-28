@@ -133,6 +133,8 @@ jobs:
         run: npm run e2e:desktop:development-threads
       - name: Windows long thread source reading journey
         run: npm run e2e:desktop:thread-reading
+      - name: Windows chat file citation journey
+        run: npm run e2e:desktop:chat-citations
       - name: Windows composer sizing and draft journey
         run: npm run e2e:desktop:composer-sizing
       - name: Windows explicit external source journey
@@ -177,6 +179,12 @@ jobs:
           $env:OWNER_AGENT_PACKAGED_EXECUTABLE = Join-Path $pwd "dist-companion/win-unpacked/Owner Companion.exe"
           $env:SHOTS_DIR = ".verify/thread-reading-packaged"
           npm run e2e:desktop:thread-reading
+      - name: Packaged Windows chat file citation journey
+        shell: pwsh
+        run: |
+          $env:OWNER_AGENT_PACKAGED_EXECUTABLE = Join-Path $pwd "dist-companion/win-unpacked/Owner Companion.exe"
+          $env:SHOTS_DIR = ".verify/chat-citations-packaged"
+          npm run e2e:desktop:chat-citations
       - name: Packaged explicit external source smoke
         run: npm run e2e:packaged:thread-external
       - name: Packaged observer smoke
@@ -209,6 +217,8 @@ jobs:
             .verify/composer-sizing-packaged/
             .verify/thread-reading/
             .verify/thread-reading-packaged/
+            .verify/chat-citations-desktop/
+            .verify/chat-citations-packaged/
           if-no-files-found: warn
           retention-days: 14
       - name: Monty packaged smoke

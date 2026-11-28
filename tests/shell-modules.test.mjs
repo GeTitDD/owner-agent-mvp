@@ -16,6 +16,18 @@ const header = require('../desktop/shell-header.cjs');
 const compose = require('../desktop/shell-compose.cjs');
 const stream = require('../desktop/shell-stream.cjs');
 
+test('文件引用按路径与行号显示，兼容旧字符串且不输出对象占位', () => {
+  assert.deepEqual(compose.fileCitationRows({
+    citations: [{ path: 'src/retry.js', line: 12 }, { path: 'README.md', line: 0 }, 'docs/old.md', null, { path: '' }, { line: 5 }],
+    missingCitations: ['docs/missing.md', null, { path: 'not-a-valid-missing-value' }]
+  }), [
+    ['引用', 'src/retry.js:12、README.md、docs/old.md'],
+    ['未找到', 'docs/missing.md']
+  ]);
+  assert.deepEqual(compose.fileCitationRows({ citations: [{ path: 'src/retry.js', line: -1 }] }), [['引用', 'src/retry.js']]);
+  assert.deepEqual(compose.fileCitationRows(), []);
+});
+
 // ── 顶栏：正在看的项目要按「已登记项目」校验 ──────────────────────
 
 test('knownScope 把已删除项目的旧视图退回全局', () => {

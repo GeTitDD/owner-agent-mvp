@@ -125,6 +125,25 @@ test('回答拼装：未找到的路径必须显式提醒', () => {
   assert.equal(composeChatAnswer('ok', []), 'ok');
 });
 
+test('代码成员表达式不冒充文件，也不能截取长扩展名或耗尽引用名额', () => {
+  const project = makeProject();
+  try {
+    const result = verifyChatCitations(project.root, [
+      '`global.fixture.researchCase.case_id`、`state.workspace`、`error.message`、',
+      '`workspace.current?.runId`、`window.location.assign`；真实文件 `src/retry.js:1`。'
+    ].join(''), { limit: 1 });
+    assert.deepEqual(result, { citations: [{ path: 'src/retry.js', line: 1 }], missing: [] });
+    const filename = 'README.customextension';
+    fs.writeFileSync(path.join(project.root, filename), 'custom file');
+    assert.deepEqual(verifyChatCitations(project.root, '`' + filename + '` docs/missing.customextension'), {
+      citations: [{ path: filename, line: 0 }], missing: ['docs/missing.customextension']
+    });
+    assert.deepEqual(verifyChatCitations(project.root, '`missing.json` Node.js https://example.com/path.json'), {
+      citations: [], missing: ['missing.json']
+    });
+  } finally { fs.rmSync(project.root, { recursive: true, force: true }); }
+});
+
 const fakeSdk = (rawSession, seen = {}) => ({
   ModelRuntime: { create: async () => ({ getModel: (provider, id) => ({ provider, id }) }) },
   DefaultResourceLoader: class {

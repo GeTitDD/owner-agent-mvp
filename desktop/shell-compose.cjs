@@ -1824,11 +1824,7 @@
         }
         if (result?.ok === false || result?.status === 'error') return modelFailureReply(result, context);
         const text = String(result?.answer ?? '').trim() || '这次没有结论。';
-        const cites = Array.isArray(result?.citations) ? result.citations.filter(Boolean) : [];
-        const missing = Array.isArray(result?.missingCitations) ? result.missingCitations.filter(Boolean) : [];
-        const rows = [];
-        if (cites.length) rows.push(['引用', cites.slice(0, 6).join('、')]);
-        if (missing.length) rows.push(['未找到', missing.slice(0, 6).join('、')]);
+        const rows = fileCitationRows(result);
         const refs=(result?.memory?.items??[]).map(item=>[`${item.kind==='knowledge'?'知识':'经验'} · ${item.statusLabel}`,`[${item.ref}] ${item.title}\n${item.reason} · ${item.matchReason}\n${item.content}\n适用条件：${(item.applicability??[]).join('；')||'未记录，使用前需核对'}\n例外 / 边界：${(item.exceptions??[]).join('；')||'未记录，不能推断无例外'}\n引用版本 SHA-256：${item.referenceHash||'旧记录未保存版本，无法核对'}\n证据：${item.evidenceRefs.join('；')||'未提供'}`]);
         const blocks=rows.length?[{type:'kv',title:'文件引用',rows}]:[];
         blocks.push(...skillUsageBlocks(result));
@@ -2303,5 +2299,20 @@
     };
   };
 
-  return { composerPlaceholder, composerKeyAction, parseCapabilityCommand, libraryReply, sinceReply, publishReply, distillReply, materialPreviewReply, candidateReviewBlock, replyParts, lessonsReply, decisionCandidateBlocks, decisionComposeReply, decisionReply, isExactBuiltinCommand, BUILTIN_COMMANDS, skillNameOf, modelFailureReply, modelQuestionOf, sameDraftContent, create };
+  // 主进程返回结构化路径，旧历史可能仍为字符串；不直接拼接对象或伪造行号。
+  const fileCitationRows = (result = {}) => {
+    const cites = (Array.isArray(result?.citations) ? result.citations : []).map(item => {
+      if (typeof item === 'string') return item.trim();
+      if (!item || typeof item.path !== 'string' || !item.path.trim()) return '';
+      return item.path.trim() + (Number.isSafeInteger(item.line) && item.line > 0 ? `:${item.line}` : '');
+    }).filter(Boolean);
+    const missing = (Array.isArray(result?.missingCitations) ? result.missingCitations : [])
+      .filter(item => typeof item === 'string' && item.trim()).map(item => item.trim());
+    const rows = [];
+    if (cites.length) rows.push(['引用', cites.slice(0, 6).join('、')]);
+    if (missing.length) rows.push(['未找到', missing.slice(0, 6).join('、')]);
+    return rows;
+  };
+
+  return { composerPlaceholder, composerKeyAction, parseCapabilityCommand, libraryReply, sinceReply, publishReply, distillReply, materialPreviewReply, candidateReviewBlock, replyParts, lessonsReply, decisionCandidateBlocks, decisionComposeReply, decisionReply, isExactBuiltinCommand, BUILTIN_COMMANDS, skillNameOf, modelFailureReply, modelQuestionOf, sameDraftContent, fileCitationRows, create };
 });
