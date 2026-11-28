@@ -1837,7 +1837,8 @@
             : result?.memory?.referenceTracking?.status === 'recorded'
               ? '已记录本轮完成对话引用；只表示向模型提供了资料，不代表采纳或收益。'
               : '本轮只展示提供的资料，未记录引用次数；不代表采纳或收益。']],
-          actions: result?.memory?.referenceTracking?.status === 'recorded' ? [{id:'reference-feedback',label:'记录采用 / 收益'}] : [],
+          actions: result?.memory?.referenceTracking?.status === 'recorded' ? [{id:'reference-feedback',label:'记录采用 / 收益'},
+            ...((result.memory.items??[]).some(item=>item.kind==='knowledge')?[{id:'open-knowledge-workbench',label:'知识工作台'}]:[])] : [],
           referenceTurnId: turnId, projectId: context.projectId || '', referenceTask: String(questionForModel ?? ''),
           referenceItems: (result?.memory?.items??[]).map(item=>({id:item.id,kind:item.kind,title:item.title})) });
         if(result?.memory?.omitted?.length)blocks.push({type:'kv',title:'未注入的资料',rows:result.memory.omitted.map(item=>[item.title,item.reason])});

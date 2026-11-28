@@ -907,7 +907,7 @@
             ? '这条经验已经被接受过，不会重复提交。'
             : '这条经验已经有一条待审候选，直接在上面审就行。';
           reply = { text: `没有新建候选：${why}`, blocks: result.reason === 'pending' && result.candidate
-            ? [window.OwnerShellCompose.candidateReviewBlock(result.candidate)] : result.knowledge ? [{type:'kv',title:'已沉淀的当前知识',rows:[['标题',result.knowledge.title],['正文',result.knowledge.content],['引用',`[knowledge:${result.knowledge.id}@${result.knowledge.revision}]`],['修订','需要修改时打开完整工作台，保留修订历史。']]}] : [] };
+            ? [window.OwnerShellCompose.candidateReviewBlock(result.candidate)] : result.knowledge ? [{type:'kv',title:'已沉淀的当前知识',rows:[['标题',result.knowledge.title],['正文',result.knowledge.content],['引用',`[knowledge:${result.knowledge.id}@${result.knowledge.revision}]`],['修订','需要修改时打开知识工作台，保存会创建新修订并保留历史。']]}] : [] };
         } else {
           answerLabel = '已提升为候选';
           reply = {
@@ -1146,7 +1146,7 @@
      * 没有选项目时当场拒绝、一个字都不写；同一条灵感点第二次返回已有经验，
      * 不新建第二条。动作只执行一次：点过之后按 answers 收起按钮。
      */
-    const actReceiptAction = (button) => ctx.report('提升为 Lesson', async () => {
+    const actReceiptAction = (button) => ctx.report(button.dataset.receiptAction==='open-knowledge-workbench'?'打开知识工作台':'提升为 Lesson', async () => {
       const sessionId = currentId();
       if (!listApi.canCompose(sessionId)) return;
       const cardNode = button.closest('[data-block="kv"]');
@@ -1168,6 +1168,20 @@
           for(const part of window.OwnerShellCompose.replyParts(reply))await store.append({id:sessionId,role:'assistant',...part});
           if(currentId()===sessionId&&ctx.ui.header.viewProjectId()===projectId)await ctx.refreshThread();
         }catch(error){notify(error?.message||String(error),'error');}finally{if(button.isConnected)button.disabled=false;}
+        return;
+      }
+      if (button.dataset.receiptAction === 'open-knowledge-workbench') {
+        button.disabled = true;
+        try {
+          const result = await window.companion.knowledge.open({ sessionId,
+            projectId: block.feedbackIdentity?.projectId ?? block.projectId ?? '',
+            turnId: block.referenceTurnId || '', identity: block.feedbackIdentity || null });
+          if (!result?.ok) { notify(result?.reason || '知识工作台未打开，请重试。', 'error'); return; }
+          if (result.reply) {
+            await store.append({ id: sessionId, role: 'assistant', text: result.reply.text, blocks: result.reply.blocks });
+            if (currentId() === sessionId) await ctx.refreshThread();
+          } else if (result.opened === false && result.reason) notify(result.reason, 'warn');
+        } finally { if (button.isConnected) button.disabled = false; }
         return;
       }
       if (['reference-feedback','edit-reference-feedback'].includes(button.dataset.receiptAction??'')) {

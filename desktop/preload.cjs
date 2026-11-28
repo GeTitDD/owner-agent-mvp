@@ -177,7 +177,7 @@ contextBridge.exposeInMainWorld('companion', Object.freeze({
     feedbackOpen: (input) => invoke('companion:reference-feedback-open', input),
     feedbackSave: (input) => invoke('companion:reference-feedback-save', input),
     detail: (input) => invoke('companion:knowledge-detail', input),
-    open: () => invoke('companion:knowledge-open')
+    open: (input) => invoke('companion:knowledge-open', input)
   }),
   skills: Object.freeze({
     catalog: (input) => invoke('companion:skill-catalog', input)

@@ -137,6 +137,8 @@ jobs:
         run: npm run e2e:desktop:chat-citations
       - name: Windows corrected memory context journey
         run: npm run e2e:desktop:memory-context
+      - name: Windows referenced knowledge workbench editing journey
+        run: npm run e2e:desktop:knowledge-edit
       - name: Windows composer sizing and draft journey
         run: npm run e2e:desktop:composer-sizing
       - name: Windows explicit external source journey
@@ -193,6 +195,12 @@ jobs:
           $env:OWNER_AGENT_PACKAGED_EXECUTABLE = Join-Path $pwd "dist-companion/win-unpacked/Owner Companion.exe"
           $env:SHOTS_DIR = ".verify/memory-context-packaged"
           npm run e2e:desktop:memory-context
+      - name: Packaged Windows referenced knowledge workbench editing journey
+        shell: pwsh
+        run: |
+          $env:OWNER_AGENT_PACKAGED_EXECUTABLE = Join-Path $pwd "dist-companion/win-unpacked/Owner Companion.exe"
+          $env:SHOTS_DIR = ".verify/knowledge-edit-packaged"
+          npm run e2e:desktop:knowledge-edit
       - name: Packaged explicit external source smoke
         run: npm run e2e:packaged:thread-external
       - name: Packaged observer smoke
@@ -229,6 +237,8 @@ jobs:
             .verify/chat-citations-packaged/
             .verify/memory-context-desktop/
             .verify/memory-context-packaged/
+            .verify/knowledge-edit-desktop/
+            .verify/knowledge-edit-packaged/
           if-no-files-found: warn
           retention-days: 14
       - name: Monty packaged smoke

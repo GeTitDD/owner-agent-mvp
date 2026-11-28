@@ -33,3 +33,13 @@ export function referenceFeedbackReceipt(result, { title = '' } = {}) {
       ['任务', feedback.task || '未填写'], ['理由', feedback.rationale || '未填写'], ['依据', feedback.evidenceRefs.join('；') || '未提供，收益保持未知'],
       ['性质', '人工反馈；不等于独立验证，不触发知识升级']], actions: [{ id: 'edit-reference-feedback', label: '核对历史 / 更正' }] };
 }
+
+
+/** 多条知识时让人选择当轮具体引用；这里只定位工作台，不作内容确认或反馈决定。 */
+export function referenceKnowledgeSelectionReply({ views, titles = new Map() }) {
+  return { text: '选择要在本机工作台核对的知识；打开不保存修改，旧会话引用保留。',
+    blocks: views.filter(view => view.reference.kind === 'knowledge').map(view => ({ type: 'kv',
+      title: titles.get(`knowledge:${view.reference.id}`) || view.reference.id,
+      rows: [['会话引用', `[knowledge:${view.reference.id}@${view.reference.revision}]`], ['说明', '将显示当前可编辑版本，并标明它与会话引用修订的关系。']],
+      actions: [{ id: 'open-knowledge-workbench', label: '打开这条知识' }], feedbackIdentity: view.reference })) };
+}

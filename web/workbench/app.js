@@ -2,7 +2,13 @@ const $=selector=>document.querySelector(selector);
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 import { renderMarkdown } from './markdown.js';
 
-const state={tab:'owner',selected:null,domain:'',items:[],domains:[],projects:[],project:null,mode:'view',proposals:[],isNew:false,detailTab:'content',revisions:[]};
+const state={tab:'owner',selected:null,domain:'',items:[],domains:[],projects:[],project:null,mode:'view',proposals:[],isNew:false,detailTab:'content',revisions:[],referenceRevision:null,editorSnapshot:null};
+let knowledgeSelectionSequence=0;
+const unsavedKnowledgeMessage='工作台有未保存修改，已保留草稿；请先保存，再打开其它引用。';
+function hasUnsavedKnowledgeEdits(){
+  if(!document.querySelector('#knowledgeForm')||state.selected?.readOnly||state.editorSnapshot===null)return false;
+  try{return JSON.stringify(editorPayload())!==state.editorSnapshot;}catch{return true;}
+}
 async function api(route,method='GET',body) {
   const res=await fetch(route,{method,headers:{...(method==='GET'?{}:{'content-type':'application/json','x-workbench-request':'1'})},body:body===undefined?undefined:JSON.stringify(body)});
   const payload=await res.json();if(!res.ok)throw Error(payload.error||`HTTP ${res.status}`);return payload;
@@ -14,6 +20,7 @@ function tag(content,kind=''){return `<span class="tag ${kind}">${esc(content)}<
 function nameScope(scope){return ({personal:'个人',domain:'工作区领域',project:'项目',package:'版本包', 'example-project':'示例项目'})[scope]||scope;}
 function nameLayer(layer){return ({domain:'L1 原理',applied:'L2 实践',project:'L3 项目'})[layer]||layer;}
 function nameStatus(status){return ({verified:'已验证',unverified:'未验证',needs_reverification:'待重新验证',disputed:'有争议'})[status]||status;}
+function nameDecisionStatus(status){return ({active:'生效中',superseded:'已被取代',abandoned:'已放弃'})[status]||'未知';}
 function setView(tab){state.tab=tab;for(const button of document.querySelectorAll('[data-tab]'))button.classList.toggle('active',button.dataset.tab===tab);
   for(const name of ['owner','knowledge','review','maintenance','projects'])$(`#${name}View`).hidden=tab!==name;
   $('#pageTitle').textContent=({owner:'Owner Agent · 项目总览',knowledge:'我的领域知识',review:'知识审核中心',maintenance:'知识维护 · 来源与同步',projects:'知识组合实验室'})[tab];
@@ -38,11 +45,19 @@ async function refresh(){await loadSummary();const query=new URLSearchParams({q:
 function renderList(){const list=$('#knowledgeList');$('#resultCount').textContent=`${state.items.length} 条知识`;
   list.innerHTML=state.items.length?state.items.map(item=>`<button class="knowledge-item ${item.id===state.selected?.id?'active':''}" data-id="${esc(item.id)}"><div class="item-top"><h3>${esc(item.title)}</h3><small>${item.readOnly?'只读':`r${item.revision}`}</small></div><p>${esc(item.excerpt)}</p><div class="tags">${tag(nameLayer(item.layer))}${tag(nameScope(item.scope),'dim')}${item.verificationStatus==='needs_reverification'?tag('需重新验证','warn'):''}${item.domains.slice(0,2).map(x=>tag(x,'dim')).join('')}</div></button>`).join(''):
     '<div class="empty-state empty-state-spaced"><p>没有匹配的知识。尝试改变筛选条件，或者新建一条。</p></div>';
-  list.querySelectorAll('button[data-id]').forEach(btn=>btn.addEventListener('click',()=>void selectKnowledge(btn.dataset.id)));
+  list.querySelectorAll('button[data-id]').forEach(btn=>btn.addEventListener('click',()=>void selectKnowledge(btn.dataset.id,{protectDraft:true})));
 }
 const defaultKnowledge=()=>({title:'',content:'',kind:'note',layer:'applied',scope:'personal',projectId:null,domains:state.domain?[state.domain]:[],tags:[],evidenceRefs:[],verificationStatus:'unverified',relations:{},sourceRef:null});
-async function selectKnowledge(id){try {state.selected=await api(`/api/knowledge/${encodeURIComponent(id)}`);state.isNew=false;renderList();renderEditor();}catch(e){hintError(e);}}
-function newKnowledge(){state.selected=defaultKnowledge();state.isNew=true;state.mode='edit';setView('knowledge');renderList();renderEditor();}
+async function selectKnowledge(id,{referenceRevision=null,protectDraft=false,showContent=false}={}){
+  const sequence=++knowledgeSelectionSequence;
+  try{const selected=await api(`/api/knowledge/${encodeURIComponent(id)}`);
+    if(sequence!==knowledgeSelectionSequence)return false;
+    if(protectDraft&&hasUnsavedKnowledgeEdits()){toast(unsavedKnowledgeMessage);return false;}
+    state.selected=selected;state.referenceRevision=referenceRevision;state.isNew=false;
+    if(showContent)state.detailTab='content';renderList();renderEditor();return true;
+  }catch(e){hintError(e);return false;}
+}
+function newKnowledge(){if(hasUnsavedKnowledgeEdits()){toast(unsavedKnowledgeMessage);return;}knowledgeSelectionSequence++;state.selected=defaultKnowledge();state.isNew=true;state.referenceRevision=null;state.mode='edit';setView('knowledge');renderList();renderEditor();}
 function optionList(items,value){return items.map(([v,title])=>`<option value="${esc(v)}" ${value===v?'selected':''}>${esc(title)}</option>`).join('');}
 function field(label,id,value,{multiline=false,rows=4,readonly=false,help='',placeholder=''}={}){
   return `<div class="field"><label for="${id}">${esc(label)}</label>${multiline?`<textarea id="${id}" rows="${rows}" ${readonly?'disabled':''} placeholder="${esc(placeholder)}">${esc(value)}</textarea>`:
@@ -54,12 +69,12 @@ function contentPanel(item,readOnly){return `
     ${field('知识标题','editTitle',item.title,{readonly:readOnly})}
     ${field('知识正文 / 研究结论','editContent',item.content,{multiline:true,rows:8,readonly:readOnly})}
     <div class="field-grid">
-      ${selectField('内容类型','editKind',item.kind,[['note','个人笔记'],['concept','概念'],['claim','知识主张'],['hypothesis','研究假设'],['procedure','实验流程'],['experiment','实验记录']],readOnly)}
+      ${selectField('内容类型','editKind',item.kind,[...(item.kind==='decision'?[['decision','决策']]:[]),['note','个人笔记'],['concept','概念'],['claim','知识主张'],['hypothesis','研究假设'],['procedure','实验流程'],['experiment','实验记录']],readOnly||item.kind==='decision')}
       ${selectField('知识抽象层级','editLayer',item.layer,[['domain','L1 · 原理'],['applied','L2 · 跨项目实践'],['project','L3 · 项目实例']],readOnly)}
     </div>
     <div class="field-grid">
       ${selectField('访问范围','editScope',item.scope,[['personal','个人'],['domain','工作区领域'],['project','项目专用'],['package','不可变版本包'],['example-project','示例项目']],readOnly)}
-      ${selectField('验证状态','editVerification',item.verificationStatus,[['unverified','未验证'],['verified','已验证（需证据）'],['needs_reverification','需要重新验证'],['disputed','存在争议']],readOnly)}
+      ${selectField(item.kind==='decision'?'验证元数据（非生效状态）':'验证状态','editVerification',item.verificationStatus,[['unverified','未验证'],['verified','已验证（需证据）'],['needs_reverification','需要重新验证'],['disputed','存在争议']],readOnly||item.kind==='decision')}
     </div>
     ${field('项目 ID（仅项目级知识）','editProject',item.projectId??'',{readonly:readOnly,help:'L3 项目知识只能绑定一个项目；跨项目层级不允许配置项目 ID。'})}
     ${field('领域（逗号分隔，可关联多个）','editDomains',(item.domains??[]).join(', '),{readonly:readOnly,placeholder:'pi-sdk, context-engineering'})}
@@ -68,7 +83,7 @@ function contentPanel(item,readOnly){return `
     ${field('知识关系 JSON','editRelations',JSON.stringify(item.relations??{},null,2),{multiline:true,rows:3,readonly:readOnly,help:'例如 {"depends_on":["some-knowledge-id"]}'})}
     ${item.sourceRef?`<p class="detail-summary">来源：${esc(item.sourceRef)}</p>`:''}
     <div class="detail-actions">
-      ${readOnly?'<button type="button" id="forkBtn" class="button primary">派生为个人知识</button>':`<button type="submit" class="button primary">${state.isNew?'创建知识':'保存新修订'}</button><button type="button" id="proposalBtn" class="button ghost">作为提案提交</button>`}
+      ${readOnly?'<button type="button" id="forkBtn" class="button primary">派生为个人知识</button>':`<button type="submit" class="button primary">${state.isNew?'创建知识':'保存新修订'}</button><button type="button" id="discardEditBtn" class="button ghost" title="恢复打开时的内容，不创建知识修订">撤销本次编辑</button><button type="button" id="proposalBtn" class="button ghost">作为提案提交</button>`}
     </div></form>`;}
 function renderEditor(){const item=state.selected;if(!item)return;
   const readOnly=!!item.readOnly;
@@ -78,8 +93,10 @@ function renderEditor(){const item=state.selected;if(!item)return;
   const panel=(id,content)=>`<div class="detail-tab-panel" data-panel="${id}" ${state.detailTab===id?'':'hidden'}>${content}</div>`;
   $('#detailPanel').innerHTML=`
     <div class="detail-heading"><div><div class="eyebrow">${state.isNew?'CREATE KNOWLEDGE':readOnly?'IMMUTABLE PACKAGE':'PERSONAL KNOWLEDGE'} ${item.revision?` · REV ${esc(item.revision)}`:''}</div>
-    <h2>${state.isNew?'新建知识条目':esc(item.title)}</h2></div>${readOnly?tag('版本锁定'):tag(item.verificationStatus?'● '+nameStatus(item.verificationStatus):'草稿','dim')}</div>
+    <h2>${state.isNew?'新建知识条目':esc(item.title)}</h2></div>${readOnly?tag('版本锁定'):tag(item.kind==='decision'?'● 决策 · '+nameDecisionStatus(item.decisionStatus):item.verificationStatus?'● '+nameStatus(item.verificationStatus):'草稿','dim')}</div>
     ${readOnly?'<div class="notice">已发布的领域包和示例项目文件只读。你可以派生一份个人知识进行编辑，不会破坏源版本。</div>':''}
+    ${state.referenceRevision?`<div class="notice" id="referenceNotice" role="status">从会话引用 r${state.referenceRevision} 打开；本页载入的编辑版本为 r${item.revision}。保存会创建新修订，原会话引用不变。</div>`:''}
+    ${item.kind==='decision'?`<div class="notice">决策状态：${nameDecisionStatus(item.decisionStatus)}。正文修订不会自动改变生效状态；生效状态仍在会话中核对。</div>`:''}
     <div class="detail-tabs" role="tablist">${tabButtons}</div>
     ${panel('content',contentPanel(item,readOnly))}
     ${state.isNew?'':panel('revisions','<div id="revisionHistory" class="history">正在读取修订…</div><div id="revisionDiff" class="revision-diff" hidden></div>')}
@@ -98,12 +115,14 @@ function renderEditor(){const item=state.selected;if(!item)return;
   if(readOnly){$('#forkBtn').addEventListener('click',async()=>{try{const fork=await api(`/api/knowledge/${encodeURIComponent(item.id)}/fork`,'POST',{scope:'personal'});toast('已派生个人知识');await refresh();await selectKnowledge(fork.id);}catch(e){hintError(e);}});}
   else {
     $('#knowledgeForm').addEventListener('submit',event=>{event.preventDefault();void saveKnowledge();});
+    $('#discardEditBtn').addEventListener('click',()=>{renderEditor();toast('已撤销未保存修改，已保存的知识未改变。');});
     $('#proposalBtn').addEventListener('click',()=>void submitProposal());
     $('#editScope').addEventListener('change',()=>{
       if($('#editScope').value==='project'){$('#editLayer').value='project';}
       else if($('#editLayer').value==='project'){$('#editLayer').value='applied';}
     });
   }
+  state.editorSnapshot=!readOnly&&document.querySelector('#knowledgeForm')?JSON.stringify(editorPayload()):null;
   if(!state.isNew){
     if(state.detailTab==='revisions')void loadHistory(item.id);
     if(state.detailTab==='sources')void loadProvenance(item.id);
@@ -122,7 +141,7 @@ function editorPayload(){let relations;
 async function saveKnowledge(){try{
   const p=editorPayload();const result=state.isNew?await api('/api/knowledge','POST',p):
     await api(`/api/knowledge/${encodeURIComponent(state.selected.id)}`,'PATCH',{...p,expectedRevision:state.selected.revision,note:'Web Workbench edit'});
-  toast(state.isNew?'知识已创建':'已保存新修订');await refresh();await selectKnowledge(result.id);
+  toast(state.isNew?'知识已创建':'已保存新修订');await refresh();await selectKnowledge(result.id,{referenceRevision:state.referenceRevision});
 }catch(e){hintError(e);}}
 async function submitProposal(){try{const payload=editorPayload();await api('/api/proposals','POST',{targetId:state.isNew?null:state.selected.id,payload,actor:'user',note:'Workbench 提交的待审修改'});toast('提案已提交，尚未修改知识');await loadSummary();}catch(e){hintError(e);}}
 function showRevisionDiff(revision){
@@ -319,7 +338,16 @@ async function init(){try{document.querySelectorAll('[data-tab]').forEach(b=>b.a
   setView('owner');await refresh();renderProjects();await loadOwner();
   setInterval(()=>{if(state.tab==='owner')void loadOwner(true);},15000);
 }catch(e){hintError(e);}}
-void init();
+const workbenchReady=init();
+// 桌面入口只交付明确条目身份；已有草稿不因另一个窗口的点击被丢弃。
+window.openReferencedKnowledge=async target=>{
+  await workbenchReady;
+  if(!target||typeof target.id!=='string'||!target.id||target.id.length>200||!Number.isSafeInteger(target.revision)||target.revision<1)return{opened:false,reason:'引用身份无效，未切换知识。'};
+  if(hasUnsavedKnowledgeEdits()){toast(unsavedKnowledgeMessage);return{opened:false,reason:unsavedKnowledgeMessage};}
+  const opened=await selectKnowledge(target.id,{referenceRevision:target.revision,protectDraft:true,showContent:true});
+  if(opened)setView('knowledge');
+  return{opened,reason:opened?'':'工作台选择已变化或条目未能读取，当前内容保留。'};
+};
 
 
 // Owner dashboard.

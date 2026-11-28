@@ -1,0 +1,5 @@
+
+> owner-agent-mvp@1.0.0 check
+> node scripts/check-syntax.mjs
+
+语法检查通过：391 个文件

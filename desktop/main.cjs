@@ -44,6 +44,8 @@ else app.setPath('userData', path.join(app.getPath('appData'), 'owner-agent-mvp'
 let pet = null;
 let panel = null;
 let fullWindow = null;
+let knowledgeWindow = null;
+let knowledgeWindowReady = null;
 let observerWindow = null;
 let tray = null;
 let store = null;
@@ -2794,8 +2796,7 @@ const hidePanel = () => {
 
 const openFull = async () => {
   if (fullWindow && !fullWindow.isDestroyed()) {
-    fullWindow.show();
-    fullWindow.focus();
+    if (!e2eOffscreen) { fullWindow.show(); fullWindow.focus(); }
     return;
   }
   let target = '';
@@ -2814,6 +2815,7 @@ const openFull = async () => {
     minWidth: 800,
     minHeight: 600,
     title: 'Owner Companion · 完整工作台',
+    show: !e2eOffscreen,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -2828,26 +2830,37 @@ const openFull = async () => {
   fullWindow.on('closed', () => { fullWindow = null; });
 };
 
-const openKnowledgeWorkbench = async () => {
+// 知识窗口只承载本机工作台，不能与可能加载 Gateway 的完整工作台共享实例。
+const openKnowledgeWorkbench = async (target = null) => {
   if (!workbenchUrl) throw new Error('本地知识工作台尚未启动');
-  if (fullWindow && !fullWindow.isDestroyed()) {
-    fullWindow.show();
-    fullWindow.focus();
-    return;
+  if (!knowledgeWindow || knowledgeWindow.isDestroyed()) {
+    const window = new BrowserWindow({
+      icon: APP_ICON, width: 1180, height: 820, minWidth: 800, minHeight: 600,
+      show: false, title: 'Owner Companion · 知识工作台',
+      webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true }
+    });
+    knowledgeWindow = window;
+    window.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    watchWindow(window, 'knowledge');
+    knowledgeWindowReady = window.loadURL(workbenchUrl);
+    window.on('closed', () => { if (knowledgeWindow === window) { knowledgeWindow = null; knowledgeWindowReady = null; } });
   }
-  fullWindow = new BrowserWindow({
-    icon: APP_ICON,
-    width: 1180,
-    height: 820,
-    minWidth: 800,
-    minHeight: 600,
-    title: 'Owner Companion · 知识工作台',
-    webPreferences: { nodeIntegration: false, contextIsolation: true, sandbox: true, webSecurity: true }
-  });
-  fullWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-  watchWindow(fullWindow, 'knowledge');
-  fullWindow.loadURL(workbenchUrl);
-  fullWindow.on('closed', () => { fullWindow = null; });
+  const window = knowledgeWindow;
+  const loaded = async () => {
+    try { await knowledgeWindowReady; }
+    catch (error) { if (knowledgeWindow === window) knowledgeWindowReady = null; throw error; }
+  };
+  if (!knowledgeWindowReady) knowledgeWindowReady = window.loadURL(workbenchUrl);
+  await loaded();
+  // 用户若已离开本机页面，先回本机工作台，再传递条目身份；不向外部页面注入来源信息。
+  const location = new URL(window.webContents.getURL()), expectedLocation = new URL(workbenchUrl);
+  if (location.origin !== expectedLocation.origin || location.pathname !== expectedLocation.pathname) {
+    knowledgeWindowReady = window.loadURL(workbenchUrl); await loaded();
+  }
+  // 定位失败不等于页面加载失败；保留已加载窗口及其草稿，重试不能触发刷新。
+  const result = target ? await window.webContents.executeJavaScript(`window.openReferencedKnowledge(${JSON.stringify(target)})`) : { opened: true };
+  if (!e2eOffscreen) { window.show(); window.focus(); }
+  return result;
 };
 
 /**
@@ -2893,6 +2906,7 @@ const createTray = () => {
       { label: '显示桌宠', click: () => { if (pet) { pet.show(); positionPet(); } } },
       { label: '打开面板', click: showPanel },
       { label: '完整工作台', click: () => { void openFull().catch(() => showPanel()); } },
+      { label: '知识工作台', click: () => { void openKnowledgeWorkbench().catch(error => { logError('knowledge.open', error); showPanel(); }); } },
       {
         label: '观察台',
         click: () => {
@@ -4683,9 +4697,30 @@ const registerIpc = () => {
     };
   });
 
-  ipcMain.handle('companion:knowledge-open', async (event) => {
+  ipcMain.handle('companion:knowledge-open', async (event, input) => {
     if (!fromCompanion(event)) throw new Error('Unauthorized');
-    await openKnowledgeWorkbench();
+    try {
+      let target = null;
+      if (input?.turnId || input?.identity) {
+        const { sessionId, projectId } = feedbackContext(input);
+        const turnId = String(input?.identity?.turnId ?? input?.turnId ?? '');
+        const source = requireChatSessions().referenceSource({ id: sessionId, turnId })?.block;
+        if (!source) throw Error('这轮没有保存可核对的引用入口，请从原回答打开。');
+        const { ReferenceFeedbackStore } = await importEsm('../src/knowledge/reference-feedback.mjs');
+        const feedback = new ReferenceFeedbackStore({ personalStore });
+        const views = input?.identity ? [feedback.prepare({ ...input.identity, sessionId, projectId })]
+          : feedback.listTurn({ turnId, sessionId, projectId }).filter(view => view.reference.kind === 'knowledge');
+        if (!views.length) throw Error('这轮没有可定位的知识引用，未打开其它条目。');
+        if (views.length > 1) {
+          const { referenceKnowledgeSelectionReply } = await importEsm('../src/knowledge/reference-feedback-view.mjs');
+          return { ok: true, reply: referenceKnowledgeSelectionReply({ views,
+            titles: new Map((source.referenceItems ?? []).map(item => [`${item.kind}:${item.id}`, item.title])) }) };
+        }
+        const { referenceWorkbenchTarget } = await importEsm('../src/knowledge/reference-workbench.mjs');
+        target = referenceWorkbenchTarget({ personalStore, identity: views[0].reference });
+      }
+      return { ok: true, ...await openKnowledgeWorkbench(target) };
+    } catch (error) { return { ok: false, reason: error?.message || '知识工作台未打开，当前草稿保留。' }; }
   });
 
   // #86 会话扫描：读本机 Codex / Claude Code 的会话，按工作目录匹配项目后产决策候选。

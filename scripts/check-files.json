@@ -386,5 +386,8 @@
   "src/knowledge/reviewed-source.mjs",
   "tests/reviewed-source.test.mjs",
   "tests/chat-memory-context.test.mjs",
-  "scripts/e2e/desktop-memory-context.mjs"
+  "scripts/e2e/desktop-memory-context.mjs",
+  "src/knowledge/reference-workbench.mjs",
+  "tests/reference-workbench.test.mjs",
+  "scripts/e2e/desktop-knowledge-edit.mjs"
 ]
