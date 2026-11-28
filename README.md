@@ -20,6 +20,7 @@
 
 ### 2026-11-28
 
+- 更正数据存储位置与隔离启动说明，明确项目/会话库和知识库可能位于不同目录，方便定位与备份。
 - 修复展开长来源后切换会话，返回时阅读位置跳动的问题；已读原文与草稿保持，主动收起的来源仍保持收起。
 - 窄窗口下，输入框会随全局提示、技能选择和草稿换行调整高度；放宽窗口恢复紧凑布局，保留草稿、选区和焦点。
 - 修复跨平台构建时遗漏目标运行组件的问题，构建前核对平台和版本，校验失败时中止；多个架构组件并存时选择正确组件。Windows 实际运行仍待目标环境验收。
@@ -216,16 +217,27 @@ DEEPSEEK_API_KEY 等环境变量     没有登录态时的兜底
 
 ## 数据放在哪
 
+桌面应用默认目录：Windows 为 `%APPDATA%\owner-agent-mvp`，macOS 为 `~/Library/Application Support/owner-agent-mvp`。`--user-data-dir` 可指定其它桌面目录。
+
 ```text
-%APPDATA%\owner-agent-mvp\
+<桌面 userData>/
 ├─ owner.sqlite        项目、会话、任务、观察事件
-├─ knowledge.sqlite    知识库
-├─ companion.json      配置（不含密钥）
-├─ exports\            已发布版本的导出
-└─ global-chat\        全局会话的只读工作目录
+├─ companion.json      配置（不含模型密钥）
+├─ exports/            已发布版本的导出
+└─ global-chat/        全局会话的只读工作目录
 ```
 
-密钥只从环境变量或 `~/.pi` 读取，**不写入 `companion.json`，也不回显在界面里**。
+知识与不可变修订默认保存在另一个文件，不随桌面目录自动移动：
+
+```text
+~/.domain-context/index.sqlite
+```
+
+知识库位置依次采用 `OWNER_KNOWLEDGE_DB`、`DOMAIN_CONTEXT_DB`，均未设置时才使用上述默认文件。项目/会话库可由 `OWNER_AGENT_DB` 覆盖，否则使用桌面目录中的 `owner.sqlite`。
+
+只指定 `--user-data-dir` 不会同时隔离知识库；需要独立验收或测试数据时，还应明确指定 `OWNER_KNOWLEDGE_DB`。`knowledge.sqlite` 可以作为自定义文件名，但不是当前桌面程序的默认知识库位置。定位或备份数据时，请分别确认实际使用的项目/会话库与知识库。
+
+模型密钥从环境变量或 `~/.pi` 读取，**不写入 `companion.json`，也不回显在界面里**。
 
 ## 架构
 
