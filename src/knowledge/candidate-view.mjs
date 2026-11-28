@@ -48,7 +48,7 @@ export function candidateReviewView({ proposal, personalStore, ownerStore, proje
     content: text(payload.content ?? payload.claim), scopeLabel,
     applicability: list(meta.applicability), exceptions: list(meta.exceptions),
     facts: list(meta.facts), inferences: list(meta.inferences), unknowns: list(meta.unknowns),
-    validationSuggestions: list(meta.validationSuggestions), evidenceText: frozenEvidence?.length ? '提升时已固定的来源节选（不代表运行验证）：\n'+evidenceText : evidenceText,
+    validationSuggestions: list(meta.validationSuggestions), evidenceText: frozenEvidence?.length ? '提升时已固定的来源节选（不代表运行验证）：\n'+(frozenEvidence.some(row=>row.normalization)?'已核对原文首尾空白；历史经验与摘要未改写。\n':'')+evidenceText : evidenceText,
     sourceLabel: sources.join('\n') || '未记录来源',
     verificationLabel: ({ verified: '已验证', unverified: '待验证', needs_reverification: '需重新验证', disputed: '有争议' })[payload.verificationStatus] || '待验证',
     status: text(proposal.status), createdAt: text(proposal.created_at),

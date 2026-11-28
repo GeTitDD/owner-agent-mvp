@@ -392,5 +392,7 @@
   "scripts/e2e/desktop-knowledge-edit.mjs",
   "src/knowledge/source-evidence.mjs",
   "tests/source-evidence.test.mjs",
-  "scripts/e2e/desktop-markdown-tables.mjs"
+  "scripts/e2e/desktop-markdown-tables.mjs",
+  "src/knowledge-loop/idea-source.mjs",
+  "tests/legacy-source-evidence.test.mjs"
 ]

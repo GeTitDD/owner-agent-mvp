@@ -1,0 +1,29 @@
+// 旧证据只在同版人工原文能证明差异仅为首尾空白时准备新快照；历史经验本身不能被修写。
+import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';import os from 'node:os';import path from 'node:path';
+import{OwnerStore}from'../src/owner-store.mjs';import{PersonalKnowledgeStore}from'../src/personal-store.mjs';import{readIdeaExtractionSource}from'../src/knowledge-loop/idea-extraction.mjs';import{normalizeLesson}from'../src/knowledge-loop/contracts.mjs';import{promoteLessonToCandidate}from'../src/knowledge-loop/promotion.mjs';import{candidateReviewView}from'../src/knowledge/candidate-view.mjs';import{sha256}from'../src/utils.mjs';
+const fixture=t=>{const root=fs.mkdtempSync(path.join(os.tmpdir(),'owner-legacy-source-')),owner=new OwnerStore(':memory:'),personal=new PersonalKnowledgeStore(':memory:');t.after(()=>{owner.close();personal.close();fs.rmSync(root,{recursive:true,force:true});});for(const id of ['a','b']){const dir=path.join(root,id);fs.mkdirSync(dir);owner.registerProject({id,name:id,root:dir});}const idea=owner.addIdeaItem({projectId:'a',title:'旧来源',rawText:'甲'.repeat(220)+' 条件仍须核对，原文没有执行成功证明。'}),source=readIdeaExtractionSource({ownerStore:owner,projectId:'a',ideaId:idea.id}),row=source.evidence[1];assert.equal(row.excerpt[0],' ');const receipt={protocol:'lesson-extraction/v1',projectId:'a',sourceRecordId:source.record.id,inputHash:'b'.repeat(64),model:'fixture',providedAt:'2026-11-28T00:00:00.000Z',evidenceRefs:[row.ref],skill:{id:'test',name:'test',source:'test',sourcePath:'/test',version:'c'.repeat(64),policyVersion:'d'.repeat(64),mode:'explicit'}};const lesson=personal.addLesson(normalizeLesson({projectId:'a',sourceRecordId:source.record.id,phenomenon:'旧来源边界核对',countermeasure:'保留适用前提',scope:{layer:'project',projectId:'a',domainIds:[]},verificationStatus:'inferred',evidenceRefs:[row.ref],extractions:[receipt]}),{evidence:[{...row,recordId:source.record.id,contentHash:sha256(row.excerpt)}]});return{root,owner,personal,idea,source,row,lesson};};
+test('旧空白摘要与同版原文完全对应时可审阅、接受，保留核对收据且不改历史',t=>{
+ const f=fixture(t),before=f.personal.getLesson(f.lesson.id),result=promoteLessonToCandidate({personalStore:f.personal,ownerStore:f.owner,lessonId:f.lesson.id});const saved=result.proposal.meta.sourceEvidence[0];assert.equal(saved.excerpt,f.row.excerpt.trim());assert.equal(saved.contentHash,sha256(saved.excerpt));assert.equal(saved.normalization.kind,'trim-boundary-whitespace/v1');assert.equal(saved.normalization.sourceContentHash,sha256(f.row.excerpt));assert.equal(saved.normalization.leading,1);assert.equal(saved.normalization.trailing,0);assert.deepEqual(f.personal.getLesson(f.lesson.id),before);assert.ok(candidateReviewView({proposal:result.proposal,personalStore:f.personal}).evidenceText.includes('已核对原文首尾空白'));const done=f.personal.reviewProposal(result.proposal.id,{decision:'approved'});assert.ok(f.personal.get(done.applied_id).content.includes('已核对原文首尾空白'));assert.equal(f.personal.get(done.applied_id).verificationStatus,'unverified');assert.deepEqual(f.personal.getLesson(f.lesson.id),before);
+});
+for(const change of ['changed-source','changed-excerpt','wrong-hash','missing-owner','missing-receipt','foreign-owner','unknown-reference'])test(`不能证明仅首尾空白时拒绝：${change}`,t=>{
+ const f=fixture(t);let owner=f.owner;
+ if(change==='changed-source')f.owner.db.prepare('UPDATE owner_project_queue SET raw_text=raw_text||? WHERE id=?').run('来源改变',f.idea.id);
+ if(change==='changed-excerpt')f.personal.db.prepare('UPDATE knowledge_lesson_evidence SET excerpt=? WHERE lesson_id=?').run('另一段正文',f.lesson.id);
+ if(change==='wrong-hash')f.personal.db.prepare('UPDATE knowledge_lesson_evidence SET content_hash=? WHERE lesson_id=?').run('e'.repeat(64),f.lesson.id);
+ if(change==='missing-owner')owner=undefined;
+ if(change==='missing-receipt'){const row=f.personal.db.prepare('SELECT payload FROM knowledge_lessons WHERE id=?').get(f.lesson.id),payload=JSON.parse(row.payload);delete payload.extractions;f.personal.db.prepare('UPDATE knowledge_lessons SET payload=? WHERE id=?').run(JSON.stringify(payload),f.lesson.id);}
+ if(change==='foreign-owner'){let bodyReads=0;owner={getProject:id=>f.owner.getProject(id),getIdeaSourceHeader:()=>({projectId:'b'}),getIdeaItem:()=>{bodyReads++;throw Error('不得读取另一项目正文');}};t.after(()=>assert.equal(bodyReads,0));}
+ if(change==='unknown-reference')f.personal.db.prepare('UPDATE knowledge_lesson_evidence SET ref=? WHERE lesson_id=?').run(f.source.record.id+':8',f.lesson.id);
+ const before=f.personal.getLesson(f.lesson.id);assert.throws(()=>promoteLessonToCandidate({personalStore:f.personal,ownerStore:owner,lessonId:f.lesson.id}),/摘要不匹配|来源|另一项目/u);assert.equal(f.personal.proposals().length,0);assert.deepEqual(f.personal.getLesson(f.lesson.id),before);
+});
+
+test('正常证据不需要回读来源；缺失宿主不能扩大为额外读取',t=>{
+ const f=fixture(t);f.personal.db.prepare('UPDATE knowledge_lesson_evidence SET content_hash=? WHERE lesson_id=?').run(sha256(f.row.excerpt.trim()),f.lesson.id);const owner={getProject(){throw Error('不应回读来源');}};
+ const result=promoteLessonToCandidate({personalStore:f.personal,ownerStore:owner,lessonId:f.lesson.id});assert.equal(result.created,true);assert.equal(result.proposal.meta.sourceEvidence[0].normalization,undefined);
+});
+test('格式收据只接受有限、非零的首尾空白记录',async t=>{
+ const{fixedSourceEvidence}=await import('../src/knowledge/source-evidence.mjs');const row={ref:'idea:one@'+'a'.repeat(64)+':1',recordId:'idea:one@'+'a'.repeat(64),kind:'idea',excerpt:'正文',contentHash:sha256('正文')};
+ const receipt={kind:'trim-boundary-whitespace/v1',sourceContentHash:sha256(' 正文'),leading:1,trailing:0};
+ for(const change of [{kind:'arbitrary'},{sourceContentHash:row.contentHash},{leading:-1},{leading:0},{leading:0.5},{trailing:2000}])assert.throws(()=>fixedSourceEvidence({sourceEvidence:[{...row,normalization:{...receipt,...change}}]}),/摘要不匹配/u);
+ assert.deepEqual(fixedSourceEvidence({sourceEvidence:[{...row,normalization:receipt}]})[0].normalization,receipt);
+});

@@ -155,6 +155,8 @@ jobs:
         run: npm run e2e:desktop:experience-loop
       - name: Windows explicit adoption and benefit feedback journey
         run: npm run e2e:desktop:reference-feedback
+      - name: Windows legacy source normalization journey
+        run: npm run e2e:desktop:legacy-source
       - name: Windows source-to-feedback closed loop
         run: npm run e2e:desktop:experience-closed-loop
       - name: Windows asynchronous dreaming and comparison journey
@@ -185,6 +187,12 @@ jobs:
           $env:OWNER_AGENT_PACKAGED_EXECUTABLE = Join-Path $pwd "dist-companion/win-unpacked/Owner Companion.exe"
           $env:SHOTS_DIR = ".verify/thread-reading-packaged"
           npm run e2e:desktop:thread-reading
+      - name: Packaged Windows legacy source normalization journey
+        shell: pwsh
+        run: |
+          $env:OWNER_AGENT_PACKAGED_EXECUTABLE = Join-Path $pwd "dist-companion/win-unpacked/Owner Companion.exe"
+          $env:SHOTS_DIR = ".verify/legacy-source-packaged"
+          npm run e2e:desktop:legacy-source
       - name: Packaged Windows Markdown comparison table journey
         shell: pwsh
         run: |
@@ -233,6 +241,8 @@ jobs:
             .verify/experience-loop/
             .verify/reference-feedback/
             .verify/experience-closed-loop/
+            .verify/legacy-source-desktop/
+            .verify/legacy-source-packaged/
             .verify/dreaming/
             .verify/dreaming-packaged/
             .verify/memory-activation/

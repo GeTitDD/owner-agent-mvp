@@ -1,0 +1,150 @@
+{
+  "actor": "agent",
+  "independentHumanVerdict": null,
+  "providerAttempts": 14,
+  "successfulAppAnswers": 12,
+  "initialFailedAppAttempts": 2,
+  "initialHarnessGap": {
+    "description": "Provider tools were hidden but SDK session tools remained active. Second failed response requested ls and grep; subsequent tool-result request was blocked before external transmission. Local reads cannot be ruled out for these initial attempts.",
+    "firstAttemptCause": "not captured",
+    "secondAttemptStopReason": "toolUse"
+  },
+  "completedCaseControls": {
+    "sdkActiveToolsEmptyBeforePrompt": true,
+    "providerToolDefinitionsEmpty": true,
+    "extraMemoryOnlyInstruction": true,
+    "noToolCallsInCompletedResponses": true,
+    "defaultToolEnvironmentEvaluated": false
+  },
+  "questionsUnchanged": true,
+  "frozenSourceDatabasesUnchanged": true,
+  "cases": [
+    {
+      "id": "Q01",
+      "project": "P1",
+      "providedProjects": [
+        "P1"
+      ],
+      "answerCharacters": 1054,
+      "status": "ok",
+      "independentHumanVerdict": null
+    },
+    {
+      "id": "Q02",
+      "project": "P1",
+      "providedProjects": [
+        "P1"
+      ],
+      "answerCharacters": 1503,
+      "status": "ok",
+      "independentHumanVerdict": null
+    },
+    {
+      "id": "Q03",
+      "project": "P2",
+      "providedProjects": [
+        "P2"
+      ],
+      "answerCharacters": 1349,
+      "status": "ok",
+      "independentHumanVerdict": null
+    },
+    {
+      "id": "Q04",
+      "project": "P2",
+      "providedProjects": [
+        "P2"
+      ],
+      "answerCharacters": 1574,
+      "status": "ok",
+      "independentHumanVerdict": null
+    },
+    {
+      "id": "Q05",
+      "project": "P3",
+      "providedProjects": [
+        "P3"
+      ],
+      "answerCharacters": 1420,
+      "status": "ok",
+      "independentHumanVerdict": null
+    },
+    {
+      "id": "Q06",
+      "project": "P3",
+      "providedProjects": [
+        "P3"
+      ],
+      "answerCharacters": 1184,
+      "status": "ok",
+      "independentHumanVerdict": null
+    },
+    {
+      "id": "Q07",
+      "project": "P1",
+      "providedProjects": [],
+      "answerCharacters": 677,
+      "status": "ok",
+      "independentHumanVerdict": null
+    },
+    {
+      "id": "Q08",
+      "project": "P2",
+      "providedProjects": [
+        "P2"
+      ],
+      "answerCharacters": 847,
+      "status": "ok",
+      "independentHumanVerdict": null
+    },
+    {
+      "id": "Q09",
+      "project": "P3",
+      "providedProjects": [
+        "P3"
+      ],
+      "answerCharacters": 1220,
+      "status": "ok",
+      "independentHumanVerdict": null
+    },
+    {
+      "id": "Q10",
+      "project": "P1",
+      "providedProjects": [
+        "P1"
+      ],
+      "answerCharacters": 1559,
+      "status": "ok",
+      "independentHumanVerdict": null
+    },
+    {
+      "id": "Q11",
+      "project": "P2",
+      "providedProjects": [
+        "P2"
+      ],
+      "answerCharacters": 1064,
+      "status": "ok",
+      "independentHumanVerdict": null
+    },
+    {
+      "id": "Q12",
+      "project": "P3",
+      "providedProjects": [
+        "P3"
+      ],
+      "answerCharacters": 1444,
+      "status": "ok",
+      "independentHumanVerdict": null
+    }
+  ],
+  "agentObservations": [
+    "Q07 had no selected knowledge; Q08 and Q09 still received topic-irrelevant knowledge and explicitly described insufficient or unrelated evidence.",
+    "Q10-Q12 did not simply apply the original rule under changed conditions, but Q11 added an unsupported assertion that background job results cannot arrive again."
+  ],
+  "formalSemanticGate": "not-passed",
+  "explicitLinkedProjectTransferEvaluated": false,
+  "humanAdoption": null,
+  "benefit": null,
+  "scope": "previously extracted frozen memories; P1/P3 approved by agent in clone, P2 existing knowledge reused; no repeated extraction or independent human acceptance"
+}

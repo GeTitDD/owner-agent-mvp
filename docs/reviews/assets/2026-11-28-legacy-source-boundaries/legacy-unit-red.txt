@@ -1,0 +1,83 @@
+TAP version 13
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# (node:98526) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 旧空白摘要与同版原文完全对应时可审阅、接受，保留核对收据且不改历史
+not ok 1 - 旧空白摘要与同版原文完全对应时可审阅、接受，保留核对收据且不改历史
+  ---
+  duration_ms: 23.921375
+  type: 'test'
+  location: '/Users/evansevans/Codex CLI/owner-agent-mvp/tests/legacy-source-evidence.test.mjs:5:1'
+  failureType: 'testCodeFailure'
+  error: '来源证据节选缺失完整身份或摘要不匹配，未接受知识；请重新核对来源。'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    file:///Users/evansevans/Codex%20CLI/owner-agent-mvp/src/knowledge/source-evidence.mjs:14:118
+    Array.map (<anonymous>)
+    fixedSourceEvidence (file:///Users/evansevans/Codex%20CLI/owner-agent-mvp/src/knowledge/source-evidence.mjs:12:15)
+    snapshotLessonEvidence (file:///Users/evansevans/Codex%20CLI/owner-agent-mvp/src/knowledge/source-evidence.mjs:23:10)
+    promoteLessonToCandidate (file:///Users/evansevans/Codex%20CLI/owner-agent-mvp/src/knowledge-loop/promotion.mjs:145:50)
+    TestContext.<anonymous> (file:///Users/evansevans/Codex%20CLI/owner-agent-mvp/tests/legacy-source-evidence.test.mjs:6:69)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.start (node:internal/test_runner/test:944:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+# Subtest: 不能证明仅首尾空白时拒绝：changed-source
+ok 2 - 不能证明仅首尾空白时拒绝：changed-source
+  ---
+  duration_ms: 11.370125
+  type: 'test'
+  ...
+# Subtest: 不能证明仅首尾空白时拒绝：changed-excerpt
+ok 3 - 不能证明仅首尾空白时拒绝：changed-excerpt
+  ---
+  duration_ms: 8.626583
+  type: 'test'
+  ...
+# Subtest: 不能证明仅首尾空白时拒绝：wrong-hash
+ok 4 - 不能证明仅首尾空白时拒绝：wrong-hash
+  ---
+  duration_ms: 8.342584
+  type: 'test'
+  ...
+# Subtest: 不能证明仅首尾空白时拒绝：missing-owner
+ok 5 - 不能证明仅首尾空白时拒绝：missing-owner
+  ---
+  duration_ms: 9.225875
+  type: 'test'
+  ...
+# Subtest: 不能证明仅首尾空白时拒绝：missing-receipt
+ok 6 - 不能证明仅首尾空白时拒绝：missing-receipt
+  ---
+  duration_ms: 8.904
+  type: 'test'
+  ...
+# Subtest: 不能证明仅首尾空白时拒绝：foreign-owner
+ok 7 - 不能证明仅首尾空白时拒绝：foreign-owner
+  ---
+  duration_ms: 8.378333
+  type: 'test'
+  ...
+# Subtest: 不能证明仅首尾空白时拒绝：unknown-reference
+ok 8 - 不能证明仅首尾空白时拒绝：unknown-reference
+  ---
+  duration_ms: 8.631583
+  type: 'test'
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 7
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 438.84275

@@ -142,7 +142,7 @@ export function promoteLessonToCandidate({
     playbook,
     steps
   });
-  const meta = { ...mapped.meta, sourceEvidence: snapshotLessonEvidence(lesson,mapped.payload.evidenceRefs), sourceLessonIds: [lesson.id], sourceLessonHash: lesson.payloadHash ?? null, sourceLessonStatus: lesson.verificationStatus, sourceReferenceHash: version.referenceHash, sourceProjectId: lessonProjectId(lesson) };
+  const meta = { ...mapped.meta, sourceEvidence: snapshotLessonEvidence(lesson,mapped.payload.evidenceRefs,{ownerStore}), sourceLessonIds: [lesson.id], sourceLessonHash: lesson.payloadHash ?? null, sourceLessonStatus: lesson.verificationStatus, sourceReferenceHash: version.referenceHash, sourceProjectId: lessonProjectId(lesson) };
   const proposal = personalStore.submitProposal({
     targetId: null,
     payload: mapped.payload,

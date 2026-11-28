@@ -1,0 +1,8 @@
+{
+  "retiredAt": "2026-11-28T06:35:18.976Z",
+  "path": ".verify/knowledge-navigation/macos",
+  "asarSha256": "5e7a8f0650d3b6d48bf8b997521c3c07fb677c71f413777d8981779309c174d8",
+  "reason": "verified superseded generated candidate; reserve room for legacy-source build",
+  "logsAndScreenshotsRetained": true,
+  "humanAndRecoveryBaselinesTouched": false
+}

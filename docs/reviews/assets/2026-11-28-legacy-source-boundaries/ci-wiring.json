@@ -1,0 +1,8 @@
+{
+  "yamlParsed": true,
+  "journeys": [
+    "Windows legacy source normalization journey",
+    "Packaged Windows legacy source normalization journey"
+  ],
+  "windowsExecuted": false
+}
