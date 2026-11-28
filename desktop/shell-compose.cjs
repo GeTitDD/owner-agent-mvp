@@ -1828,7 +1828,9 @@
         const refs=(result?.memory?.items??[]).map(item=>[`${item.kind==='knowledge'?'知识':'经验'} · ${item.statusLabel}`,`[${item.ref}] ${item.title}\n${item.reason} · ${item.matchReason}\n${item.content}\n适用条件：${(item.applicability??[]).join('；')||'未记录，使用前需核对'}\n例外 / 边界：${(item.exceptions??[]).join('；')||'未记录，不能推断无例外'}\n引用版本 SHA-256：${item.referenceHash||'旧记录未保存版本，无法核对'}\n证据：${item.evidenceRefs.join('；')||'未提供'}`]);
         const blocks=rows.length?[{type:'kv',title:'文件引用',rows}]:[];
         blocks.push(...skillUsageBlocks(result));
-        blocks.push({type:'kv',title:'本轮经验引用（只读）',rows:refs.length?refs:[['说明',result?.memory?.reason||'本轮没有命中本地经验或知识；不能把通用回答当作已保存经验。']]});
+        blocks.push({type:'kv',title:'本轮经验引用（只读）',rows:[
+          ...(result?.memory?.contextReset || result?.memory?.historyOmittedCount ? [['依据核对','本轮按当前引用版本建立上下文；依据已变化或未能核对的历史回答未重新发送。会话原文与旧引用保留。']] : []),
+          ...(refs.length?refs:[['说明',result?.memory?.reason||'本轮没有命中本地经验或知识；不能把通用回答当作已保存经验。']])]});
         if (refs.length) blocks.push({ type:'kv', title:'引用计量', rows:[['说明',
           result?.memory?.referenceTracking?.status === 'failed'
             ? result.memory.referenceTracking.reason

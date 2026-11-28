@@ -1,0 +1,28 @@
+[personal-store] 知识表已补 decision_status 列（#87），0 行保持为空。
+(node:52426) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+OK 应用可输入
+OK 提问完成并保存
+OK 本轮仅一个协议请求
+OK 首轮实际 SDK 仅收到旧修订
+OK 首轮旧回答可追溯
+OK 更正知识不消费会话草稿
+OK 提问完成并保存
+OK 本轮仅一个协议请求
+OK 同一活会话的新请求包含 r2 与更正正文
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: 缓存和历史均没有把旧正文与旧回答再发给模型
+    at check (file:///Users/evansevans/Codex%20CLI/owner-agent-mvp/scripts/e2e/desktop-memory-context.mjs:29:35)
+    at file:///Users/evansevans/Codex%20CLI/owner-agent-mvp/scripts/e2e/desktop-memory-context.mjs:53:2 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v22.23.3

@@ -3575,17 +3575,19 @@ const registerIpc = () => {
       try{memory=await recallFor({projectId,query:recallQueryOf(question),linkedProjects:input?.linkedProjects});}
       catch(error){return{ok:false,status:'error',category:'memory-unavailable',projectId,
         answer:`本轮活跃记忆无法读取：${String(error?.message||'固定来源不可用').slice(0,600)}。尚未向模型发送本轮问题。请从 /整理记忆 核对当前版本或回退，处理后可重试原问题。`};}
+      const { recordCompletedChatReferences, chatReferenceTurnIsCurrent } = await importEsm('../src/knowledge/chat-references.mjs');
+      const history = sessionId ? requireChatSessions().historyForPrompt(sessionId, { beforeSeq: Number(input?.sourceSeq),
+        isReferenceCurrent: referencedTurn => chatReferenceTurnIsCurrent({ personalStore, memory, turnId: referencedTurn, sessionId, projectId }) }) : [];
       const result = await service.askStream({
         memory,
         project: target,
         question,
         model,
         sessionId,
-        history: sessionId ? requireChatSessions().historyForPrompt(sessionId, { beforeSeq: Number(input?.sourceSeq) }) : [],
+        history,
         signal: controller.signal,
         onEvent
       });
-      const { recordCompletedChatReferences } = await importEsm('../src/knowledge/chat-references.mjs');
       const referenceTracking = recordCompletedChatReferences({ personalStore, memory,
         result: controller.signal.aborted ? { ok:false, status:'aborted' } : result, turnId, sessionId, projectId });
       if (result.memory) result.memory.referenceTracking = referenceTracking;

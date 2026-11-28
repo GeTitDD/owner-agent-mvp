@@ -635,23 +635,53 @@ export class ChatSessionStore {
    * 给模型的续聊上下文：只取最近几轮成功消息，逐条截断。
    * 失败的助手消息不进入上下文，避免把错误提示当成事实。
    */
-  historyForPrompt(sessionId, { limit = CHAT_HISTORY_LIMIT, beforeSeq = 0 } = {}) {
+  historyForPrompt(sessionId, { limit = CHAT_HISTORY_LIMIT, beforeSeq = 0, isReferenceCurrent = null } = {}) {
     const key = String(sessionId ?? '').trim();
     if (!key) return [];
     const safeLimit = Math.min(Math.max(1, Number(limit) || CHAT_HISTORY_LIMIT), 30);
     const before = Number.isSafeInteger(beforeSeq) && beforeSeq > 0 ? beforeSeq : 0;
     const rows = this.db.prepare(`
-      SELECT role,text,status FROM owner_chat_messages
+      SELECT seq,role,text,status,blocks FROM owner_chat_messages
       WHERE session_id=? AND (role='user' OR status='ok')
         ${before ? 'AND seq < ?' : ''}
       ORDER BY seq DESC LIMIT ?
     `).all(...(before ? [key, before, safeLimit] : [key, safeLimit]));
-    return rows.reverse().map((row) => ({
-      role: row.role,
-      // 本机记录许可不等于模型外发许可；预览/原文块也不进入这条仅文本投影。
-      text: row.role === 'user' && parseOwnWriteCommand(row.text)
-        ? '/记灵感（原文仅本机记录；未纳入对话上下文）'
-        : String(row.text ?? '').slice(0, 600)
-    }));
+    // 长回答可能把引用卡分到后面的消息；只读同次提问、下一个用户输入之前的引用身份。
+    const followingReferences = typeof isReferenceCurrent === 'function' ? this.db.prepare(`
+      SELECT json_extract(block.value,'$.referenceTurnId') AS turnId,
+        CASE WHEN json_extract(block.value,'$.title')='本轮经验引用（只读）' THEN EXISTS(
+          SELECT 1 FROM json_each(block.value,'$.rows') pair
+          WHERE COALESCE(json_extract(pair.value,'$[0]'),json_extract(pair.value,'$.key'),'') LIKE '知识 ·%'
+             OR COALESCE(json_extract(pair.value,'$[0]'),json_extract(pair.value,'$.key'),'') LIKE '经验 ·%'
+        ) ELSE 0 END AS hasReferences
+      FROM owner_chat_messages message, json_each(message.blocks) block
+      WHERE message.session_id=? AND message.role='assistant' AND message.seq>=?
+        AND message.seq<COALESCE((SELECT MIN(seq) FROM owner_chat_messages WHERE session_id=? AND role='user' AND seq>?),9223372036854775807)
+        AND (json_type(block.value,'$.referenceTurnId')='text' OR json_extract(block.value,'$.title')='本轮经验引用（只读）')
+    `) : null;
+    return rows.reverse().map((row) => {
+      if (row.role === 'assistant' && typeof isReferenceCurrent === 'function') {
+        let current = false;
+        try {
+          const blocks = JSON.parse(row.blocks || '[]');
+          let turns = [...new Set(blocks.map(block => block.referenceTurnId).filter(Boolean))];
+          let hasReferences = turns.length || blocks.some(block => block.title === '本轮经验引用（只读）'
+            && block.rows?.some(pair => /^(?:知识|经验) ·/u.test(pair[0] ?? '')));
+          if (!turns.length) {
+            const following = followingReferences.all(key, row.seq, key, row.seq);
+            turns = [...new Set(following.map(block => block.turnId).filter(Boolean))];
+            hasReferences ||= turns.length > 0 || following.some(block => block.hasReferences);
+          }
+          current = !hasReferences || turns.length > 0 && turns.every(turnId => isReferenceCurrent(turnId) === true);
+        } catch { /* 来源身份无法核对时不把历史模型结论重新提供为依据。 */ }
+        if (!current) return { role: row.role, memoryOmitted: true,
+          text: '这条历史回答的经验依据已变化或本轮未能核对；原回答保留在会话中，本轮未重新提供。' };
+      }
+      return { role: row.role,
+        // 本机记录许可不等于模型外发许可；预览/原文块也不进入这条仅文本投影。
+        text: row.role === 'user' && parseOwnWriteCommand(row.text)
+          ? '/记灵感（原文仅本机记录；未纳入对话上下文）'
+          : String(row.text ?? '').slice(0, 600) };
+    });
   }
 }

@@ -1,0 +1,20 @@
+{
+  "passed": false,
+  "assertions": 9,
+  "checks": [
+    "应用可输入",
+    "提问完成并保存",
+    "本轮仅一个协议请求",
+    "首轮实际 SDK 仅收到旧修订",
+    "首轮旧回答可追溯",
+    "更正知识不消费会话草稿",
+    "提问完成并保存",
+    "本轮仅一个协议请求",
+    "同一活会话的新请求包含 r2 与更正正文"
+  ],
+  "screenshots": [],
+  "packaged": true,
+  "providerCalls": 0,
+  "loopbackRequests": 2,
+  "scope": "isolated synthetic knowledge; actual Electron/IPC/SDK/SQLite; not real semantic or human benefit acceptance"
+}

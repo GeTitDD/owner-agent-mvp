@@ -384,5 +384,7 @@
   "tests/memory-versions.test.mjs",
   "tests/fixtures/memory-version-race-worker.mjs",
   "src/knowledge/reviewed-source.mjs",
-  "tests/reviewed-source.test.mjs"
+  "tests/reviewed-source.test.mjs",
+  "tests/chat-memory-context.test.mjs",
+  "scripts/e2e/desktop-memory-context.mjs"
 ]

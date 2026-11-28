@@ -113,7 +113,8 @@
     "e2e:desktop:experience-closed-loop": "node scripts/e2e/desktop-reference-feedback.mjs --closed-loop",
     "e2e:desktop:dreaming": "node scripts/e2e/desktop-dreaming.mjs",
     "e2e:desktop:active-memory": "node scripts/e2e/desktop-active-memory.mjs",
-    "e2e:desktop:memory-activation": "node scripts/e2e/desktop-active-memory.mjs --flow"
+    "e2e:desktop:memory-activation": "node scripts/e2e/desktop-active-memory.mjs --flow",
+    "e2e:desktop:memory-context": "node scripts/e2e/desktop-memory-context.mjs"
   },
   "main": "desktop/main.cjs",
   "build": {

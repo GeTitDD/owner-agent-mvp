@@ -17,6 +17,7 @@ import { Type } from 'typebox';
 import { resolveChatSkill, skillBodyOf, readSkillDeclaration } from './knowledge/chat-catalog.mjs';
 import { createSkillTurn } from './knowledge/skill-policy.mjs';
 import { createChatProjectTools } from './chat-project-tools.mjs';
+import { memoryContextFingerprint } from './knowledge/chat-references.mjs';
 
 /** 对话模式允许使用的工具：只读白名单 + 取技能正文的 skill。 */
 export const CHAT_TOOLS = Object.freeze([...READONLY_TOOLS, 'skill']);
@@ -200,7 +201,7 @@ export function buildChatPrompt({
   const turns = (Array.isArray(history) ? history : [])
     .slice(-8)
     .map((item) => {
-      const role = item?.role === 'assistant' ? '你' : 'Owner';
+      const role = item?.memoryOmitted ? '历史说明' : item?.role === 'assistant' ? '你' : 'Owner';
       const text = String(item?.text ?? '').trim().slice(0, 600);
       return text ? `${role}：${text}` : '';
     })
@@ -750,8 +751,9 @@ export class PiChatService {
 
     const skillTurn = createSkillTurn({ skills: () => typeof this.skills === 'function' ? this.skills() : this.skills ?? chatSkillCatalogue(),
       implicitIds: this.implicitIds, explicitId: forcedSkill?.id ?? '', signal });
-    const activeMemoryFingerprint=String(memory?.activeMemory?.fingerprint??'');
-    if (existing && (existing.skillMaterial || existing.skillPolicy !== skillTurn.fingerprint || existing.activeMemoryFingerprint !== activeMemoryFingerprint)) {
+    const memoryFingerprint=memoryContextFingerprint(memory);
+    const memoryContextReset=Boolean(existing && existing.memoryFingerprint !== memoryFingerprint);
+    if (existing && (existing.skillMaterial || existing.skillPolicy !== skillTurn.fingerprint || memoryContextReset)) {
       this.drop(key);
       existing = null;
     }
@@ -798,7 +800,7 @@ export class PiChatService {
       session.beginTurn?.(skillTurn);
       if (entry) {
         entry.skillPolicy = skillTurn.fingerprint;
-        entry.activeMemoryFingerprint = activeMemoryFingerprint;
+        entry.memoryFingerprint = memoryFingerprint;
         entry.busy = true;
         entry.lastUsed = Date.now();
         // 这一轮可能被 steer 多次：等所有引导都处理完才算结束。
@@ -912,7 +914,7 @@ export class PiChatService {
         skill: forcedSkill?.id ?? '',
         skillUses: skillTurn.records(),
         rawAnswer: raw.trim().slice(0, MAX_ANSWER),
-        memory: memory ? { activeMemory:memory.activeMemory??null, items: memory.items ?? [], omitted: memory.omitted ?? [], reason: memory.reason ?? '' } : null,
+        memory: memory ? { activeMemory:memory.activeMemory??null, contextReset:memoryContextReset, historyOmittedCount:freshSession?history.filter(row=>row.memoryOmitted).length:0, items: memory.items ?? [], omitted: memory.omitted ?? [], reason: memory.reason ?? '' } : null,
         citations,
         missingCitations: missing,
         tools: [...tools],
