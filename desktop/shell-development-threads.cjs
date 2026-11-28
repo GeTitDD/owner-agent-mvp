@@ -154,7 +154,12 @@
               content.querySelector('blockquote').textContent = original.text; message.remove();
             }).catch((error) => { if (detail.isConnected) { message.textContent = `读取失败：${errorText(error)}。收起后重新展开可重试。`; message.setAttribute('role','alert'); } });
           });
-          if (state.sources[sourceKey]?.open) detail.open = true;
+          const cached = state.sources[sourceKey];
+          if (cached?.open) {
+            // 上层随后恢复滚动：先同步还原已读原文，不能等 toggle 后再撑高卡片。
+            if (cached.text) content.querySelector('blockquote').textContent = cached.text;
+            detail.open = true;
+          }
           section.append(detail);
         }
         if (git) {

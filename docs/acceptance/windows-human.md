@@ -41,3 +41,5 @@ npm run e2e:desktop:memory-activation
 [目标依赖修复与构建证据](../reviews/2026-11-28-native-platform-fix.md) 已取得 macOS 交叉构建的 Windows x64 目录，包含正确平台的 Monty 原生绑定与 worker；源码一致性和 PE x64 身份已核对。这不等于 Windows 程序已启动或通过视觉验收，也不是 portable 分发包。候选保存在 `.verify/native-platform-fix/windows/win-unpacked`，复制到目标环境时必须携带整个目录及 resources，不得只取 exe。之后仍按上方旅程与当前候选真实摘要执行，原生选择器与人工体验保持未验收。
 
 - 同日追加输入框高度修复候选：`.verify/composer-sizing-final/windows/win-unpacked`，源码与目标原生组件已核对；macOS 同旅程 31 项通过，Windows 开发态/打包态旅程已接 CI，实际运行仍未验收。[最新候选及截图证据](../reviews/2026-11-28-composer-sizing.md)。此前候选保留为历史产物，不用旧摘要冒充新版。
+
+- 同日追加长来源阅读恢复候选：`.verify/thread-reading-final/windows/win-unpacked`；源码与目标组件核对完成，Windows 实际运行仍待验收。[最新阅读修复与包身份](../reviews/2026-11-28-thread-reading.md)。

@@ -1,0 +1,28 @@
+{
+  "caseId": "H04",
+  "recordedAt": "2026-11-28T00:08:17.014Z",
+  "application": "development source based on e3d980d + reading fix",
+  "componentSha256": "fce90f7e2e01f4c727d658c20949024ceb9c6b189ab1a91cdb70e4f3c7275633",
+  "threadId": "thread_201e5d89-9643-4724-847f-9173ea5b4121",
+  "sessionId": "chat_5766d220-50ae-40bc-bfe9-ed2ea4f20347",
+  "sourceSeq": 8,
+  "humanTrialStarted": false,
+  "humanVerdict": null,
+  "crossDayReadingState": "not-prepared",
+  "modelRequests": 0,
+  "before": {
+    "scrollTop": 5139.5,
+    "offset": 99.7734375,
+    "sourceOpen": true,
+    "draft": "【代理准备草稿】继续从长来源核对 Windows 与人工门槛；保留原证据限制。"
+  },
+  "after": {
+    "scrollTop": 5139.5,
+    "offset": 99.7734375,
+    "sourceOpen": true,
+    "draft": "【代理准备草稿】继续从长来源核对 Windows 与人工门槛；保留原证据限制。"
+  },
+  "anchorDelta": 0,
+  "passed": true,
+  "h01h02MessagesUnchanged": true
+}

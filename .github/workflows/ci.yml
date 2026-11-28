@@ -131,6 +131,8 @@ jobs:
         run: npm run e2e:desktop:observation-reliability
       - name: Windows thread recovery journey
         run: npm run e2e:desktop:development-threads
+      - name: Windows long thread source reading journey
+        run: npm run e2e:desktop:thread-reading
       - name: Windows composer sizing and draft journey
         run: npm run e2e:desktop:composer-sizing
       - name: Windows explicit external source journey
@@ -169,6 +171,12 @@ jobs:
           $env:OWNER_AGENT_PACKAGED_EXECUTABLE = Join-Path $pwd "dist-companion/win-unpacked/Owner Companion.exe"
           $env:SHOTS_DIR = ".verify/composer-sizing-packaged"
           npm run e2e:desktop:composer-sizing
+      - name: Packaged Windows long thread source reading journey
+        shell: pwsh
+        run: |
+          $env:OWNER_AGENT_PACKAGED_EXECUTABLE = Join-Path $pwd "dist-companion/win-unpacked/Owner Companion.exe"
+          $env:SHOTS_DIR = ".verify/thread-reading-packaged"
+          npm run e2e:desktop:thread-reading
       - name: Packaged explicit external source smoke
         run: npm run e2e:packaged:thread-external
       - name: Packaged observer smoke
@@ -199,6 +207,8 @@ jobs:
             .verify/memory-activation-packaged/
             .verify/composer-sizing/
             .verify/composer-sizing-packaged/
+            .verify/thread-reading/
+            .verify/thread-reading-packaged/
           if-no-files-found: warn
           retention-days: 14
       - name: Monty packaged smoke

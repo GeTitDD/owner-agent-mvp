@@ -1,0 +1,5 @@
+
+DevTools listening on ws://127.0.0.1:49817/devtools/browser/e267a56d-abd6-4d20-bfac-ad9084d5bfd7
+[personal-store] 知识表已补 decision_status 列（#87），0 行保持为空。
+knowledge store ready: manual distillation only (ADR-0007)
+Cannot connect to the Docker daemon at unix:///Users/evansevans/.docker/run/docker.sock. Is the docker daemon running?
