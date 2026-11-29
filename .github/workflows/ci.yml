@@ -119,16 +119,6 @@ jobs:
       - run: npm ci
       - name: Windows observation journey
         run: npm run e2e:desktop:observation-reliability
-      - name: Build Windows portable
-        shell: pwsh
-        run: |
-          for ($attempt = 1; $attempt -le 3; $attempt++) {
-            npm run desktop:pack
-            if ($LASTEXITCODE -eq 0) { exit 0 }
-            Write-Host "desktop:pack failed on attempt $attempt; retrying"
-            Start-Sleep -Seconds 15
-          }
-          exit 1
       - name: Windows thread recovery journey
         run: npm run e2e:desktop:development-threads
       - name: Windows long thread source reading journey
@@ -165,6 +155,16 @@ jobs:
         run: npm run e2e:desktop:dreaming
       - name: Windows active memory activation and rollback journey
         run: npm run e2e:desktop:memory-activation
+      - name: Build Windows portable
+        shell: pwsh
+        run: |
+          for ($attempt = 1; $attempt -le 3; $attempt++) {
+            npm run desktop:pack
+            if ($LASTEXITCODE -eq 0) { exit 0 }
+            Write-Host "desktop:pack failed on attempt $attempt; retrying"
+            Start-Sleep -Seconds 15
+          }
+          exit 1
       - name: Packaged Windows active memory activation and rollback journey
         shell: pwsh
         run: |
