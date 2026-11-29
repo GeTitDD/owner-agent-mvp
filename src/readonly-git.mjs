@@ -99,6 +99,8 @@ function statusView(root, pathsOutput, head, configOutput, options) {
   try {
     fs.mkdirSync(path.join(dir, 'info'));
     fs.mkdirSync(path.join(dir, 'refs'));
+    // Git for Windows 不接受 Node 的 \\.\\nul 路径，使用实际空文件隔离外部配置。
+    const emptyConfig = path.join(dir, 'empty-config'); fs.writeFileSync(emptyConfig, '');
     fs.writeFileSync(path.join(dir, 'HEAD'), head.trim() ? head.trim() + '\n' : 'ref: refs/heads/unborn\n');
     fs.writeFileSync(path.join(dir, 'config'), `[core]\nrepositoryformatversion = ${format === 'sha256' ? 1 : 0}\nbare = false\n`
       + (format === 'sha256' ? '[extensions]\nobjectformat = sha256\n' : ''));
@@ -122,7 +124,7 @@ function statusView(root, pathsOutput, head, configOutput, options) {
     return { dir, overrides, options: { ...options, env: { ...options.env,
       GIT_DIR: dir, GIT_COMMON_DIR: dir, GIT_WORK_TREE: path.resolve(root),
       GIT_INDEX_FILE: path.join(dir, 'index'), GIT_OBJECT_DIRECTORY: objects,
-      GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_SYSTEM: os.devNull, GIT_CONFIG_GLOBAL: os.devNull,
+      GIT_CONFIG_NOSYSTEM: '1', GIT_CONFIG_SYSTEM: emptyConfig, GIT_CONFIG_GLOBAL: emptyConfig,
       GIT_ATTR_NOSYSTEM: '1' } } };
   } catch (error) { fs.rmSync(dir, { recursive: true, force: true }); throw error; }
 }
