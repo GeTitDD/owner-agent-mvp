@@ -1,0 +1,38 @@
+{
+  "pr": 141,
+  "initialHead": "96d183a7684f2f6b0b3f4defe9faeacbcbff4acd",
+  "initialRun": 46250683560,
+  "jobs": {
+    "ubuntu": "success",
+    "plugin": "success",
+    "sandbox-real": "success",
+    "windows-unit": "failure",
+    "windows-package": "failure"
+  },
+  "windowsUnit": {
+    "passed": 1702,
+    "failed": 13,
+    "skipped": 5
+  },
+  "categories": {
+    "sqliteTeardownBeforeConnectionClosed": 9,
+    "pathSeparatorInFixture": 1,
+    "longShortPathAssertion": 2,
+    "realImportBoundaryAliasBug": 1
+  },
+  "packageFailure": {
+    "step": "Windows observation journey",
+    "observation": "gamma still disabled after coordinate click; not proof of Git error misclassification"
+  },
+  "localChecks": {
+    "focused": {
+      "total": 68,
+      "passed": 67,
+      "skipped": 1
+    },
+    "hiddenButtonObservation": 56
+  },
+  "rawCIAvailableInGitHub": true,
+  "remoteRevalidation": "pending next head",
+  "providerCalls": 0
+}

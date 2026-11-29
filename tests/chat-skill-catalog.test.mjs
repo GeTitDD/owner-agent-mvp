@@ -37,7 +37,7 @@ test('指定技能文件在发送前被移除时明确失败，不创建模型�
 test('插件的身份不会因声明顺序变化而指向另一份正文',t=>{
   const f=fixture(t);const base=path.join(f.root,'plugins','fixture');f.make('plugins/fixture/a','A');f.make('plugins/fixture/b','B');const file=path.join(base,'ghost.json');
   const scan=dirs=>{fs.writeFileSync(file,JSON.stringify({id:'fixture',skill:{items:dirs.map(dir=>({dir}))}}));return scanPluginSkills({pluginsDir:path.dirname(base)});};
-  const first=scan(['a','b']);const next=scan(['b','a']);assert.equal(first.find(row=>row.path.endsWith('/a/SKILL.md')).id,next.find(row=>row.path.endsWith('/a/SKILL.md')).id);
+  const first=scan(['a','b']);const next=scan(['b','a']);assert.equal(first.find(row=>row.path.endsWith(path.join('a','SKILL.md'))).id,next.find(row=>row.path.endsWith(path.join('a','SKILL.md'))).id);
 });
 test('独立对话扫描的重名身份不使用含空格的显示名',t=>{
   const f=fixture(t);f.make('pstack/same','---\nname: Readable A\n---\nA');f.make('matt/engineering/same','---\nname: 可读名字 B\n---\nB');

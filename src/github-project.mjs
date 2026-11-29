@@ -135,7 +135,11 @@ export class GitHubProjectService {
       let realParent;try{realParent=await fs.realpath(parent);if(!(await fs.stat(realParent)).isDirectory())throw Error();}catch{fail('请先选择用于保存项目的本机文件夹。','invalid-parent');}
       destination=path.join(realParent,name);
       if(destination.length>1500)fail('保存路径过长，请选择较短的位置或文件夹名称。','invalid-parent');
-      if(this.store.listProjects().some(p=>inside(p.root,destination)))fail('请在已登记项目之外选择下载位置，避免改动现有项目。','inside-project');
+      // 登记路径可能保留 Windows 8.3 别名；同时核对实际目录，不能以字符串差异绕过观察范围。
+      for(const project of this.store.listProjects()){
+        let observedRoot;try{observedRoot=await fs.realpath(project.root);}catch{ /* 不可读取时仍保护已登记的字面路径。 */ }
+        if(inside(project.root,destination)||(observedRoot&&inside(observedRoot,destination)))fail('请在已登记项目之外选择下载位置，避免改动现有项目。','inside-project');
+      }
       if(await exists(destination))fail('目标文件夹已经存在，未覆盖。可关联已有目录，或换一个文件夹名称。','destination-exists');
       if(active.controller.signal.aborted)fail('已取消下载，没有添加项目。','canceled');
       staging=await fs.mkdtemp(path.join(realParent,'.owner-project-'));stagingIdentity=rootIdentityOf(staging);

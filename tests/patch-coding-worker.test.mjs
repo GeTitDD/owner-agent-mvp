@@ -561,8 +561,9 @@ test('[patch#11] workspace ids are sanitized and cleanup refuses an un-reconcile
   assert.throws(() => WorkspaceBroker.sanitizeIds({ projectId: 'p', jobId: '..', attempt: 1 }), /invalid job id/);
   assert.throws(() => WorkspaceBroker.sanitizeIds({ projectId: 'p', jobId: 'j', attempt: 0 }), /invalid attempt/);
   const expected = broker.workspacePath('proj-a', 'job-1', 1);
-  // macOS 的 /var 与 /private/var 是同一目录，比较规范路径才能验证真实的越界。
-  assert.ok(expected.toLowerCase().startsWith(path.join(realpathSync.native(root), 'workspaces').toLowerCase()));
+  // 与 broker 使用同一解析器；Windows 的 native 与非 native 解析可能分别返回长路径和 8.3 别名。
+  assert.equal(path.relative(broker.rootReal(), expected), path.join('proj-a', 'job-1', 'a1'));
+  assert.equal(broker.rootReal(), realpathSync(path.join(root, 'workspaces')));
 
   const { job } = submitCode(store, clock, { base, key: 'cleanup-1' });
   const run = await runWorker({ store, broker, clock });

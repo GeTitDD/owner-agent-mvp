@@ -63,7 +63,19 @@ const evaluate = (code) => p.evaluate(code);
 const area = (id) => `[data-observation-project="${id}"]`;
 const state = (id, expected) => waitFor(p, `document.querySelector('${area(id)}')?.dataset.state===${JSON.stringify(expected)}`, 20000);
 const click = async (selector) => {
-  const point = await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e||e.disabled)throw Error('不可点击 '+${JSON.stringify(selector)});e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+  // Windows 切回全局时，输入框可能先于定位屏就绪；不能把隐藏元素的零矩形当作点击坐标。
+  let point;
+  const ready = await waitFor(p, `(async()=>{
+    const selector=${JSON.stringify(selector)},e=document.querySelector(selector);
+    if(!e||e.disabled||!e.getClientRects().length||getComputedStyle(e).visibility==='hidden')return false;
+    e.scrollIntoView({block:'center'});
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    const current=document.querySelector(selector);if(current!==e||current.disabled)return false;
+    const r=current.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+    return r.width>0&&r.height>0&&document.elementFromPoint(x,y)?.closest(selector)===current;
+  })()`, 20000);
+  assert.ok(ready, '按钮已可见且可命中：'+selector);
+  point = await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
   await p.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 });
   await p.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 });
 };
@@ -105,6 +117,7 @@ try {
   check('回到全局时原草稿仍保留', await waitFor(p, "document.querySelector('#input').value==='全局未发送草稿，不能因自动采集丢失'"));
   if (!(await evaluate("document.querySelector('#sessionPopover').hidden"))) await click('#sessionToggle');
   await click(`${area('gamma')} [data-observe-action="enable"]`);
+  check('开启请求确实提交，不能把未点击当作观察失败', await waitFor(p, `(async()=>{const r=await window.companion.observation.status();return r.projects.find(p=>p.projectId==='gamma')?.enabled===true;})()`));
   check('坏项目显示失败且不冒充空仓库', await state('gamma', 'error'));
   await shot('04-failure-retry', 'gamma');
   git('gamma', ['init', '--quiet']);
@@ -194,7 +207,7 @@ try {
   check('项目目录没有应用新增文件，Git 状态保持干净', ['alpha', 'beta', 'gamma'].every((id) => git(id, ['status', '--porcelain']) === ''));
   passed = true;
 } catch (error) {
-  if (p) { await capture(p, path.join(shots, 'failure.png')).catch(() => {}); console.error((await evaluate('document.body.innerText').catch(() => '')).slice(-4000)); }
+  if (p) { fs.writeFileSync(path.join(shots, 'failure-state.json'),JSON.stringify(await evaluate("(async()=>({observations:await window.companion.observation.status(),focus:document.activeElement?.outerHTML,viewport:{width:innerWidth,height:innerHeight}}))()").catch(()=>null),null,2)); await capture(p, path.join(shots, 'failure.png')).catch(() => {}); console.error((await evaluate('document.body.innerText').catch(() => '')).slice(-4000)); }
   throw error;
 } finally {
   if (app) { fs.writeFileSync(path.join(shots, 'electron.log'), app.log.join('')); await app.stop(); }

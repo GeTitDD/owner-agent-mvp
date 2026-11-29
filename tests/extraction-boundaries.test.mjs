@@ -112,10 +112,10 @@ test('停止后不会写入迟到结果，也不会开始后续记录', async t 
 });
 
 test('在另一个 SQLite 连接已追加后才获取锁，旧调用也保留新增收据', async t => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'owner-extraction-cas-')); t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'owner-extraction-cas-'));
   const f = fixture(t); const seed = (await f.distiller.distill({ projectId: 'a' })).lessons[0];
   const file = path.join(root, 'knowledge.sqlite'); const a = new PersonalKnowledgeStore(file); const b = new PersonalKnowledgeStore(file);
-  t.after(() => { a.close(); b.close(); }); const initial = a.addLesson(seed, { evidence: seed.evidence });
+  t.after(() => { a.close(); b.close(); fs.rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 }); }); const initial = a.addLesson(seed, { evidence: seed.evidence });
   const firstReceipt = seed.extractions[0];
   const extra = id => ({ ...seed, sourceRecordId: id, extractions: [{ ...firstReceipt, sourceRecordId: id, inputHash: (id === 'record:b' ? 'b' : 'c').repeat(64) }] });
   const exec = a.db.exec.bind(a.db); let injected = false;

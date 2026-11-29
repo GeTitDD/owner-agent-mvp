@@ -50,10 +50,10 @@ const holdsWriteLock = file => {
 async function runRace(t, scenario = 'same-source', method = 'recordLessonOrDispute') {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'owner-lesson-first-write-'));
   const file = path.join(root, 'knowledge.sqlite'); new PersonalKnowledgeStore(file).close();
-  const children = [];
+  const children = []; let read;
   t.after(async () => {
     for (const item of children) { fs.writeFileSync(path.join(root, item.label + '.release'), 'release'); if (item.child.exitCode === null) item.child.kill(); }
-    await Promise.all(children.map(item => item.closed)); fs.rmSync(root, { recursive: true, force: true });
+    await Promise.all(children.map(item => item.closed)); read?.close(); fs.rmSync(root, { recursive: true, force: true, maxRetries: 3, retryDelay: 100 });
   });
   const a = worker(file, root, 'A', scenario, method); children.push(a); const readyA = await a.ready;
   const b = worker(file, root, 'B', scenario, method); children.push(b); const readyB = await b.ready;
@@ -68,8 +68,7 @@ async function runRace(t, scenario = 'same-source', method = 'recordLessonOrDisp
   }
   const [resultA, resultB] = await Promise.all([a.done, b.done]);
   assert.equal(resultA.ok, true, resultA.error); assert.equal(resultB.ok, true, resultB.error);
-  const read = new PersonalKnowledgeStore(file); const rows = read.listLessons({ limit: 1000 });
-  t.after(() => read.close());
+  read = new PersonalKnowledgeStore(file); const rows = read.listLessons({ limit: 1000 });
   t.diagnostic(JSON.stringify({ scenario, method, pidA: readyA.pid, pidB: readyB.pid, lockedBeforeFirstInsert: locked, storedRows: rows.length }));
   // addLesson 的闸门在方法入口之前；两条高层写入口的闸门才用于核对前置读取锁。
   if (method !== 'addLesson') assert.equal(locked, true, '首次来源查重和插入必须在同一写锁内');

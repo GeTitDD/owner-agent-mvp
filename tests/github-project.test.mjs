@@ -40,7 +40,7 @@ test('链接已下载目录只登记且来源必须匹配，重复添加复用�
 test('真实 Git 下载成功后才登记，项目可继续读取且不执行安装脚本',async t=>{
  const {fixture,store,service,parent}=setup(t);const phases=[];
  const project=await service.clone({source,parent,folderName:'中文长名称项目',requestId:'clone-ok',onProgress:p=>phases.push(p.phase)});
- assert.equal(project.root,fs.realpathSync(path.join(parent,'中文长名称项目')));assert.ok(verifyProjectRoot(project).ok);
+ assert.equal(project.root,fs.realpathSync.native(path.join(parent,'中文长名称项目')));assert.ok(verifyProjectRoot(project).ok);
  assert.equal(fixture.git(['-C',project.root,'status','--porcelain']),'');assert.equal(fixture.git(['-C',project.root,'remote','get-url','origin']),source);
  assert.ok(fs.existsSync(path.join(project.root,'README.md')));assert.ok(!fs.existsSync(path.join(project.root,'must-not-run')));
  assert.equal(store.listProjects().length,1);assert.equal(service.active,null);assert.ok(phases.includes('下载完成，正在登记项目'));
@@ -85,4 +85,13 @@ test('真实 Git 子进程可被取消，且公开错误不回传任意异常或
  const timer=setTimeout(()=>controller.abort(),100);
  try{await assert.rejects(promise,e=>e.code==='canceled');}finally{clearTimeout(timer);}
  const result=githubProjectFailure(new Error('secret-token=must-not-leak'));assert.ok(!result.message.includes('must-not-leak'));
+});
+
+test('下载位置按已登记目录的真实身份保护，不因另一种路径表示写入观察项目',async t=>{
+ const {root,parent,service,store,fixture}=setup(t);const watched=path.join(root,'watched-alias');fs.mkdirSync(watched);
+ store.registerProject({id:'watched-alias',name:'已有观察项目',root:watched});
+ const alias=path.join(parent,'watched-alias-link');fs.symlinkSync(watched,alias,process.platform==='win32'?'junction':'dir');
+ const list=store.listProjects.bind(store);store.listProjects=()=>list().map(project=>project.id==='watched-alias'?{...project,root:alias}:project);
+ await assert.rejects(service.clone({source,parent:watched,folderName:'new-download',requestId:'alias-protection'}),e=>e.code==='inside-project');
+ assert.equal(fixture.calls.some(args=>args.includes('clone')),false);assert.deepEqual(fs.readdirSync(watched),[]);
 });
