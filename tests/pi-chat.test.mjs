@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createSkillTurn } from '../src/knowledge/skill-policy.mjs';
 import {
   CHAT_TOOLS,
   DEFAULT_SKILL_IDS,
@@ -15,6 +16,7 @@ import {
   composeChatAnswer,
   createChatSessionFactory,
   createSkillTool,
+  forwardChatEvent,
   parseSkillCommand,
   verifyChatCitations
 } from '../src/pi-chat.mjs';
@@ -70,6 +72,26 @@ const fakeService = (adapter, options = {}) => {
   return { service, state };
 };
 
+test('保存新模型不会中断正在回答的旧模型，旧会话在回答结束后释放', async () => {
+  let release;
+  let started;
+  const gate = new Promise((resolve) => { release = resolve; });
+  const began = new Promise((resolve) => { started = resolve; });
+  let disposed = 0;
+  const adapter = { ...makeAdapter({ answer: '旧回答完整结束' }),
+    prompt: async () => { started(); await gate; }, dispose: () => { disposed += 1; } };
+  const { service } = fakeService(adapter);
+  const request = service.ask({ project: { id: 'alpha', root: os.tmpdir() }, model: 'fixture/old', question: '继续回答' });
+  await began;
+  try {
+    service.setModel('fixture/new');
+    assert.equal(disposed, 0, '正在回答的会话必须保留到这次回答结束');
+    release();
+    assert.equal((await request).status, 'ok');
+    assert.equal(disposed, 1);
+  } finally { release(); await request; service.disposeAll(); }
+});
+
 test('对话提示词包含项目边界、只读约束与路径引用格式', () => {
   const prompt = buildChatPrompt({
     project: { id: 'demo', root: 'D:\\demo' },
@@ -103,7 +125,27 @@ test('回答拼装：未找到的路径必须显式提醒', () => {
   assert.equal(composeChatAnswer('ok', []), 'ok');
 });
 
+test('代码成员表达式不冒充文件，也不能截取长扩展名或耗尽引用名额', () => {
+  const project = makeProject();
+  try {
+    const result = verifyChatCitations(project.root, [
+      '`global.fixture.researchCase.case_id`、`state.workspace`、`error.message`、',
+      '`workspace.current?.runId`、`window.location.assign`；真实文件 `src/retry.js:1`。'
+    ].join(''), { limit: 1 });
+    assert.deepEqual(result, { citations: [{ path: 'src/retry.js', line: 1 }], missing: [] });
+    const filename = 'README.customextension';
+    fs.writeFileSync(path.join(project.root, filename), 'custom file');
+    assert.deepEqual(verifyChatCitations(project.root, '`' + filename + '` docs/missing.customextension'), {
+      citations: [{ path: filename, line: 0 }], missing: ['docs/missing.customextension']
+    });
+    assert.deepEqual(verifyChatCitations(project.root, '`missing.json` Node.js https://example.com/path.json'), {
+      citations: [], missing: ['missing.json']
+    });
+  } finally { fs.rmSync(project.root, { recursive: true, force: true }); }
+});
+
 const fakeSdk = (rawSession, seen = {}) => ({
+  ModelRuntime: { create: async () => ({ getModel: (provider, id) => ({ provider, id }) }) },
   DefaultResourceLoader: class {
     constructor(options) { seen.loader = options; }
     async reload() { seen.reloaded = true; }
@@ -141,8 +183,7 @@ test('会话工厂只注册只读工具并做二次核对', async () => {
   assert.deepEqual(seen.options.tools, ['read', 'grep', 'find', 'ls', 'skill']);
   assert.deepEqual(seen.options.excludeTools, ['write', 'edit', 'bash', 'powershell']);
   // 技能正文靠自定义只读工具取，不走 SDK 原生技能加载（保持会话隔离）。
-  assert.equal(seen.options.customTools.length, 1);
-  assert.equal(seen.options.customTools[0].name, 'skill');
+  assert.deepEqual(seen.options.customTools.map(tool => tool.name).sort(), [...CHAT_TOOLS].sort());
   assert.equal(seen.options.cwd, project.root);
   assert.equal(seen.loader.noExtensions, true);
   assert.equal(seen.loader.noContextFiles, true);
@@ -368,11 +409,11 @@ test('skill 工具：按 id 读正文、去 front-matter、拒绝未知 id', asy
   fs.writeFileSync(file, '---\nname: how\ndescription: 这段代码怎么工作\n---\n\n# How\n\n第二节：先读入口。\n', 'utf8');
 
   const tool = createSkillTool({
-    skills: [{ id: 'how', name: 'how', description: '', path: file, origin: 'pstack' }]
+    getTurn: () => createSkillTurn({ skills: [{ id: 'how', path: file, origin: 'pstack' }], implicitIds: ['how'] })
   });
   assert.equal(tool.name, 'skill');
 
-  const ok = await tool.execute('call-1', { id: 'how' });
+  const ok = await tool.execute('call-1', { id: 'how', reason: '解释代码工作方式' });
   assert.match(ok.content[0].text, /第二节：先读入口/u);
   assert.doesNotMatch(ok.content[0].text, /^---/u);
 
@@ -385,4 +426,191 @@ test('skill 工具不接受路径：只认索引里的 id', async () => {
   const tool = createSkillTool({ skills: [{ id: 'how', name: 'how', description: '', path: '/tmp/x/SKILL.md', origin: 'pstack' }] });
   const escape = await tool.execute('call-3', { id: '../../etc/passwd' });
   assert.equal(escape.isError, true);
+});
+
+// ── 流式：事件翻译与收尾 ──────────────────────────────────────────
+
+test('停止信号到达时底层 prompt 同步正常结束，仍须返回取消而非成功', async () => {
+  const project = makeProject(); const controller = new AbortController();
+  let started; let finish;
+  const ready = new Promise(resolve => { started = resolve; });
+  const adapter = { ...makeAdapter({answer:'停止前的半段回复'}),
+    prompt: () => new Promise(resolve => { finish = resolve; started(); }),
+    abort: () => { finish?.(); }
+  };
+  const { service } = fakeService(adapter);
+  try {
+    const pending = service.askStream({project,question:'停止这一轮',model:'fake/model',signal:controller.signal});
+    await ready; controller.abort(); const result = await pending;
+    assert.equal(result.status,'aborted'); assert.equal(result.ok,false);
+  } finally { service.disposeAll(); fs.rmSync(project.root,{recursive:true,force:true}); }
+});
+
+test('准备阶段已经停止的轮次不再创建模型会话或发出 prompt', async () => {
+  const project = makeProject(); const controller = new AbortController(); controller.abort();
+  let prompts = 0;
+  const { service, state } = fakeService(makeAdapter({promptHook:()=>{prompts += 1;}}));
+  try {
+    const result = await service.askStream({project,question:'已经停止',model:'fake/model',signal:controller.signal});
+    assert.equal(result.status,'aborted'); assert.equal(state.created,0); assert.equal(prompts,0);
+  } finally { service.disposeAll(); fs.rmSync(project.root,{recursive:true,force:true}); }
+});
+
+test('停止时 SDK 尚未提交最终消息，也要保留本轮已流出的正文', async () => {
+  const project = makeProject(); const controller = new AbortController();
+  let started; let subscriber; const ready = new Promise(resolve => { started = resolve; });
+  const adapter = { ...makeAdapter({answer:''}),
+    subscribe: callback => { subscriber = callback; return () => {}; },
+    prompt: () => { subscriber({type:'message_update',assistantMessageEvent:{type:'text_delta',delta:'已经流出的半段正文'}});started();return new Promise(()=>{}); }
+  };
+  const { service } = fakeService(adapter);
+  try {
+    const pending = service.askStream({project,question:'核对停止',model:'fake/model',signal:controller.signal,onEvent:()=>{}});
+    await ready;controller.abort();const result = await pending;
+    assert.equal(result.status,'aborted');assert.equal(result.answer,'已经流出的半段正文');
+  } finally {service.disposeAll();fs.rmSync(project.root,{recursive:true,force:true});}
+});
+
+test('forwardChatEvent 只转正文 / 思考 / 工具三类事件', () => {
+  const seen = [];
+  const emit = (event) => seen.push(event);
+
+  forwardChatEvent({ type: 'message_update', assistantMessageEvent: { type: 'text_delta', delta: '你' } }, emit);
+  forwardChatEvent({ type: 'message_update', assistantMessageEvent: { type: 'thinking_delta', delta: '想' } }, emit);
+  forwardChatEvent({ type: 'tool_execution_start', toolName: 'read', args: { path: 'src/a.mjs' } }, emit);
+  forwardChatEvent({ type: 'tool_execution_end', toolName: 'read' }, emit);
+  // 不认识的类型与空增量都不能变成界面事件。
+  forwardChatEvent({ type: 'message_end' }, emit);
+  forwardChatEvent({ type: 'message_update', assistantMessageEvent: { type: 'text_delta', delta: '' } }, emit);
+
+  assert.deepEqual(seen, [
+    { type: 'delta', text: '你' },
+    { type: 'thinking', text: '想' },
+    { type: 'tool', phase: 'start', name: 'read', summary: 'src/a.mjs' },
+    { type: 'tool', phase: 'end', name: 'read' }
+  ]);
+});
+
+test('parseSkillCommand：允许带斜杠的技能 id（matt:分类/技能），问题不能为空', () => {
+  assert.deepEqual(parseSkillCommand('/skill:matt:engineering/ask-matt 帮我选技能'), {
+    id: 'matt:engineering/ask-matt',
+    question: '帮我选技能'
+  });
+  assert.equal(parseSkillCommand('/skill:matt:engineering/ask-matt'), null);
+  assert.equal(parseSkillCommand('/skill:how'), null);
+});
+
+test('askStream：turn-start → delta* → turn-done，done 的正文是权威全文', async () => {
+  const events = [];
+  const adapter = makeAdapter({ answer: '收到。' });
+  adapter.subscribe = (listener) => {
+    listener({ type: 'message_update', assistantMessageEvent: { type: 'text_delta', delta: '收' } });
+    listener({ type: 'message_update', assistantMessageEvent: { type: 'text_delta', delta: '到' } });
+    return () => {};
+  };
+  const { service } = fakeService(adapter);
+  const result = await service.askStream({
+    project: makeProject(),
+    question: '在吗',
+    model: 'fake/model',
+    onEvent: (event) => events.push(event)
+  });
+
+  assert.deepEqual(events.map((event) => event.type), ['turn-start', 'delta', 'delta', 'turn-done']);
+  assert.equal(events[0].model, 'fake/model');
+  assert.equal(events[3].text, result.answer);
+  assert.equal(result.status, 'ok');
+});
+
+test('askStream：中止时保留已产出的部分，事件是 turn-aborted', async () => {
+  const events = [];
+  const adapter = makeAdapter({ answer: '已经写了一半', hang: true });
+  const { service } = fakeService(adapter);
+  const controller = new AbortController();
+  const pending = service.askStream({
+    project: makeProject(),
+    question: '继续',
+    model: 'fake/model',
+    signal: controller.signal,
+    onEvent: (event) => events.push(event)
+  });
+  controller.abort();
+  const result = await pending;
+
+  assert.equal(result.status, 'aborted');
+  assert.equal(result.answer, '已经写了一半');
+  const aborted = events.find((event) => event.type === 'turn-aborted');
+  assert.ok(aborted, '必须有 turn-aborted 事件');
+  assert.equal(aborted.text, '已经写了一半');
+  assert.equal(events.some((event) => event.type === 'turn-error'), false, '中止不能报成失败');
+});
+
+test('steer：插进正在跑的那一轮，不中止；空闲会话如实拒绝', async () => {
+  const project = makeProject();
+  const adapter = makeAdapter({ hang: true });
+  const calls = [];
+  adapter.prompt = async (value, options) => {
+    calls.push({ value, options });
+    if (options?.streamingBehavior) return undefined;
+    return new Promise(() => {});
+  };
+  const { service } = fakeService(adapter, { timeoutMs: 5000 });
+  const controller = new AbortController();
+  const pending = service.askStream({
+    project,
+    question: '长任务',
+    model: 'fake/model',
+    sessionId: 'sess-1',
+    signal: controller.signal,
+    onEvent: () => {}
+  });
+  // 等 run() 建好会话、把 busy 置上。
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  const ok = await service.steer({
+    project, question: '改成一句话', model: 'fake/model', sessionId: 'sess-1'
+  });
+  assert.deepEqual(ok, { steered: true });
+  const guided = calls.find((call) => call.options?.streamingBehavior === 'steer');
+  assert.ok(guided, '必须带 streamingBehavior=steer');
+  assert.equal(guided.value, '改成一句话');
+
+  // 换了会话 id 就找不到那条会话：不假装插入成功。
+  const missing = await service.steer({
+    project, question: '插到别处', model: 'fake/model', sessionId: 'sess-2'
+  });
+  assert.deepEqual(missing, { steered: false, reason: 'no-session' });
+
+  controller.abort();
+  await pending;
+});
+
+test('askStream：空闲超时是 turn-error，分类为 timeout', async () => {
+  const events = [];
+  const adapter = makeAdapter({ hang: true });
+  const { service } = fakeService(adapter, { timeoutMs: 30 });
+  const result = await service.askStream({
+    project: makeProject(),
+    question: '慢',
+    model: 'fake/model',
+    onEvent: (event) => events.push(event)
+  });
+
+  assert.equal(result.status, 'error');
+  assert.equal(result.category, 'timeout');
+  const failed = events.find((event) => event.type === 'turn-error');
+  assert.equal(failed?.category, 'timeout');
+  assert.equal(failed?.retryable, true);
+});
+
+test('真实回答链路将记忆路径标成历史来源，不用主项目路径缺失推断来源不存在',async t=>{
+ const project=makeProject();t.after(()=>fs.rmSync(project.root,{recursive:true,force:true}));
+ const raw='来源 [knowledge:source@1] 记载 `tests/source-only.py`，尚未重新读取；另一个新猜测是 `docs/invented.md`。';
+ const {service}=fakeService(makeAdapter({answer:raw}));t.after(()=>service.disposeAll());
+ const memory={text:'来源项目：来源工程 [source-project]\n[knowledge:source@1] tests/source-only.py',items:[{id:'source',kind:'knowledge',ref:'knowledge:source@1',revision:1,projectId:'source-project',projectName:'来源工程',content:'只读证据记载 tests/source-only.py',evidenceRefs:[]}]};
+ const result=await service.ask({project,question:'核对经验来源',memory,model:'fixture/model'});
+ assert.equal(result.ok,true);assert.deepEqual(result.missingCitations,['docs/invented.md']);
+ assert.equal(result.memoryCitations[0].path,'tests/source-only.py');assert.equal(result.memoryCitations[0].sources[0].projectId,'source-project');
+ assert.equal(result.memoryCitations[0].verified,false);
+ assert.doesNotMatch(result.answer,/没有找到[^）]*source-only/u);
 });

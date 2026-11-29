@@ -20,7 +20,7 @@ import { mkdtempSync,rmSync } from 'node:fs';
 import { resolvePiModel } from './pi-model-catalog.mjs';
 
 export const DefaultPiSessionFactory={
-  async create({cwd,model,signal}={}){
+  async create({cwd,model,signal,singleCall=false}={}){
     const sdk=await import('@earendil-works/pi-coding-agent');
     // Per-attempt empty agentDir: no global extensions, skills, settings or MCP servers.
     const agentDir=mkdtempSync(path.join(os.tmpdir(),'owner-pi-agent-'));
@@ -33,17 +33,44 @@ export const DefaultPiSessionFactory={
       });
       try{
         await loader.reload();
+        // 单次授权不能被 SDK 的自动重试、压缩或缓存预热扩大；只改内存设置，不写用户配置。
+        const settingsManager=singleCall?sdk.SettingsManager.inMemory({
+          retry:{enabled:false,maxRetries:0,provider:{maxRetries:0}},
+          compaction:{enabled:false},cacheWarming:'off'
+        }):null;
         const {session}=await sdk.createAgentSession({
           cwd,
-          noTools:true,
+          noTools:'all',
+          tools:[],
           sessionManager:sdk.SessionManager.inMemory(),
           resourceLoader:loader,
-          ...(model?{model:resolvePiModel(model)}:{})
+          ...(settingsManager?{settingsManager}:{}),
+          ...await resolvePiModel(model,{sdk})
         });
+        if(singleCall&&(session.autoRetryEnabled!==false||session.autoCompactionEnabled!==false||settingsManager.getProviderRetrySettings().maxRetries!==0)){
+          session.dispose?.();throw new Error('单次模型调用预算边界校验失败');
+        }
+        let requestCount=0,blockedRequests=0,promptCount=0;
+        if(singleCall){
+          // 即使模型幻觉出不存在的工具并诱发下一轮，第二次提供商生成也必须在发送前阻断。
+          const stream=session.agent?.streamFunction;
+          if(typeof stream!=='function'){session.dispose?.();throw new Error('无法核对单次模型请求边界');}
+          session.agent.streamFunction=async(model,context,options)=>{
+            if(requestCount>=1){blockedRequests++;throw new Error('本次模型调用预算已使用，不自动继续');}
+            requestCount++;
+            return stream(model,context,{...options,maxRetries:0});
+          };
+        }
         let disposed=false;
         return {
           sessionId:()=>String(session.sessionId??''),
-          prompt:(text)=>session.prompt(text),
+          singleCall:Boolean(singleCall),
+          singleCallUsage:()=>({requests:requestCount,blockedRequests}),
+          prompt:async(text)=>{
+            if(singleCall&&promptCount++>=1)throw new Error('本次模型调用预算已使用，不重复发送');
+            await session.prompt(text);
+            if(singleCall&&blockedRequests)throw new Error('模型试图继续调用，已按本次预算阻断；结果未接受');
+          },
           abort:()=>session.abort?.(),
           // null = the SDK offers no tool enumeration: unknown, NOT empty (fail closed).
           activeTools:()=>typeof session.getActiveToolNames==='function'?[...session.getActiveToolNames()]:null,

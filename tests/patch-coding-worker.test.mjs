@@ -10,6 +10,7 @@ import {
   mkdtempSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync
@@ -28,6 +29,7 @@ import {
   normalizeRelPath,
   validateProposal
 } from '../src/patch-protocol.mjs';
+import { waitFor } from './helpers/wait.mjs';
 
 const clock = (start = '2026-08-01T00:00:00.000Z') => {
   let t = Date.parse(start);
@@ -39,25 +41,6 @@ const clock = (start = '2026-08-01T00:00:00.000Z') => {
     }
   };
 };
-
-const waitFor = (fn, label, ms = 3000) => new Promise((resolve, reject) => {
-  const started = Date.now();
-  const timer = setInterval(() => {
-    try {
-      if (fn()) {
-        clearInterval(timer);
-        resolve();
-        return;
-      }
-    } catch {
-      // retry
-    }
-    if (Date.now() - started > ms) {
-      clearInterval(timer);
-      reject(new Error(`waitFor timeout: ${label}`));
-    }
-  }, 5);
-});
 
 const manualTimers = () => {
   const handles = new Map();
@@ -578,7 +561,9 @@ test('[patch#11] workspace ids are sanitized and cleanup refuses an un-reconcile
   assert.throws(() => WorkspaceBroker.sanitizeIds({ projectId: 'p', jobId: '..', attempt: 1 }), /invalid job id/);
   assert.throws(() => WorkspaceBroker.sanitizeIds({ projectId: 'p', jobId: 'j', attempt: 0 }), /invalid attempt/);
   const expected = broker.workspacePath('proj-a', 'job-1', 1);
-  assert.ok(expected.toLowerCase().startsWith(path.join(root, 'workspaces').toLowerCase()));
+  // 与 broker 使用同一解析器；Windows 的 native 与非 native 解析可能分别返回长路径和 8.3 别名。
+  assert.equal(path.relative(broker.rootReal(), expected), path.join('proj-a', 'job-1', 'a1'));
+  assert.equal(broker.rootReal(), realpathSync(path.join(root, 'workspaces')));
 
   const { job } = submitCode(store, clock, { base, key: 'cleanup-1' });
   const run = await runWorker({ store, broker, clock });

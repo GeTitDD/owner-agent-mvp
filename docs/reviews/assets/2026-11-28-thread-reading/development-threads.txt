@@ -1,0 +1,67 @@
+
+> owner-agent-mvp@1.0.0 e2e:desktop:development-threads
+> node scripts/e2e/desktop-development-threads.mjs
+
+(node:51087) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+OK 恢复到项目会话
+OK /线程 打开卡片及空态
+OK 同远端副本线程没有混入本项目
+OK 01-empty-create 无横向溢出
+OK 取消创建不会生成线程或额外会话
+OK 从界面创建线程与独立会话
+OK 最新简报读取完成
+OK 人工理由、待判断、Git 原文与时间可辨认
+OK 来源完整展开，恶意内容只显示为文字
+OK 02-recovery-and-source 无横向溢出
+OK 第二条线程创建成功
+OK 线程恢复简报载入
+OK 同仓库线程不混入其它线程选择及正文
+OK 真实并行保存冲突说明失败并保留输入
+OK 错误在当前表单旁可见且不露出 IPC 技术前缀
+OK 03-conflict-keeps-input 无横向溢出
+OK 最新简报读取完成
+OK 核对最新保留旧表单并展示新记录
+OK 明确核对后可重试保存
+OK 真实存储失败有中文提示且表单保留
+OK 解除存储故障后可从原表单重试
+OK 可关联会话只显示同主项目未关联项
+OK 确认关联生效
+OK 解除保留来源会话
+OK 线程恢复简报载入
+OK 线程恢复简报载入
+OK 继续原线程恢复主项目和独立草稿
+OK 恢复后输入框有键盘焦点
+OK 会话切换完成
+OK 入口草稿不丢
+OK 简报源请求确实进入延迟
+OK 会话切换完成
+OK 迟到的线程简报不落入另一会话
+OK 会话切换完成
+OK 中断后返回会重新读取，不停在加载态
+OK 异步切换不丢入口草稿
+OK 线程恢复简报载入
+OK 另一线程恢复自己的草稿
+OK 会话切换完成
+OK 历史前页真实加载
+OK 会话切换完成
+OK 会话切换完成
+OK 跨线程返回保留历史阅读位置
+OK 线程恢复简报载入
+OK 04-dark-recovery 无横向溢出
+OK 05-narrow-dark 无横向溢出
+OK 读取与关联未推进人的已读
+OK 会话切换完成
+OK 全局列出主项目线程，不能创建无归属线程
+OK 线程恢复简报载入
+OK 06-global-explicit-home 无横向溢出
+OK 会话切换完成
+OK 会话切换完成
+OK 返回全局会话同样保留阅读位置 {"before":150,"after":150}
+OK 返回全局的可见项目行保持原位置
+OK 线程可显式再开独立会话
+OK 渲染无控制台错误
+OK 重启保留线程及主项目
+OK 重启后两线程记录及关联独立
+OK 重启后项目草稿保持
+PASS 60 assertions; screenshots: /Users/evansevans/Codex CLI/owner-agent-mvp/.verify/thread-reading-final/development-threads

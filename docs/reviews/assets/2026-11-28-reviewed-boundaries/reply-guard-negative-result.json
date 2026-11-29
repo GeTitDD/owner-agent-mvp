@@ -1,0 +1,13 @@
+{
+  "providerCalls": 3,
+  "requestCap": null,
+  "trialScope": "frozen previous failed reuse context plus reply-only relation-preservation instruction; no new source files or executed tools",
+  "agentAssessment": {
+    "stillMisreadsRelations": 2,
+    "moreCautiousNotProvenCorrect": 1
+  },
+  "productionReplyPromptChanged": false,
+  "independentHumanLabels": 0,
+  "formalTwelveScenarioGatePassed": false,
+  "nextHypothesis": "Preserve explicit operand mappings during source extraction rather than treating a reply-only guard as a complete fix."
+}

@@ -1,0 +1,13 @@
+{
+  "recoveryBaselineUnchanged": true,
+  "negativeBaselineIdentityVerified": true,
+  "asarSha256": "670e5d796710d97cc58d59fd5743780f588b83e2f1c33881cd0fd2e5202e48a1",
+  "productionScriptsMatched": 215,
+  "originalHumanBaselineUnchanged": true,
+  "containsExtractionFocusFix": true,
+  "containsReviewedBoundaryFix": true,
+  "containsTechnicalQuoteGate": true,
+  "containsReviewedSourceClassification": true,
+  "containsMemoryContextRepair": true,
+  "windowsExecuted": false
+}

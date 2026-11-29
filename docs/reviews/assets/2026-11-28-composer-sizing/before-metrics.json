@@ -1,0 +1,22 @@
+{
+  "placeholder": "全局：能问，不读项目文件。/ 技能，@@ 方法",
+  "value": "",
+  "clientHeight": 34,
+  "scrollHeight": 54,
+  "clientWidth": 254,
+  "lineHeight": "20.15px",
+  "font": "13px / 20.15px \"Segoe UI\", \"PingFang SC\", \"Microsoft YaHei\", sans-serif",
+  "paddingTop": "7px",
+  "paddingBottom": "7px",
+  "rect": {
+    "top": 709,
+    "bottom": 745,
+    "height": 36
+  },
+  "viewportHeight": 800,
+  "documentHeight": 800,
+  "selection": [
+    0,
+    0
+  ]
+}

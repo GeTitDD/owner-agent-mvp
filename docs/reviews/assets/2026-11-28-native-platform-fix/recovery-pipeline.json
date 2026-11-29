@@ -1,0 +1,43 @@
+[
+  {
+    "step": "hook-and-preparation-final",
+    "command": [
+      "node",
+      "--test",
+      "tests/native-build-deps.test.mjs"
+    ],
+    "startedAt": "2026-11-27T23:24:44.400643+00:00",
+    "finishedAt": "2026-11-27T23:24:45.012735+00:00",
+    "exitCode": 0
+  },
+  {
+    "step": "windows-build-fixed",
+    "command": [
+      "node_modules/.bin/electron-builder",
+      "--win",
+      "dir",
+      "--x64",
+      "--publish",
+      "never",
+      "--config.directories.output=.verify/native-platform-fix/windows"
+    ],
+    "startedAt": "2026-11-27T23:24:45.013298+00:00",
+    "finishedAt": "2026-11-27T23:25:24.254299+00:00",
+    "exitCode": 0
+  },
+  {
+    "step": "macos-build",
+    "command": [
+      "node_modules/.bin/electron-builder",
+      "--mac",
+      "dir",
+      "--arm64",
+      "--publish",
+      "never",
+      "--config.directories.output=.verify/native-platform-fix/macos"
+    ],
+    "startedAt": "2026-11-27T23:25:24.265974+00:00",
+    "finishedAt": "2026-11-27T23:25:44.359911+00:00",
+    "exitCode": 0
+  }
+]

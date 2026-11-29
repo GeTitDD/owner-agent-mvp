@@ -1,0 +1,35 @@
+{
+  "caseId": "H04",
+  "startedAt": "2026-11-28T00:01:02.133Z",
+  "status": "materials-prepared-reading-state-not-kept-across-day",
+  "humanTrialStarted": false,
+  "humanVerdict": null,
+  "modelRequests": 0,
+  "readingStateAcrossDay": "not-preserved: application closed; state is window-local",
+  "earliestPossibleHumanDate": "2026-11-29",
+  "threadId": "thread_201e5d89-9643-4724-847f-9173ea5b4121",
+  "sessionId": "chat_5766d220-50ae-40bc-bfe9-ed2ea4f20347",
+  "sourceMessageSeq": 8,
+  "before": {
+    "scrollTop": 5139.5,
+    "anchorOffset": 99.7734375,
+    "sourceOpen": true,
+    "value": "【代理准备草稿】继续从长来源核对 Windows 与人工门槛；保留原证据限制。"
+  },
+  "after": {
+    "scrollTop": 4744.5,
+    "anchorOffset": 494.7734375,
+    "sourceOpen": true,
+    "value": "【代理准备草稿】继续从长来源核对 Windows 与人工门槛；保留原证据限制。"
+  },
+  "withinWindowVerification": {
+    "sourceRemainsOpen": true,
+    "anchorDelta": 395,
+    "draftPreserved": true
+  },
+  "sourceFile": "docs/reviews/2026-11-28-composer-sizing.md",
+  "sourceSha256": "1e83380872c424ec6c787a8f7be5885675b2d9fdfecfbe10298dca23a4908c4e",
+  "sameDaySourceAndReadingVerified": false,
+  "closedAt": "2026-11-28T00:01:06.730Z",
+  "formalHumanScenarioReady": false
+}

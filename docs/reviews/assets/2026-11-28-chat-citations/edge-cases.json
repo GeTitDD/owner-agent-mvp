@@ -1,0 +1,22 @@
+[
+  {
+    "name": "plain path sentence",
+    "passed": true
+  },
+  {
+    "name": "quoted Windows path",
+    "passed": true
+  },
+  {
+    "name": "member chain not partial",
+    "passed": true
+  },
+  {
+    "name": "missing bare known file",
+    "passed": true
+  },
+  {
+    "name": "no URL citation",
+    "passed": true
+  }
+]

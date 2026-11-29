@@ -1,0 +1,382 @@
+TAP version 13
+# Subtest: 保存新模型不会中断正在回答的旧模型，旧会话在回答结束后释放
+ok 1 - 保存新模型不会中断正在回答的旧模型，旧会话在回答结束后释放
+  ---
+  duration_ms: 2.806708
+  type: 'test'
+  ...
+# Subtest: 对话提示词包含项目边界、只读约束与路径引用格式
+ok 2 - 对话提示词包含项目边界、只读约束与路径引用格式
+  ---
+  duration_ms: 0.171792
+  type: 'test'
+  ...
+# Subtest: 路径引用核验：只认项目内真实存在的相对路径
+ok 3 - 路径引用核验：只认项目内真实存在的相对路径
+  ---
+  duration_ms: 1.743125
+  type: 'test'
+  ...
+# Subtest: 回答拼装：未找到的路径必须显式提醒
+ok 4 - 回答拼装：未找到的路径必须显式提醒
+  ---
+  duration_ms: 0.064792
+  type: 'test'
+  ...
+# Subtest: 代码成员表达式不冒充文件，也不能截取长扩展名或耗尽引用名额
+ok 5 - 代码成员表达式不冒充文件，也不能截取长扩展名或耗尽引用名额
+  ---
+  duration_ms: 1.967041
+  type: 'test'
+  ...
+# Subtest: 会话工厂只注册只读工具并做二次核对
+ok 6 - 会话工厂只注册只读工具并做二次核对
+  ---
+  duration_ms: 2.094375
+  type: 'test'
+  ...
+# Subtest: 工具面越权或无法枚举时直接中止并释放会话
+ok 7 - 工具面越权或无法枚举时直接中止并释放会话
+  ---
+  duration_ms: 1.294708
+  type: 'test'
+  ...
+# Subtest: 没有模型时不创建会话，返回明确提示
+ok 8 - 没有模型时不创建会话，返回明确提示
+  ---
+  duration_ms: 0.594292
+  type: 'test'
+  ...
+# Subtest: 提问读文件后返回结论，并只把存在的路径列为引用
+ok 9 - 提问读文件后返回结论，并只把存在的路径列为引用
+  ---
+  duration_ms: 1.038166
+  type: 'test'
+  ...
+# Subtest: 服务层再次核对工具面：注入的会话越权也会中止
+ok 10 - 服务层再次核对工具面：注入的会话越权也会中止
+  ---
+  duration_ms: 1.371792
+  type: 'test'
+  ...
+# Subtest: 上游错误与空回答都映射成受控分类
+ok 11 - 上游错误与空回答都映射成受控分类
+  ---
+  duration_ms: 1.260834
+  type: 'test'
+  ...
+# Subtest: 超时后中止并释放会话，不把挂起会话留在内存
+ok 12 - 超时后中止并释放会话，不把挂起会话留在内存
+  ---
+  duration_ms: 32.194542
+  type: 'test'
+  ...
+# Subtest: 没有项目或问题为空时给出可执行提示
+ok 13 - 没有项目或问题为空时给出可执行提示
+  ---
+  duration_ms: 0.779917
+  type: 'test'
+  ...
+# Subtest: 历史只作为续聊上下文进入提示词，不伪装成新问题
+ok 14 - 历史只作为续聊上下文进入提示词，不伪装成新问题
+  ---
+  duration_ms: 0.18175
+  type: 'test'
+  ...
+# Subtest: 不同会话各自持有进程内 Pi 会话，同一会话继续复用
+ok 15 - 不同会话各自持有进程内 Pi 会话，同一会话继续复用
+  ---
+  duration_ms: 0.804042
+  type: 'test'
+  ...
+# Subtest: 只有新建的 Pi 会话才注入落库历史，活会话不重复带上下文
+ok 16 - 只有新建的 Pi 会话才注入落库历史，活会话不重复带上下文
+  ---
+  duration_ms: 0.713166
+  type: 'test'
+  ...
+# Subtest: 技能索引：隐式集合详写，其余一律只能显式调用（不分来源）
+ok 17 - 技能索引：隐式集合详写，其余一律只能显式调用（不分来源）
+  ---
+  duration_ms: 0.139
+  type: 'test'
+  ...
+# Subtest: 隐式集合可配置：只详写配置里的那几个
+ok 18 - 隐式集合可配置：只详写配置里的那几个
+  ---
+  duration_ms: 0.097208
+  type: 'test'
+  ...
+# Subtest: /skill:id 解析：命中注入正文，写错报错并列出可用 id
+ok 19 - /skill:id 解析：命中注入正文，写错报错并列出可用 id
+  ---
+  duration_ms: 0.563958
+  type: 'test'
+  ...
+# Subtest: 只有 how 与 why 留在默认隐式集合里
+ok 20 - 只有 how 与 why 留在默认隐式集合里
+  ---
+  duration_ms: 0.038667
+  type: 'test'
+  ...
+# Subtest: skill 工具：按 id 读正文、去 front-matter、拒绝未知 id
+ok 21 - skill 工具：按 id 读正文、去 front-matter、拒绝未知 id
+  ---
+  duration_ms: 5.527583
+  type: 'test'
+  ...
+# Subtest: skill 工具不接受路径：只认索引里的 id
+ok 22 - skill 工具不接受路径：只认索引里的 id
+  ---
+  duration_ms: 0.093708
+  type: 'test'
+  ...
+# Subtest: 停止信号到达时底层 prompt 同步正常结束，仍须返回取消而非成功
+ok 23 - 停止信号到达时底层 prompt 同步正常结束，仍须返回取消而非成功
+  ---
+  duration_ms: 1.219167
+  type: 'test'
+  ...
+# Subtest: 准备阶段已经停止的轮次不再创建模型会话或发出 prompt
+ok 24 - 准备阶段已经停止的轮次不再创建模型会话或发出 prompt
+  ---
+  duration_ms: 0.88425
+  type: 'test'
+  ...
+# Subtest: 停止时 SDK 尚未提交最终消息，也要保留本轮已流出的正文
+ok 25 - 停止时 SDK 尚未提交最终消息，也要保留本轮已流出的正文
+  ---
+  duration_ms: 0.868042
+  type: 'test'
+  ...
+# Subtest: forwardChatEvent 只转正文 / 思考 / 工具三类事件
+ok 26 - forwardChatEvent 只转正文 / 思考 / 工具三类事件
+  ---
+  duration_ms: 0.098875
+  type: 'test'
+  ...
+# Subtest: parseSkillCommand：允许带斜杠的技能 id（matt:分类/技能），问题不能为空
+ok 27 - parseSkillCommand：允许带斜杠的技能 id（matt:分类/技能），问题不能为空
+  ---
+  duration_ms: 0.042125
+  type: 'test'
+  ...
+# Subtest: askStream：turn-start → delta* → turn-done，done 的正文是权威全文
+ok 28 - askStream：turn-start → delta* → turn-done，done 的正文是权威全文
+  ---
+  duration_ms: 0.584791
+  type: 'test'
+  ...
+# Subtest: askStream：中止时保留已产出的部分，事件是 turn-aborted
+ok 29 - askStream：中止时保留已产出的部分，事件是 turn-aborted
+  ---
+  duration_ms: 0.460334
+  type: 'test'
+  ...
+# Subtest: steer：插进正在跑的那一轮，不中止；空闲会话如实拒绝
+ok 30 - steer：插进正在跑的那一轮，不中止；空闲会话如实拒绝
+  ---
+  duration_ms: 22.059625
+  type: 'test'
+  ...
+# Subtest: askStream：空闲超时是 turn-error，分类为 timeout
+ok 31 - askStream：空闲超时是 turn-error，分类为 timeout
+  ---
+  duration_ms: 32.185042
+  type: 'test'
+  ...
+# Subtest: 文件引用按路径与行号显示，兼容旧字符串且不输出对象占位
+ok 32 - 文件引用按路径与行号显示，兼容旧字符串且不输出对象占位
+  ---
+  duration_ms: 1.564583
+  type: 'test'
+  ...
+# Subtest: knownScope 把已删除项目的旧视图退回全局
+ok 33 - knownScope 把已删除项目的旧视图退回全局
+  ---
+  duration_ms: 0.164917
+  type: 'test'
+  ...
+# Subtest: knownScope 在项目表还没读到时保持原值
+ok 34 - knownScope 在项目表还没读到时保持原值
+  ---
+  duration_ms: 0.053833
+  type: 'test'
+  ...
+# Subtest: knownScope 去掉首尾空白后再比对
+ok 35 - knownScope 去掉首尾空白后再比对
+  ---
+  duration_ms: 0.0515
+  type: 'test'
+  ...
+# Subtest: 定位恢复最近项目会话，排除置顶顺序、跨项目视图和已删除项
+ok 36 - 定位恢复最近项目会话，排除置顶顺序、跨项目视图和已删除项
+  ---
+  duration_ms: 21.132209
+  type: 'test'
+  ...
+# Subtest: 同步输入区：没有会话时锁死并给出去处
+ok 37 - 同步输入区：没有会话时锁死并给出去处
+  ---
+  duration_ms: 0.135375
+  type: 'test'
+  ...
+# Subtest: 同步输入区：全局模式说清只读，项目下只提示发送
+ok 38 - 同步输入区：全局模式说清只读，项目下只提示发送
+  ---
+  duration_ms: 0.111917
+  type: 'test'
+  ...
+# Subtest: 对话流空态分「没有会话」与「会话还没消息」两种
+ok 39 - 对话流空态分「没有会话」与「会话还没消息」两种
+  ---
+  duration_ms: 0.068791
+  type: 'test'
+  ...
+# Subtest: 导出上下文头：项目归属照实写，标题由调用方给
+ok 40 - 导出上下文头：项目归属照实写，标题由调用方给
+  ---
+  duration_ms: 0.336833
+  type: 'test'
+  ...
+# Subtest: 启动只加载 shell.html：不认 OWNER_AGENT_SHELL / --shell，也没有旧面板兜底
+ok 41 - 启动只加载 shell.html：不认 OWNER_AGENT_SHELL / --shell，也没有旧面板兜底
+  ---
+  duration_ms: 2.735958
+  type: 'test'
+  ...
+# Subtest: \#111 旧能力命令：项目库 / 变化 / 发布分两步 / 监控
+ok 42 - \#111 旧能力命令：项目库 / 变化 / 发布分两步 / 监控
+  ---
+  duration_ms: 0.284709
+  type: 'test'
+  ...
+# Subtest: 技能显示名去掉来源前缀，只留最后一段
+ok 43 - 技能显示名去掉来源前缀，只留最后一段
+  ---
+  duration_ms: 0.089292
+  type: 'test'
+  ...
+# Subtest: 斜杠面板的内置命令：能单独执行，能被打字同一条命令分派接住
+ok 44 - 斜杠面板的内置命令：能单独执行，能被打字同一条命令分派接住
+  ---
+  duration_ms: 0.1145
+  type: 'test'
+  ...
+# Subtest: /提炼经验：回执按结果分型，命令出现在内置命令里
+ok 45 - /提炼经验：回执按结果分型，命令出现在内置命令里
+  ---
+  duration_ms: 0.325708
+  type: 'test'
+  ...
+# Subtest: 提炼停止与失败分开表达，准备阶段停止不冒充没有待提炼记录
+ok 46 - 提炼停止与失败分开表达，准备阶段停止不冒充没有待提炼记录
+  ---
+  duration_ms: 0.084667
+  type: 'test'
+  ...
+# Subtest: /经验：候选在前、经验在后，空库时给下一步
+ok 47 - /经验：候选在前、经验在后，空库时给下一步
+  ---
+  duration_ms: 0.234625
+  type: 'test'
+  ...
+# Subtest: /经验 出现在内置命令里
+ok 48 - /经验 出现在内置命令里
+  ---
+  duration_ms: 0.039333
+  type: 'test'
+  ...
+# Subtest: 打完整条内置命令后回车：执行这一条，不被面板默认选中项抢走
+ok 49 - 打完整条内置命令后回车：执行这一条，不被面板默认选中项抢走
+  ---
+  duration_ms: 0.150584
+  type: 'test'
+  ...
+# Subtest: \#111 项目库回复：计数与三个来源分组都在块里
+ok 50 - \#111 项目库回复：计数与三个来源分组都在块里
+  ---
+  duration_ms: 0.181125
+  type: 'test'
+  ...
+# Subtest: \#111 变化窗口：首次查看不写成「没有变化」，算不全要带原因
+ok 51 - \#111 变化窗口：首次查看不写成「没有变化」，算不全要带原因
+  ---
+  duration_ms: 0.201958
+  type: 'test'
+  ...
+# Subtest: 变化回复列出真实提交、文件和未知历史，不再只有计数
+ok 52 - 变化回复列出真实提交、文件和未知历史，不再只有计数
+  ---
+  duration_ms: 0.092958
+  type: 'test'
+  ...
+# Subtest: 候选审核卡完整展示正文、范围与证据，分页报总数而非隐瞒剩余
+ok 53 - 候选审核卡完整展示正文、范围与证据，分页报总数而非隐瞒剩余
+  ---
+  duration_ms: 0.090041
+  type: 'test'
+  ...
+# Subtest: 多张最长正文候选分条保存，正文无损且每条低于块存储上限
+ok 54 - 多张最长正文候选分条保存，正文无损且每条低于块存储上限
+  ---
+  duration_ms: 8.929542
+  type: 'test'
+  ...
+# Subtest: \#111 发布回复：草稿要求再确认，发布后给版本与导出
+ok 55 - \#111 发布回复：草稿要求再确认，发布后给版本与导出
+  ---
+  duration_ms: 0.158375
+  type: 'test'
+  ...
+# Subtest: 普通消息走 companion.chat.ask，主进程有 chat-ask 通道与 PiChatService
+ok 56 - 普通消息走 companion.chat.ask，主进程有 chat-ask 通道与 PiChatService
+  ---
+  duration_ms: 1.439167
+  type: 'test'
+  ...
+# Subtest: 顶栏写范围的兜底文案与 writeScopeText 同源
+ok 57 - 顶栏写范围的兜底文案与 writeScopeText 同源
+  ---
+  duration_ms: 2.246709
+  type: 'test'
+  ...
+# Subtest: 自然同步命令与英文别名都进入真实记忆同步，不落到风险样本
+ok 58 - 自然同步命令与英文别名都进入真实记忆同步，不落到风险样本
+  ---
+  duration_ms: 0.106333
+  type: 'test'
+  ...
+# Subtest: 已有经验回执不推断模型是否已经调用
+ok 59 - 已有经验回执不推断模型是否已经调用
+  ---
+  duration_ms: 0.11125
+  type: 'test'
+  ...
+# Subtest: 并发跳过结果仍能直接审阅已有经验，写入数保持为零
+ok 60 - 并发跳过结果仍能直接审阅已有经验，写入数保持为零
+  ---
+  duration_ms: 0.11875
+  type: 'test'
+  ...
+# Subtest: 经验召回卡保留引用版本，明确展示条件、例外与旧版本未知
+ok 61 - 经验召回卡保留引用版本，明确展示条件、例外与旧版本未知
+  ---
+  duration_ms: 0.13825
+  type: 'test'
+  ...
+# Subtest: 本轮提炼与列表生成的新经验卡传递宿主版本，不被误认作无版本旧卡
+ok 62 - 本轮提炼与列表生成的新经验卡传递宿主版本，不被误认作无版本旧卡
+  ---
+  duration_ms: 0.137667
+  type: 'test'
+  ...
+1..62
+# tests 62
+# suites 0
+# pass 62
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 362.99775

@@ -1,0 +1,232 @@
+TAP version 13
+# Subtest: 标题 / 段落 / 分隔线：块类型正确，文字不丢
+ok 1 - 标题 / 段落 / 分隔线：块类型正确，文字不丢
+  ---
+  duration_ms: 3.1305
+  type: 'test'
+  ...
+# Subtest: 行内：粗体 / 斜体 / 行内代码 / 安全链接
+ok 2 - 行内：粗体 / 斜体 / 行内代码 / 安全链接
+  ---
+  duration_ms: 0.373333
+  type: 'test'
+  ...
+# Subtest: 不安全的链接不变成链接，原样当文字
+ok 3 - 不安全的链接不变成链接，原样当文字
+  ---
+  duration_ms: 0.181916
+  type: 'test'
+  ...
+# Subtest: 围栏代码保留原文与语言，未闭合也照样收下
+ok 4 - 围栏代码保留原文与语言，未闭合也照样收下
+  ---
+  duration_ms: 0.276791
+  type: 'test'
+  ...
+# Subtest: 列表与引用：有序 / 无序分开，引用递归解析
+ok 5 - 列表与引用：有序 / 无序分开，引用递归解析
+  ---
+  duration_ms: 0.554959
+  type: 'test'
+  ...
+# Subtest: 没有 Markdown 语法的长文本原样保留（不吞换行）
+ok 6 - 没有 Markdown 语法的长文本原样保留（不吞换行）
+  ---
+  duration_ms: 0.098
+  type: 'test'
+  ...
+# Subtest: 对比表格成为结构化表格，行内代码中的逻辑或和转义竖线不拆列
+ok 7 - 对比表格成为结构化表格，行内代码中的逻辑或和转义竖线不拆列
+  ---
+  duration_ms: 0.403791
+  type: 'test'
+  ...
+# Subtest: 无外侧竖线的表格、短行与前后段落均保留，额外单元格不静默截断
+ok 8 - 无外侧竖线的表格、短行与前后段落均保留，额外单元格不静默截断
+  ---
+  duration_ms: 0.202
+  type: 'test'
+  ...
+# Subtest: 无分隔行的竖线文本、畸形表头与代码块不被误识别为表格
+ok 9 - 无分隔行的竖线文本、畸形表头与代码块不被误识别为表格
+  ---
+  duration_ms: 0.655334
+  type: 'test'
+  ...
+# Subtest: 表格行内代码保留 Windows 路径中的双反斜线
+ok 10 - 表格行内代码保留 Windows 路径中的双反斜线
+  ---
+  duration_ms: 0.50475
+  type: 'test'
+  ...
+# Subtest: 十二种块都能写成 Markdown：每种都保留自己的形状
+ok 11 - 十二种块都能写成 Markdown：每种都保留自己的形状
+  ---
+  duration_ms: 4.064333
+  type: 'test'
+  ...
+# Subtest: 表格：头行、分隔行、每一条数据行都在，竖线被转义
+ok 12 - 表格：头行、分隔行、每一条数据行都在，竖线被转义
+  ---
+  duration_ms: 0.278334
+  type: 'test'
+  ...
+# Subtest: 表格空字段：没有头行也留空表头；没有数据不画半张表
+ok 13 - 表格空字段：没有头行也留空表头；没有数据不画半张表
+  ---
+  duration_ms: 0.129416
+  type: 'test'
+  ...
+# Subtest: 键值/时间线/徽章：都退成列表，空值保留键
+ok 14 - 键值/时间线/徽章：都退成列表，空值保留键
+  ---
+  duration_ms: 1.12375
+  type: 'test'
+  ...
+# Subtest: 图表退化：折线每个数据点一行，环形保留数值与占比，绝不出现 svg
+ok 15 - 图表退化：折线每个数据点一行，环形保留数值与占比，绝不出现 svg
+  ---
+  duration_ms: 0.508625
+  type: 'test'
+  ...
+# Subtest: 代码与 diff：围栏语言正确；代码里已有反引号时围栏自动加长
+ok 16 - 代码与 diff：围栏语言正确；代码里已有反引号时围栏自动加长
+  ---
+  duration_ms: 0.559917
+  type: 'test'
+  ...
+# Subtest: 卡片：空分组、空字段都有可读落点；标签写成行内代码
+ok 17 - 卡片：空分组、空字段都有可读落点；标签写成行内代码
+  ---
+  duration_ms: 0.430791
+  type: 'test'
+  ...
+# Subtest: 未知块：保留模型自己的说明，不静默丢内容
+ok 18 - 未知块：保留模型自己的说明，不静默丢内容
+  ---
+  duration_ms: 0.265208
+  type: 'test'
+  ...
+# Subtest: 消息 → Markdown：文字在前、块按顺序、块之间恰好一个空行
+ok 19 - 消息 → Markdown：文字在前、块按顺序、块之间恰好一个空行
+  ---
+  duration_ms: 0.641458
+  type: 'test'
+  ...
+# Subtest: 会话导出：四个头字段齐全，正文按角色分段且可重复
+ok 20 - 会话导出：四个头字段齐全，正文按角色分段且可重复
+  ---
+  duration_ms: 1.097083
+  type: 'test'
+  ...
+# Subtest: 会话头缺字段：有稳定默认值，不写 undefined
+ok 21 - 会话头缺字段：有稳定默认值，不写 undefined
+  ---
+  duration_ms: 0.205
+  type: 'test'
+  ...
+# Subtest: 壳引用的是同一份复制实现：按钮声明在两层，写入点可注入
+ok 22 - 壳引用的是同一份复制实现：按钮声明在两层，写入点可注入
+  ---
+  duration_ms: 2.54575
+  type: 'test'
+  ...
+# Subtest: 新文件都在语法检查清单里
+ok 23 - 新文件都在语法检查清单里
+  ---
+  duration_ms: 0.455708
+  type: 'test'
+  ...
+# Subtest: 空会话：一开始没有消息
+ok 24 - 空会话：一开始没有消息
+  ---
+  duration_ms: 1.338042
+  type: 'test'
+  ...
+# Subtest: 能不能发送只看有没有正文，空白与换行算空
+ok 25 - 能不能发送只看有没有正文，空白与换行算空
+  ---
+  duration_ms: 0.221125
+  type: 'test'
+  ...
+# Subtest: 发送一条：先我的消息，再一条占位回复
+ok 26 - 发送一条：先我的消息，再一条占位回复
+  ---
+  duration_ms: 0.301666
+  type: 'test'
+  ...
+# Subtest: 占位回复不算真实回复：不是 placeholder 的消息一律判假
+ok 27 - 占位回复不算真实回复：不是 placeholder 的消息一律判假
+  ---
+  duration_ms: 0.093042
+  type: 'test'
+  ...
+# Subtest: 连发两条：顺序是 我/占位/我/占位，长度按 2 递增
+ok 28 - 连发两条：顺序是 我/占位/我/占位，长度按 2 递增
+  ---
+  duration_ms: 1.144083
+  type: 'test'
+  ...
+# Subtest: 空输入不产生消息，也不改原数组
+ok 29 - 空输入不产生消息，也不改原数组
+  ---
+  duration_ms: 0.077
+  type: 'test'
+  ...
+# Subtest: 发送不改旧数组：上一帧的流可以拿去比对
+ok 30 - 发送不改旧数组：上一帧的流可以拿去比对
+  ---
+  duration_ms: 0.259709
+  type: 'test'
+  ...
+# Subtest: 长度有上限：过长的句子在占位回复里截断，但不影响我那条原样保存
+ok 31 - 长度有上限：过长的句子在占位回复里截断，但不影响我那条原样保存
+  ---
+  duration_ms: 0.082916
+  type: 'test'
+  ...
+# Subtest: 发送后输入框要清空：清空规则是纯函数
+ok 32 - 发送后输入框要清空：清空规则是纯函数
+  ---
+  duration_ms: 0.490708
+  type: 'test'
+  ...
+# Subtest: 新壳引用的是自己那份实现，没有拉旧面板进来
+ok 33 - 新壳引用的是自己那份实现，没有拉旧面板进来
+  ---
+  duration_ms: 1.575834
+  type: 'test'
+  ...
+# Subtest: 顶栏只有两个入口与一个写范围状态位，监控与导出不再占位
+ok 34 - 顶栏只有两个入口与一个写范围状态位，监控与导出不再占位
+  ---
+  duration_ms: 0.5635
+  type: 'test'
+  ...
+# Subtest: 渲染标题、列表、行内代码与代码块
+ok 35 - 渲染标题、列表、行内代码与代码块
+  ---
+  duration_ms: 2.027375
+  type: 'test'
+  ...
+# Subtest: 转义 HTML 并拒绝 javascript 链接
+ok 36 - 转义 HTML 并拒绝 javascript 链接
+  ---
+  duration_ms: 0.968792
+  type: 'test'
+  ...
+# Subtest: 空内容返回空字符串，段落之间独立
+ok 37 - 空内容返回空字符串，段落之间独立
+  ---
+  duration_ms: 0.149083
+  type: 'test'
+  ...
+1..37
+# tests 37
+# suites 0
+# pass 37
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 163.11675

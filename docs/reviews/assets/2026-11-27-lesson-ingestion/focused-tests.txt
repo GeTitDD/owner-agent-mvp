@@ -1,0 +1,360 @@
+TAP version 13
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# (node:38760) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# Subtest: recordLessonOrDispute：同一来源双进程首次写入只接受一个结果
+ok 1 - recordLessonOrDispute：同一来源双进程首次写入只接受一个结果
+  ---
+  duration_ms: 201.703791
+  type: 'test'
+  ...
+# {"scenario":"same-source","method":"recordLessonOrDispute","pidA":38763,"pidB":38764,"lockedBeforeFirstInsert":true,"storedRows":1}
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# Subtest: recordLesson：同一来源双进程首次写入只接受一个结果
+ok 2 - recordLesson：同一来源双进程首次写入只接受一个结果
+  ---
+  duration_ms: 192.387208
+  type: 'test'
+  ...
+# {"scenario":"same-source","method":"recordLesson","pidA":38766,"pidB":38767,"lockedBeforeFirstInsert":true,"storedRows":1}
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# Subtest: addLesson：同一来源双进程首次写入只接受一个结果
+ok 3 - addLesson：同一来源双进程首次写入只接受一个结果
+  ---
+  duration_ms: 193.592584
+  type: 'test'
+  ...
+# {"scenario":"same-source","method":"addLesson","pidA":38768,"pidB":38769,"lockedBeforeFirstInsert":false,"storedRows":1}
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# Subtest: 不同来源同对策双进程合并保留各自证据与方法版本
+ok 4 - 不同来源同对策双进程合并保留各自证据与方法版本
+  ---
+  duration_ms: 197.699209
+  type: 'test'
+  ...
+# {"scenario":"same-advice","method":"recordLessonOrDispute","pidA":38770,"pidB":38771,"lockedBeforeFirstInsert":true,"storedRows":1}
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# Subtest: 不同来源的真正对策冲突双进程分别保留并完整标争议
+ok 5 - 不同来源的真正对策冲突双进程分别保留并完整标争议
+  ---
+  duration_ms: 195.840375
+  type: 'test'
+  ...
+# {"scenario":"conflict","method":"recordLessonOrDispute","pidA":38772,"pidB":38777,"lockedBeforeFirstInsert":true,"storedRows":2}
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# Subtest: 不同项目来源短名相同也不合并或虚构跨项目复现
+ok 6 - 不同项目来源短名相同也不合并或虚构跨项目复现
+  ---
+  duration_ms: 207.43725
+  type: 'test'
+  ...
+# {"scenario":"cross-project","method":"recordLessonOrDispute","pidA":38778,"pidB":38779,"lockedBeforeFirstInsert":true,"storedRows":2}
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# Subtest: 明确项目和领域写入保持各自作用域，不以来源唯一性吞掉其中一条
+ok 7 - 明确项目和领域写入保持各自作用域，不以来源唯一性吞掉其中一条
+  ---
+  duration_ms: 198.126791
+  type: 'test'
+  ...
+# {"scenario":"domain-scope","method":"recordLessonOrDispute","pidA":38780,"pidB":38781,"lockedBeforeFirstInsert":true,"storedRows":2}
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# Subtest: 不同领域集合不会因同现象或相同来源被静默合并
+ok 8 - 不同领域集合不会因同现象或相同来源被静默合并
+  ---
+  duration_ms: 200.059167
+  type: 'test'
+  ...
+# {"scenario":"domain-sets","method":"recordLessonOrDispute","pidA":38782,"pidB":38783,"lockedBeforeFirstInsert":true,"storedRows":2}
+# Subtest: 首次写入后台账故障回滚经验与证据，恢复后可重试
+ok 9 - 首次写入后台账故障回滚经验与证据，恢复后可重试
+  ---
+  duration_ms: 3.828209
+  type: 'test'
+  ...
+# Subtest: 追加后台账故障不残留新来源或部分证据，重试不重复
+ok 10 - 追加后台账故障不残留新来源或部分证据，重试不重复
+  ---
+  duration_ms: 4.641042
+  type: 'test'
+  ...
+# Subtest: 争议写入后故障会恢复旧状态，既有经验不被半次更新污染
+ok 11 - 争议写入后故障会恢复旧状态，既有经验不被半次更新污染
+  ---
+  duration_ms: 5.543917
+  type: 'test'
+  ...
+# Subtest: 部分追加 API 未给 projectId 时仍保持兼容且错误可完整回滚
+ok 12 - 部分追加 API 未给 projectId 时仍保持兼容且错误可完整回滚
+  ---
+  duration_ms: 2.052458
+  type: 'test'
+  ...
+# Subtest: 落库时已由另一轮完成的结果进入跳过回执，不计为新经验
+ok 13 - 落库时已由另一轮完成的结果进入跳过回执，不计为新经验
+  ---
+  duration_ms: 2.886875
+  type: 'test'
+  ...
+# Subtest: 领域集合顺序变化不产生新作用域或重复经验
+ok 14 - 领域集合顺序变化不产生新作用域或重复经验
+  ---
+  duration_ms: 2.212708
+  type: 'test'
+  ...
+# Subtest: knownScope 把已删除项目的旧视图退回全局
+ok 15 - knownScope 把已删除项目的旧视图退回全局
+  ---
+  duration_ms: 1.403208
+  type: 'test'
+  ...
+# Subtest: knownScope 在项目表还没读到时保持原值
+ok 16 - knownScope 在项目表还没读到时保持原值
+  ---
+  duration_ms: 0.206958
+  type: 'test'
+  ...
+# Subtest: knownScope 去掉首尾空白后再比对
+ok 17 - knownScope 去掉首尾空白后再比对
+  ---
+  duration_ms: 0.070625
+  type: 'test'
+  ...
+# Subtest: 定位恢复最近项目会话，排除置顶顺序、跨项目视图和已删除项
+ok 18 - 定位恢复最近项目会话，排除置顶顺序、跨项目视图和已删除项
+  ---
+  duration_ms: 20.527792
+  type: 'test'
+  ...
+# Subtest: 同步输入区：没有会话时锁死并给出去处
+ok 19 - 同步输入区：没有会话时锁死并给出去处
+  ---
+  duration_ms: 0.178084
+  type: 'test'
+  ...
+# Subtest: 同步输入区：全局模式说清只读，项目下只提示发送
+ok 20 - 同步输入区：全局模式说清只读，项目下只提示发送
+  ---
+  duration_ms: 0.05925
+  type: 'test'
+  ...
+# Subtest: 对话流空态分「没有会话」与「会话还没消息」两种
+ok 21 - 对话流空态分「没有会话」与「会话还没消息」两种
+  ---
+  duration_ms: 0.129541
+  type: 'test'
+  ...
+# Subtest: 导出上下文头：项目归属照实写，标题由调用方给
+ok 22 - 导出上下文头：项目归属照实写，标题由调用方给
+  ---
+  duration_ms: 0.788208
+  type: 'test'
+  ...
+# Subtest: 启动只加载 shell.html：不认 OWNER_AGENT_SHELL / --shell，也没有旧面板兜底
+ok 23 - 启动只加载 shell.html：不认 OWNER_AGENT_SHELL / --shell，也没有旧面板兜底
+  ---
+  duration_ms: 2.078292
+  type: 'test'
+  ...
+# Subtest: \#111 旧能力命令：项目库 / 变化 / 发布分两步 / 监控
+ok 24 - \#111 旧能力命令：项目库 / 变化 / 发布分两步 / 监控
+  ---
+  duration_ms: 0.754041
+  type: 'test'
+  ...
+# Subtest: 技能显示名去掉来源前缀，只留最后一段
+ok 25 - 技能显示名去掉来源前缀，只留最后一段
+  ---
+  duration_ms: 0.208
+  type: 'test'
+  ...
+# Subtest: 斜杠面板的内置命令：能单独执行，能被打字同一条命令分派接住
+ok 26 - 斜杠面板的内置命令：能单独执行，能被打字同一条命令分派接住
+  ---
+  duration_ms: 0.142709
+  type: 'test'
+  ...
+# Subtest: /提炼经验：回执按结果分型，命令出现在内置命令里
+ok 27 - /提炼经验：回执按结果分型，命令出现在内置命令里
+  ---
+  duration_ms: 0.56675
+  type: 'test'
+  ...
+# Subtest: 提炼停止与失败分开表达，准备阶段停止不冒充没有待提炼记录
+ok 28 - 提炼停止与失败分开表达，准备阶段停止不冒充没有待提炼记录
+  ---
+  duration_ms: 0.123125
+  type: 'test'
+  ...
+# Subtest: /经验：候选在前、经验在后，空库时给下一步
+ok 29 - /经验：候选在前、经验在后，空库时给下一步
+  ---
+  duration_ms: 0.281875
+  type: 'test'
+  ...
+# Subtest: /经验 出现在内置命令里
+ok 30 - /经验 出现在内置命令里
+  ---
+  duration_ms: 0.060417
+  type: 'test'
+  ...
+# Subtest: 打完整条内置命令后回车：执行这一条，不被面板默认选中项抢走
+ok 31 - 打完整条内置命令后回车：执行这一条，不被面板默认选中项抢走
+  ---
+  duration_ms: 0.153708
+  type: 'test'
+  ...
+# Subtest: \#111 项目库回复：计数与三个来源分组都在块里
+ok 32 - \#111 项目库回复：计数与三个来源分组都在块里
+  ---
+  duration_ms: 0.149416
+  type: 'test'
+  ...
+# Subtest: \#111 变化窗口：首次查看不写成「没有变化」，算不全要带原因
+ok 33 - \#111 变化窗口：首次查看不写成「没有变化」，算不全要带原因
+  ---
+  duration_ms: 0.203042
+  type: 'test'
+  ...
+# Subtest: 变化回复列出真实提交、文件和未知历史，不再只有计数
+ok 34 - 变化回复列出真实提交、文件和未知历史，不再只有计数
+  ---
+  duration_ms: 0.096583
+  type: 'test'
+  ...
+# Subtest: 候选审核卡完整展示正文、范围与证据，分页报总数而非隐瞒剩余
+ok 35 - 候选审核卡完整展示正文、范围与证据，分页报总数而非隐瞒剩余
+  ---
+  duration_ms: 0.089334
+  type: 'test'
+  ...
+# Subtest: 多张最长正文候选分条保存，正文无损且每条低于块存储上限
+ok 36 - 多张最长正文候选分条保存，正文无损且每条低于块存储上限
+  ---
+  duration_ms: 10.00125
+  type: 'test'
+  ...
+# Subtest: \#111 发布回复：草稿要求再确认，发布后给版本与导出
+ok 37 - \#111 发布回复：草稿要求再确认，发布后给版本与导出
+  ---
+  duration_ms: 0.180167
+  type: 'test'
+  ...
+# Subtest: 普通消息走 companion.chat.ask，主进程有 chat-ask 通道与 PiChatService
+ok 38 - 普通消息走 companion.chat.ask，主进程有 chat-ask 通道与 PiChatService
+  ---
+  duration_ms: 1.458
+  type: 'test'
+  ...
+# Subtest: 顶栏写范围的兜底文案与 writeScopeText 同源
+ok 39 - 顶栏写范围的兜底文案与 writeScopeText 同源
+  ---
+  duration_ms: 1.962333
+  type: 'test'
+  ...
+# Subtest: 自然同步命令与英文别名都进入真实记忆同步，不落到风险样本
+ok 40 - 自然同步命令与英文别名都进入真实记忆同步，不落到风险样本
+  ---
+  duration_ms: 0.114542
+  type: 'test'
+  ...
+# Subtest: 已有经验回执不推断模型是否已经调用
+ok 41 - 已有经验回执不推断模型是否已经调用
+  ---
+  duration_ms: 0.126
+  type: 'test'
+  ...
+# Subtest: 并发跳过结果仍能直接审阅已有经验，写入数保持为零
+ok 42 - 并发跳过结果仍能直接审阅已有经验，写入数保持为零
+  ---
+  duration_ms: 0.12675
+  type: 'test'
+  ...
+# (node:38762) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 知识正文只存一份，可读 Markdown 的任意段落和标题都可完整往返
+ok 43 - 知识正文只存一份，可读 Markdown 的任意段落和标题都可完整往返
+  ---
+  duration_ms: 12.604459
+  type: 'test'
+  ...
+# Subtest: 篡改正文、身份、路径、段落长度与追加隐藏内容都会拒绝
+ok 44 - 篡改正文、身份、路径、段落长度与追加隐藏内容都会拒绝
+  ---
+  duration_ms: 3.110166
+  type: 'test'
+  ...
+# Subtest: 运行机器路径不上传，本机已有的来源路径和稳定引用在回读时保留
+ok 45 - 运行机器路径不上传，本机已有的来源路径和稳定引用在回读时保留
+  ---
+  duration_ms: 2.258375
+  type: 'test'
+  ...
+# Subtest: 疑似凭据字段和正文被拒绝，不能通过嵌套 JSON 或 metadata 绕过
+ok 46 - 疑似凭据字段和正文被拒绝，不能通过嵌套 JSON 或 metadata 绕过
+  ---
+  duration_ms: 0.265542
+  type: 'test'
+  ...
+# Subtest: 两份真实知识存储之间导入保留身份、关系、正文和修订；重复接收幂等
+ok 47 - 两份真实知识存储之间导入保留身份、关系、正文和修订；重复接收幂等
+  ---
+  duration_ms: 4.450625
+  type: 'test'
+  ...
+# Subtest: 预览后知识被编辑，旧同步选择无法覆盖新内容
+ok 48 - 预览后知识被编辑，旧同步选择无法覆盖新内容
+  ---
+  duration_ms: 2.3955
+  type: 'test'
+  ...
+# Subtest: 经验、状态和证据实际进入另一份应用存储，重复接收不新增导入审计
+ok 49 - 经验、状态和证据实际进入另一份应用存储，重复接收不新增导入审计
+  ---
+  duration_ms: 6.237542
+  type: 'test'
+  ...
+# Subtest: 经验的状态或证据在预览后变化，也会阻止覆盖；不只比较 payload_hash
+ok 50 - 经验的状态或证据在预览后变化，也会阻止覆盖；不只比较 payload_hash
+  ---
+  duration_ms: 1.746292
+  type: 'test'
+  ...
+# Subtest: 完整同步枚举不受知识 2000 条与经验 1000 条的界面上限截断
+ok 51 - 完整同步枚举不受知识 2000 条与经验 1000 条的界面上限截断
+  ---
+  duration_ms: 2199.35575
+  type: 'test'
+  ...
+# Subtest: 无效导入完整回滚，不留下半条经验或证据
+ok 52 - 无效导入完整回滚，不留下半条经验或证据
+  ---
+  duration_ms: 1.501833
+  type: 'test'
+  ...
+# Subtest: 归档经验退出当前检索和去重，新证据不会悄悄写入隐藏条目
+ok 53 - 归档经验退出当前检索和去重，新证据不会悄悄写入隐藏条目
+  ---
+  duration_ms: 2.224
+  type: 'test'
+  ...
+# Subtest: 旧卡片不能修改隐藏的归档知识或经验，项目检索不再召回归档经验
+ok 54 - 旧卡片不能修改隐藏的归档知识或经验，项目检索不再召回归档经验
+  ---
+  duration_ms: 2.2095
+  type: 'test'
+  ...
+1..54
+# tests 54
+# suites 0
+# pass 54
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 2354.970208

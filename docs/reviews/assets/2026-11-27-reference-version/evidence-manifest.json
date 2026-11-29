@@ -1,0 +1,265 @@
+{
+  "scope": "version reference and stale-review engineering checkpoint; adoption feedback remains incomplete",
+  "developmentAssertions": 84,
+  "packagedAssertions": 84,
+  "screenshotsPerJourney": 23,
+  "realModelCalls": 0,
+  "files": [
+    {
+      "file": "compiled-version-baseline.txt",
+      "sha256": "60b66ca56570cc6f4dbfaec05bee1d445b4f715115510bd0f52c408029a9b54b"
+    },
+    {
+      "file": "development-01-empty-source-guidance.png",
+      "sha256": "fb3beca744bff13ef6a2e17b702b21760e12ad7741406412dae7ea78e309962b"
+    },
+    {
+      "file": "development-02-idea-review.png",
+      "sha256": "92b9f84e7cde7cbca60c1dccc94766dd0b39b91a560a077216499f81fcae322a"
+    },
+    {
+      "file": "development-03-incomplete-preserves-input.png",
+      "sha256": "6574f20c529efe4fd9e2aa1c73deb9f2e2eb8e6dbc67c68c756fc3ffa7f057e9"
+    },
+    {
+      "file": "development-04-knowledge-review-project.png",
+      "sha256": "548a107932e8a608148de3b8d0c4ac4d395f29efcf20d558faa3f04f160615c2"
+    },
+    {
+      "file": "development-05-knowledge-boundary.png",
+      "sha256": "efeebb06728bdce3cc78448cd0b3a208a70741ad3b4e97a6f9e4f5f15c7622fb"
+    },
+    {
+      "file": "development-06-project-knowledge-saved.png",
+      "sha256": "61567eb4db55d6db00cd1fd4483f1e16112bc3108f93512f7b8bc1676fc89b15"
+    },
+    {
+      "file": "development-07-new-session-implicit-recall.png",
+      "sha256": "85e0bee409fc8cf593466878c7488c8b1306ed6576b49169d8eca01e729e0234"
+    },
+    {
+      "file": "development-08-project-isolation.png",
+      "sha256": "a240a9b10babdffc9f4a81c3a9d38653623eda96593e94116c0a6e1201a8e367"
+    },
+    {
+      "file": "development-09-linked-prompt-material.png",
+      "sha256": "a47ff77eefdc826d57ce6de7674b02dc8448832ea194814d453a118167dd002e"
+    },
+    {
+      "file": "development-10-domain-explicit-recall.png",
+      "sha256": "fc4e51f2ef36770d51a6ebc363d13e2a9c20b937df181076c735899d9fcab6f7"
+    },
+    {
+      "file": "development-11-domain-implicit-recall.png",
+      "sha256": "b78be50d90a090e20fca479f7dfca1e59e47c04f92eed13b767883c3b05c9e07"
+    },
+    {
+      "file": "development-12-stale-card-preserves-edits.png",
+      "sha256": "ad39e4d5fb0bce909564bdcf8e579e73d1a5f6e6ddff6d3ab2282c5ebb2995a3"
+    },
+    {
+      "file": "development-13-stale-card-dark.png",
+      "sha256": "6724bd1147229e5fa02af7c5964dd92a87d0fe2d43ab4e8e27f304f4ebc02a7b"
+    },
+    {
+      "file": "development-14-review-draft-after-restart.png",
+      "sha256": "859ccdade43ae4bdbe15bd06a111caf11587af54940a74d06f2936323f6021d7"
+    },
+    {
+      "file": "development-15-domain-scope-in-review.png",
+      "sha256": "37091c93479c69a92679e18e383008e2baa41c05736e889bf499ab9f4fa8bbe6"
+    },
+    {
+      "file": "development-16-shared-entry-other-project.png",
+      "sha256": "3beb7bb585490b1e2904c37a01a9ccb7868d71daac7686fc1aa2e8ad32d1a857"
+    },
+    {
+      "file": "development-17-versioned-lesson.png",
+      "sha256": "40495203d6eef208deeb841c6049ace73bc5c7655ef9f98938a0c8a0f987136a"
+    },
+    {
+      "file": "development-17b-versioned-identity.png",
+      "sha256": "c398548d9d614f542392034df0413f8e610601d3b8a1bca7f679d045bda06156"
+    },
+    {
+      "file": "development-18-stale-lesson-card.png",
+      "sha256": "a78081347ee43181ec686df31de135035d58231eacd4a1522722efd42f4333e7"
+    },
+    {
+      "file": "development-19-versioned-chat-receipt.png",
+      "sha256": "d85a9e125228d39c8707f3db065b8948583d164b1e5fee7ab60fb10aaf655bbb"
+    },
+    {
+      "file": "development-20-versioned-history-after-restart.png",
+      "sha256": "63ea242779cf238d07628cd06d1f961e2f98587e5453d1fc08221b72dddb14ba"
+    },
+    {
+      "file": "development-21-stale-source-status.png",
+      "sha256": "85db701e891186e834db915584f4e5e84e32d298e2bf3f136700209fa4f13a4f"
+    },
+    {
+      "file": "development-22-stale-source-status-dark.png",
+      "sha256": "341b527d4613e592be0984b1599fc81a1260afcd5fb6a92e8dcc67c004c98aac"
+    },
+    {
+      "file": "development-journey.txt",
+      "sha256": "a09204c4ed48461a19633c8042e508a33755b10328245adfe2bce72f16b45260"
+    },
+    {
+      "file": "development-result.json",
+      "sha256": "1b5ccc44fa2cf5c5acaf9c842e6f0450c1a38bd752ff844f30cb6e6d9eae6605"
+    },
+    {
+      "file": "e2e-desktop-card-projects.txt",
+      "sha256": "7b729bd2560999ddfb0ed5f737f9a5518f6b0b9613876a0ce0ee39d479a0fdb8"
+    },
+    {
+      "file": "e2e-desktop-card-shell.txt",
+      "sha256": "724d1b5f98ef65738620f280d5d661205712024dbfc1ca9602f122349b6bc024"
+    },
+    {
+      "file": "e2e-desktop-config-box.txt",
+      "sha256": "c46a82cd0be4f94df69aa60b8017681911570897617330dc6a808609aaff8bdb"
+    },
+    {
+      "file": "e2e-desktop-idea-extraction.txt",
+      "sha256": "9fc47c77cda353870be70b3fce4d4d845d41a4c438d33c970ff1e563f8d4f33b"
+    },
+    {
+      "file": "e2e-desktop-memory-sync.txt",
+      "sha256": "5d1e53c56deccacad8ed40d049c703a86a837b6e75840afc4f68f25c01109b5f"
+    },
+    {
+      "file": "e2e-desktop-skill-policy.txt",
+      "sha256": "24a400900035df6b4e15e83baeb44d48cef472fe16589c39064cbbd32eb69bbd"
+    },
+    {
+      "file": "e2e-desktop-slash.txt",
+      "sha256": "ed0006382c3457c3906873609a91d291c264a103ee5589b8163867a1e0dae5ea"
+    },
+    {
+      "file": "execution-extraction-regression.txt",
+      "sha256": "794bd182d7df71cc48030ead9c9df126e7d4aa823d973f54802e0968eeb72684"
+    },
+    {
+      "file": "focused-tests.txt",
+      "sha256": "9fab1dccd6429be252e3bd7c141f00428d2bc1ec82317da33d4970d3086d025f"
+    },
+    {
+      "file": "full-tests.txt",
+      "sha256": "3c5b6c5df5e73325bd15432c574caf7b4e3bd93d8ae5df09b5ebd6d2923bbbc1"
+    },
+    {
+      "file": "package-proof.json",
+      "sha256": "768e42ce4a0af98cdaeac521b02769c470d2c9bce2b7c1f50b2850658f83535a"
+    },
+    {
+      "file": "packaged-01-empty-source-guidance.png",
+      "sha256": "fb3beca744bff13ef6a2e17b702b21760e12ad7741406412dae7ea78e309962b"
+    },
+    {
+      "file": "packaged-02-idea-review.png",
+      "sha256": "92b9f84e7cde7cbca60c1dccc94766dd0b39b91a560a077216499f81fcae322a"
+    },
+    {
+      "file": "packaged-03-incomplete-preserves-input.png",
+      "sha256": "6574f20c529efe4fd9e2aa1c73deb9f2e2eb8e6dbc67c68c756fc3ffa7f057e9"
+    },
+    {
+      "file": "packaged-04-knowledge-review-project.png",
+      "sha256": "5a01b752deee59f3b746a6a8bc32037828b973a8ebe59c947d1fc8607053f149"
+    },
+    {
+      "file": "packaged-05-knowledge-boundary.png",
+      "sha256": "efeebb06728bdce3cc78448cd0b3a208a70741ad3b4e97a6f9e4f5f15c7622fb"
+    },
+    {
+      "file": "packaged-06-project-knowledge-saved.png",
+      "sha256": "61567eb4db55d6db00cd1fd4483f1e16112bc3108f93512f7b8bc1676fc89b15"
+    },
+    {
+      "file": "packaged-07-new-session-implicit-recall.png",
+      "sha256": "f2591bb446a687273e031c7bb3324ca996d18220ded87e7a940f162e499cfc14"
+    },
+    {
+      "file": "packaged-08-project-isolation.png",
+      "sha256": "a240a9b10babdffc9f4a81c3a9d38653623eda96593e94116c0a6e1201a8e367"
+    },
+    {
+      "file": "packaged-09-linked-prompt-material.png",
+      "sha256": "c3911f1fb7f8689936644987f84814e5561a15300e1a2a7246ffa89165fde406"
+    },
+    {
+      "file": "packaged-10-domain-explicit-recall.png",
+      "sha256": "fce5adfcb0ab3c448de6779075baed5359647ec9c956c531e14ab77656f3260f"
+    },
+    {
+      "file": "packaged-11-domain-implicit-recall.png",
+      "sha256": "55678372d6114dfc1b9ee338c48dd2637e6d253be46ec7e633c0fda1bd7a4842"
+    },
+    {
+      "file": "packaged-12-stale-card-preserves-edits.png",
+      "sha256": "ad39e4d5fb0bce909564bdcf8e579e73d1a5f6e6ddff6d3ab2282c5ebb2995a3"
+    },
+    {
+      "file": "packaged-13-stale-card-dark.png",
+      "sha256": "70761858ff74a0cb51ef2db1acc65035ae5492d8e90ce0944e1f936f37a4f8dd"
+    },
+    {
+      "file": "packaged-14-review-draft-after-restart.png",
+      "sha256": "859ccdade43ae4bdbe15bd06a111caf11587af54940a74d06f2936323f6021d7"
+    },
+    {
+      "file": "packaged-15-domain-scope-in-review.png",
+      "sha256": "37091c93479c69a92679e18e383008e2baa41c05736e889bf499ab9f4fa8bbe6"
+    },
+    {
+      "file": "packaged-16-shared-entry-other-project.png",
+      "sha256": "29bafd5f5c997f069351a5dcd12b00e4aebc62cb54e019f3bf292cf1a73e2992"
+    },
+    {
+      "file": "packaged-17-versioned-lesson.png",
+      "sha256": "54c79df87d580dc7e798ef869ec9ffdd73cb560010bfea583dca28acfb8b6b71"
+    },
+    {
+      "file": "packaged-17b-versioned-identity.png",
+      "sha256": "ccbd19c9c489d0710a8ca6d77b924630ced738ff84ae9b74d1206b1646c62c36"
+    },
+    {
+      "file": "packaged-18-stale-lesson-card.png",
+      "sha256": "8780659fbba6f6508942730438e6a352cc3b1de1545b5e27ff70e1460069df36"
+    },
+    {
+      "file": "packaged-19-versioned-chat-receipt.png",
+      "sha256": "c877f46fc8fac6dac77580adc767be78aa48a37b79a17b7c80f5c6fad6899185"
+    },
+    {
+      "file": "packaged-20-versioned-history-after-restart.png",
+      "sha256": "95b462d318ba599a9ad0ffc7b2f8817ff47142b71174c16969ece502db3b75fe"
+    },
+    {
+      "file": "packaged-21-stale-source-status.png",
+      "sha256": "85db701e891186e834db915584f4e5e84e32d298e2bf3f136700209fa4f13a4f"
+    },
+    {
+      "file": "packaged-22-stale-source-status-dark.png",
+      "sha256": "afcb4960cbc93ce7f1e1761f4c498e6d86d1f0bbb553beea7a61512f066f083a"
+    },
+    {
+      "file": "packaged-journey.txt",
+      "sha256": "fb8f973f34c22fbcdf13e40034128e958cfa32dfc884004b58a24a0f1e97ef96"
+    },
+    {
+      "file": "packaged-result.json",
+      "sha256": "2af998c912271ec98b0380a6c06041228f5090b144c51b3eb4dea88f02c0afe7"
+    },
+    {
+      "file": "reference-version-baseline.txt",
+      "sha256": "271e45ae050fd1863dbea4b8a7b325019b0cf96bff5edffd404d3b2e71c94dcc"
+    },
+    {
+      "file": "syntax-check.txt",
+      "sha256": "dd9bc37a119ba415733df30a1e00259fe6df6ae0c5778b974ea074aab8a1a532"
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+
+> owner-agent-mvp@1.0.0 e2e:desktop:observation-reliability
+> node scripts/e2e/desktop-project-observer.mjs --reliability
+
+(node:57608) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+OK 首次显示逐项目授权范围
+OK 01-off-and-scope 没有横向溢出
+OK 开启后自动产生真实 Git 简报
+OK 未授权项目没有被后台采集
+OK 采集没有清除人的已读水位
+OK 新增提交无需刷新即自动可见
+OK 未读计数随后台简报自动更新
+OK 恶意来源文本仅作为文字显示
+OK 02-live-source-text 没有横向溢出
+OK 恢复线索有本项目会话及未知边界
+OK 03-recovery-and-boundary 没有横向溢出
+OK 后台刷新保持展开状态
+OK 键盘可收起恢复线索
+OK 恢复原会话和项目草稿
+OK 回到全局时原草稿仍保留
+OK 刷新不移除正在按下的观察按钮
+OK 开启请求确实提交，不能把未点击当作观察失败
+OK 坏项目显示失败且不冒充空仓库
+OK 04-failure-retry 没有横向溢出
+OK 修复后重试，空仓库显示独立空态
+OK 05-empty-recovered 没有横向溢出
+OK 在途采集有运行状态
+OK 06-running 没有横向溢出
+OK 在途采集可立即暂停
+OK 暂停后键盘焦点留在恢复按钮
+OK 暂停保留最后成功结果和未读
+OK 07-paused-history 没有横向溢出
+OK 08-dark 没有横向溢出
+OK 09-narrow-dark 没有横向溢出
+OK 恢复后能追上暂停期间的提交
+OK 分支变化有持续覆盖提醒
+OK 后续普通检查不使覆盖提醒自动消失
+OK 11-coverage-notice 没有横向溢出
+OK 11b-coverage-notice-dark 没有横向溢出
+OK 明确核对后收起提醒且不清空未读
+OK 用户可看到最近检查与累计结果
+OK 12-check-history 没有横向溢出
+OK 过滤器项目明确显示未知，不把禁用扩展后的结果当作事实
+OK 应用与定位刷新均未执行来源过滤器
+OK 13-filtered-worktree-unknown 没有横向溢出
+OK 已核实源查询确实在等待，不用过期界面状态代替
+OK 休眠前已有真实在途检查
+OK 系统休眠事件暂缓观察并保留上次资料
+OK 休眠真实取消在途检查并追加取消审计
+OK 14-suspended 没有横向溢出
+OK 唤醒后立即补查并产生新成功结果
+OK 15-resumed 没有横向溢出
+OK 暂停落盘失败仍停止本进程并给出保存重试
+OK 夹具确实阻止了授权落盘
+OK 16-pause-storage-failure 没有横向溢出
+OK 重试保存暂停后持久授权确实关闭
+OK 保存恢复观察后可以继续检查
+OK 渲染控制台无异常
+OK 重启保留授权和成功简报，未授权项目仍关闭
+OK 重启与观察没有改变全局草稿
+OK 10-restart 没有横向溢出
+OK 项目目录没有应用新增文件，Git 状态保持干净
+Evidence <repo>/.verify/merge-96d183a/pressed-refresh-final
+Isolated fixture /private/var/folders/qk/m7qdw6r15m13l_wjvbmj_3140000gn/T/owner-observer-ui-7jJx2b

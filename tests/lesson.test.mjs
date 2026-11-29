@@ -163,7 +163,7 @@ test('证据引用指回具体的执行记录，并落进证据表', async () =>
   } finally { personal.close(); }
 });
 
-test('追不到证据的结论标为推断，不进入待验证候选', async () => {
+test('伪造证据明确失败并保留队列；未引用证据的草稿只算推断', async () => {
   const personal = new PersonalKnowledgeStore(':memory:');
   try {
     const distiller = new LessonDistiller({
@@ -172,14 +172,11 @@ test('追不到证据的结论标为推断，不进入待验证候选', async ()
       extractor: () => draft({ evidenceRefs: ['sandbox:run-other-project', 'patch:ghost'] })
     });
     const result = await distiller.distill({ projectId: 'p1' });
-    const lesson = result.lessons[0];
-    assert.equal(result.inferred, 1);
-    assert.equal(lesson.verificationStatus, 'inferred');
-    assert.deepEqual(lesson.evidenceRefs, []);
-    assert.deepEqual(lesson.untraceableRefs.sort(), ['patch:ghost', 'sandbox:run-other-project']);
-    assert.equal(personal.lessonEvidence(lesson.id).length, 0);
+    assert.equal(result.lessons.length, 0);
+    assert.equal(result.failed[0].code, 'invalid-evidence');
+    assert.deepEqual(result.pending, ['sandbox:run1']);
     assert.equal(personal.listLessons({ projectId: 'p1', verificationStatus: 'unverified' }).length, 0);
-    assert.equal(personal.listLessons({ projectId: 'p1', verificationStatus: 'inferred' }).length, 1);
+    assert.equal(personal.listLessons({ projectId: 'p1', verificationStatus: 'inferred' }).length, 0);
 
     // 模型干脆不写证据时同样只算推断，系统不会替它补来源。
     const silentPersonal = new PersonalKnowledgeStore(':memory:');

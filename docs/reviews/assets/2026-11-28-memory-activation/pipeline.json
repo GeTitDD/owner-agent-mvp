@@ -1,0 +1,47 @@
+[
+  {
+    "stage": "development",
+    "exitCode": 0,
+    "evidence": ".verify/memory-activation-final-development"
+  },
+  {
+    "stage": "packaged",
+    "exitCode": 0,
+    "evidence": ".verify/memory-activation-final-packaged"
+  },
+  {
+    "stage": "dreaming",
+    "exitCode": 0,
+    "evidence": ".verify/memory-activation-final-dreaming"
+  },
+  {
+    "stage": "closed-loop",
+    "exitCode": 0,
+    "evidence": ".verify/memory-activation-final-closed-loop"
+  },
+  {
+    "stage": "card-shell",
+    "exitCode": 0,
+    "evidence": ".verify/memory-activation-final-card-shell"
+  },
+  {
+    "stage": "card-projects",
+    "exitCode": 0,
+    "evidence": ".verify/memory-activation-final-card-projects"
+  },
+  {
+    "stage": "slash",
+    "exitCode": 0,
+    "evidence": ".verify/memory-activation-final-slash"
+  },
+  {
+    "stage": "config-box",
+    "exitCode": 0,
+    "evidence": ".verify/memory-activation-final-config-box"
+  },
+  {
+    "stage": "packaged-closed-loop",
+    "exitCode": 0,
+    "evidence": ".verify/memory-activation-final-packaged-closed-loop"
+  }
+]

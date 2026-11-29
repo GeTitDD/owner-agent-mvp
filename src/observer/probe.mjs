@@ -4,7 +4,7 @@
 //   - 只调用固定参数向量的 git 子命令，绝不使用 shell；
 //   - 一律带 `--no-optional-locks` 与 `GIT_OPTIONAL_LOCKS=0`，避免 git status 回写 .git/index；
 //   - 不执行任何写命令（不 fetch / checkout / add / commit），被观察仓库在探针前后保持一致。
-import { execFileSync } from 'node:child_process';
+import { runReadOnlyGitSync } from '../readonly-git.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -18,26 +18,15 @@ export class ObserverProbeError extends Error {
   }
 }
 
-const gitEnv = () => ({
-  ...process.env,
-  GIT_OPTIONAL_LOCKS: '0',
-  GIT_TERMINAL_PROMPT: '0'
-});
-
 // 固定参数向量 + 只读全局选项；返回 stdout（保留原始换行，由调用方 trim）。
-const runGit = (gitBin, root, args) => execFileSync(gitBin, ['--no-optional-locks', '-C', root, ...args], {
-  encoding: 'utf8',
-  stdio: ['ignore', 'pipe', 'pipe'],
-  timeout: GIT_TIMEOUT_MS,
-  windowsHide: true,
-  env: gitEnv()
-});
+// 禁用过滤器与签名程序，不能只防 fsmonitor。
+const runGit = (gitBin, root, args, onPolicy) => runReadOnlyGitSync({ gitBin, root, args, onPolicy, timeout: GIT_TIMEOUT_MS });
 
 // 允许失败的只读查询：detached HEAD、无提交历史等都会让 git 返回非零退出码，
 // 这些是正常仓库状态，不是探针错误。
-const tryGit = (gitBin, root, args) => {
+const tryGit = (gitBin, root, args, onPolicy) => {
   try {
-    return runGit(gitBin, root, args);
+    return runGit(gitBin, root, args, onPolicy);
   } catch (error) {
     if (error?.code === 'ENOENT') throw new ObserverProbeError(`git executable not found: ${gitBin}`);
     if (error?.killed || error?.signal === 'SIGTERM') throw new ObserverProbeError('git command timed out');
@@ -135,8 +124,9 @@ export function probeProject({ projectId, projectName = '', root, gitBin = 'git'
   // symbolic-ref 在 unborn 分支上仍返回分支名，detached 时失败 —— 正好区分两种状态。
   const branch = tryGit(gitBin, root, ['symbolic-ref', '-q', '--short', 'HEAD'])?.trim() || null;
   const lastCommitAt = head ? tryGit(gitBin, root, ['log', '-1', '--format=%cI', 'HEAD'])?.trim() || null : null;
-  const status = tryGit(gitBin, root, ['status', '--porcelain=v1', '--untracked-files=all']) ?? '';
-  const uncommittedFiles = status.split(/\r?\n/).filter(Boolean).length;
+  let limited = false;
+  const status = tryGit(gitBin, root, ['status', '--porcelain=v1', '--untracked-files=all'], (policy) => { limited = policy.workingTreeLimited; });
+  const uncommittedFiles = status === null || limited ? null : status.split(/\r?\n/).filter(Boolean).length;
   const trunkRef = head ? resolveTrunkRef(gitBin, root, branch) : null;
   const behindTrunk = trunkRef ? countCommits(gitBin, root, `HEAD..${trunkRef}`) : 0;
 
@@ -153,4 +143,64 @@ export function probeProject({ projectId, projectName = '', root, gitBin = 'git'
     behindTrunk,
     manifest: readManifest(root)
   };
+}
+
+/**
+ * 最近提交清单（只读）。
+ *
+ * 为什么要补：probeProject 只给 HEAD 与最后提交时间，回答不了「上次看过之后是哪几条提交」——
+ * 它只有一条时间点，没有逐条的 sha / 时间 / 标题。变化窗口需要清单才能逐条列给人看；
+ * 比较与分桶在 src/memory/change-window.mjs，这里只负责把 git 事实读出来。
+ * 与探针共用同一套固定参数向量、只读全局选项（--no-optional-locks）与超时，不另开一扇门。
+ *
+ * @param {{root:string, limit?:number, gitBin?:string}} options
+ * @returns {Array<{sha:string, author:string, at:string, subject:string}>|null}
+ *   读不到仓库（不是仓库、没有提交、git 失败）时返回 null —— 调用方据此标「未知」，
+ *   不能当成空清单，否则会把「读不到」显示成「没有变化」。
+ */
+export function readCommitList({ root, limit = 50, gitBin = 'git' } = {}) {
+  if (typeof root !== 'string' || !root.trim()) throw new ObserverProbeError('Invalid project root');
+  // 上限收在 200：面板只列最近几条，读太多只是让大仓库的主进程白等。
+  const count = Number.isSafeInteger(limit) && limit > 0 && limit <= 200 ? limit : 50;
+  const output = tryGit(gitBin, root, [
+    'log', `--max-count=${count}`, '--format=%H%x1f%an%x1f%aI%x1f%s'
+  ]);
+  if (output === null) return null;
+  return output
+    .split('\n')
+    .filter((line) => line.trim())
+    .map((line) => {
+      // %x1f 是 ASCII 单元分隔符：出现在提交标题里的概率远低于制表符或竖线。
+      const [sha = '', author = '', at = '', subject = ''] = line.split('\x1f');
+      return { sha, author, at, subject };
+    });
+}
+
+/**
+ * 未提交改动清单（文件路径 + 状态码，只读）。
+ *
+ * 为什么要补：probeProject 只给 uncommittedFiles 这个数量，回答不了「改了哪些文件」。
+ * 变化窗口的「未提交改动」是按文件列的，所以补一份清单；status 保留 git 的两位状态码，
+ * 使用 NUL 分隔，避免中文被转义、带换行的路径被拆开。重命名的旧路径单独返回。
+ *
+ * @param {{root:string, gitBin?:string}} options
+ * @returns {Array<{status:string, path:string}>|null} 读不到仓库时返回 null
+ */
+export function readWorkingTreeChanges({ root, gitBin = 'git' } = {}) {
+  if (typeof root !== 'string' || !root.trim()) throw new ObserverProbeError('Invalid project root');
+  let limited = false;
+  const output = tryGit(gitBin, root, ['status', '--porcelain=v1', '-z', '--untracked-files=all'], (policy) => { limited = policy.workingTreeLimited; });
+  if (output === null || limited) return null;
+  const records = output.split('\0');
+  const changes = [];
+  for (let index = 0; index < records.length; index += 1) {
+    const line = records[index];
+    if (!line) continue;
+    const status = line.slice(0, 2).trim();
+    const item = { status, path: line.slice(3) };
+    // -z 的重命名格式是「新路径 NUL 旧路径 NUL」，旧路径不另计一条变化。
+    if (/[RC]/u.test(status)) item.previousPath = records[++index] ?? '';
+    changes.push(item);
+  }
+  return changes;
 }

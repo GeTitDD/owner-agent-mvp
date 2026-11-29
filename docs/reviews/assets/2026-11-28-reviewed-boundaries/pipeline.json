@@ -1,0 +1,32 @@
+[
+  {
+    "name": "full-tests",
+    "exitCode": 0,
+    "durationSeconds": 132.177
+  },
+  {
+    "name": "syntax",
+    "exitCode": 0,
+    "durationSeconds": 19.561
+  },
+  {
+    "name": "closed-loop",
+    "exitCode": 0,
+    "durationSeconds": 21.03
+  },
+  {
+    "name": "memory-activation",
+    "exitCode": 0,
+    "durationSeconds": 23.757
+  },
+  {
+    "name": "mac-build",
+    "exitCode": 0,
+    "durationSeconds": 19.571
+  },
+  {
+    "name": "packaged-experience-loop",
+    "exitCode": 0,
+    "durationSeconds": 37.128
+  }
+]

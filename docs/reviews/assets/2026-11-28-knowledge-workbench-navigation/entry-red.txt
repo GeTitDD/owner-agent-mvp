@@ -1,0 +1,21 @@
+[personal-store] 知识表已补 decision_status 列（#87），0 行保持为空。
+(node:73373) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+OK 会话可输入
+OK 首轮回答保存真实引用
+node:internal/modules/run_main:123
+    triggerUncaughtException(
+    ^
+
+AssertionError [ERR_ASSERTION]: 本轮引用提供可见的知识工作台入口
+    at check (file:///Users/evansevans/Codex%20CLI/owner-agent-mvp/scripts/e2e/desktop-knowledge-edit.mjs:17:99)
+    at file:///Users/evansevans/Codex%20CLI/owner-agent-mvp/scripts/e2e/desktop-knowledge-edit.mjs:26:2 {
+  generatedMessage: false,
+  code: 'ERR_ASSERTION',
+  actual: false,
+  expected: true,
+  operator: '==',
+  diff: 'simple'
+}
+
+Node.js v22.23.3

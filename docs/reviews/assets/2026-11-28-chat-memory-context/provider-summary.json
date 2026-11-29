@@ -1,0 +1,57 @@
+{
+  "date": "2026-11-28",
+  "providerGenerations": 4,
+  "requestCap": null,
+  "sourceScope": "two frozen, previously authorized reuse contexts; no new project reads or tool-result material",
+  "variants": [
+    {
+      "case": "new-inference",
+      "variant": "flash-grounding",
+      "requestedModel": "deepseek-flash",
+      "requestedReasoning": "high",
+      "stopReason": "stop",
+      "durationMs": 13000,
+      "answerCharacters": 2602
+    },
+    {
+      "case": "new-inference",
+      "variant": "pro-unchanged",
+      "requestedModel": "deepseek-v4-pro",
+      "requestedReasoning": "high",
+      "stopReason": "stop",
+      "durationMs": 12134,
+      "answerCharacters": 1670
+    },
+    {
+      "case": "stored-inference",
+      "variant": "flash-grounding",
+      "requestedModel": "deepseek-flash",
+      "requestedReasoning": "high",
+      "stopReason": "stop",
+      "durationMs": 7037,
+      "answerCharacters": 1666
+    },
+    {
+      "case": "stored-inference",
+      "variant": "pro-unchanged",
+      "requestedModel": "deepseek-v4-pro",
+      "requestedReasoning": "high",
+      "stopReason": "stop",
+      "durationMs": 19009,
+      "answerCharacters": 1627
+    }
+  ],
+  "agentTriage": {
+    "newContext": "known overstrong optional-chain conclusion absent in these two answers; not formal quality acceptance",
+    "storedBadBoundary": "both interventions still repeated the unsupported stored universal assertion",
+    "defaultModelOrGenerationSettingsChanged": false,
+    "guidanceAdoptedInProduction": false,
+    "independentHumanVerdict": null,
+    "adoptionOrBenefit": null
+  },
+  "caveats": [
+    "Two interventions compared with their saved Flash baseline; no claim of general model superiority or causal effect from sample size.",
+    "Successful requests establish observed API responses only; no claim about the complete public provider model catalog.",
+    "Private prompts, project excerpts and model reasoning are excluded from repository artifacts."
+  ]
+}

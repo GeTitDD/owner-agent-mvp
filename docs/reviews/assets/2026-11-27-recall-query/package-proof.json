@@ -1,0 +1,38 @@
+{
+  "platform": "darwin-arm64",
+  "signed": false,
+  "notarized": false,
+  "appAsarSha256": "c64d5c5f3adabc7c927d7720ac7b04f5dd2184706561b70ae43e2c80b0355f62",
+  "files": [
+    {
+      "file": "desktop/main.cjs",
+      "sourceSha256": "ac8920cc629cae8a8afa18baafeaafa8bf81efca6ef49b13f140014e4f35923e",
+      "packagedSha256": "ac8920cc629cae8a8afa18baafeaafa8bf81efca6ef49b13f140014e4f35923e",
+      "match": true
+    },
+    {
+      "file": "desktop/preload.cjs",
+      "sourceSha256": "ca2a472015a00c15ce95aea8284398e53e92b3ce8643bb491a4d09e0fd673ffa",
+      "packagedSha256": "ca2a472015a00c15ce95aea8284398e53e92b3ce8643bb491a4d09e0fd673ffa",
+      "match": true
+    },
+    {
+      "file": "src/knowledge/recall-query.mjs",
+      "sourceSha256": "0d1ba3e02a3908b1f48712ba7f53b4dab29c3808d9d2950bfdca3349f24d238a",
+      "packagedSha256": "0d1ba3e02a3908b1f48712ba7f53b4dab29c3808d9d2950bfdca3349f24d238a",
+      "match": true
+    },
+    {
+      "file": "src/knowledge/recall.mjs",
+      "sourceSha256": "776506af564ebd087d1d0ccbb7856806a81372af815d258ad87d1fda3ac9dfac",
+      "packagedSha256": "776506af564ebd087d1d0ccbb7856806a81372af815d258ad87d1fda3ac9dfac",
+      "match": true
+    },
+    {
+      "file": "src/pi-chat.mjs",
+      "sourceSha256": "72e3dad6bae2fb81d43c85a3a0a21c160e9d9cf9d4bdccd78241992d92640e1b",
+      "packagedSha256": "72e3dad6bae2fb81d43c85a3a0a21c160e9d9cf9d4bdccd78241992d92640e1b",
+      "match": true
+    }
+  ]
+}

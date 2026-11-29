@@ -1,0 +1,19 @@
+{
+  "runId": 46252171863,
+  "head": "86d9cbb6e997dbd1d66fcde953dfa4758a7c959d",
+  "jobs": {
+    "linux": "success",
+    "windows-unit-and-demos": "success",
+    "plugin": "success",
+    "sandbox-real": "success",
+    "desktop-package": "failure"
+  },
+  "gamma": {
+    "projectId": "gamma",
+    "enabled": false,
+    "state": "off",
+    "lastAttemptAt": ""
+  },
+  "inference": "visibility/hit-test readiness did not prevent pointer target removal by refresh; deterministic local reproduction added",
+  "providerCalls": 0
+}

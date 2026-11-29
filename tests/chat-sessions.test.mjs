@@ -37,16 +37,22 @@ const insertProject = (db, id, name = id) => {
 let clock = 0;
 const now = () => `2026-11-24T10:00:${String(clock++).padStart(2, '0')}.000Z`;
 
-test('新建会话必须绑定已登记项目', () => {
+test('新建会话：绑项目时必须是已登记项目，不绑项目就是全局会话', () => {
   const db = makeDb();
   insertProject(db, 'alpha');
   const store = new ChatSessionStore({ db, now });
-  assert.throws(() => store.createSession({ projectId: '' }), /必须选择一个项目/u);
+  // #106 起会话可以不绑项目（全局会话），但传了项目就必须是真的。
   assert.throws(() => store.createSession({ projectId: 'missing' }), /项目不存在/u);
+  const global = store.createSession({ projectId: '' });
+  assert.equal(global.projectId, '');
+  assert.equal(global.title, DEFAULT_CHAT_TITLE);
+  assert.equal(global.messageCount, 0);
   const session = store.createSession({ projectId: 'alpha' });
   assert.equal(session.projectId, 'alpha');
   assert.equal(session.title, DEFAULT_CHAT_TITLE);
   assert.equal(session.messageCount, 0);
+  assert.equal(session.pinned, false);
+  assert.equal(session.deletedAt, '');
 });
 
 test('列表带项目字段，可按项目过滤；组内按最近更新排序', () => {
@@ -154,6 +160,8 @@ test('续聊上下文只取最近几轮成功消息', () => {
   const history = store.historyForPrompt(session.id, { limit: 10 });
   assert.deepEqual(history.map((item) => item.text), ['问题一', '问题二', '答案二']);
   assert.equal(store.historyForPrompt(session.id, { limit: 1 }).length, 1);
+  const questionTwo = store.getSession(session.id).messages.find((message) => message.text === '问题二');
+  assert.deepEqual(store.historyForPrompt(session.id, { beforeSeq: questionTwo.seq }).map((item) => item.text), ['问题一']);
 });
 
 test('旧库平滑升级：只新增会话表，旧表与旧数据保持原样', () => {
@@ -176,4 +184,37 @@ test('旧库平滑升级：只新增会话表，旧表与旧数据保持原样',
     beforeColumns
   );
   assert.equal(db.prepare('SELECT title FROM owner_tasks WHERE id=?').get('task-1').title, '旧任务');
+});
+
+test('撤回上一轮：只删最后一条用户消息及其回复，返回原文', () => {
+  const db = makeDb();
+  const store = new ChatSessionStore({ db, now: () => new Date().toISOString() });
+  const session = store.createSession({ projectId: '' });
+  store.appendMessage({ sessionId: session.id, role: 'user', text: '第一问' });
+  store.appendMessage({ sessionId: session.id, role: 'assistant', text: '第一答' });
+  store.appendMessage({ sessionId: session.id, role: 'user', text: '第二问' });
+  store.appendMessage({ sessionId: session.id, role: 'assistant', text: '第二答' });
+
+  const removed = store.removeLastTurn({ sessionId: session.id });
+  assert.equal(removed.text, '第二问');
+  const rest = store.getSession(session.id).messages.map((message) => message.text);
+  assert.deepEqual(rest, ['第一问', '第一答']);
+  // 再撤一次退掉第一轮；其后没有用户消息就返回 null，不误删助手消息。
+  assert.equal(store.removeLastTurn({ sessionId: session.id }).text, '第一问');
+  assert.equal(store.removeLastTurn({ sessionId: session.id }), null);
+});
+
+test('本地记灵感不因后续普通提问进入模型历史；原始记录与普通对话仍保留', () => {
+  const db = makeDb(); const store = new ChatSessionStore({ db, now });
+  const session = store.createSession({ title: '人工资料与模型外发隔离' });
+  try {
+    for (const command of ['/记灵感 私有原文-CN', '  /idea 私有原文-EN\n第二行']) store.appendMessage({ sessionId: session.id, role: 'user', text: command });
+    store.appendMessage({ sessionId: session.id, role: 'assistant', text: '资料尚未发送', blocks: [{ type: 'kv', rows: [['节选', '私有原文-BLOCK']] }] });
+    store.appendMessage({ sessionId: session.id, role: 'user', text: '普通问题保留' });
+    const history = store.historyForPrompt(session.id, { limit: 10 });
+    assert.doesNotMatch(JSON.stringify(history), /私有原文/u);
+    assert.match(JSON.stringify(history), /原文仅本机记录/u);
+    assert.equal(history.at(-1).text, '普通问题保留');
+    assert.match(JSON.stringify(store.getSession(session.id).messages), /私有原文-CN|私有原文-EN|私有原文-BLOCK/u);
+  } finally { db.close(); }
 });

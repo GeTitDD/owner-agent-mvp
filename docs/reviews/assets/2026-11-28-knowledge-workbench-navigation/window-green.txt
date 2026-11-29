@@ -1,0 +1,3 @@
+[personal-store] 知识表已补 decision_status 列（#87），0 行保持为空。
+(node:77802) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)

@@ -1,0 +1,29 @@
+{
+  "scope": "saved pre-gate application outputs; raw sources and bodies remain private",
+  "rows": [
+    {
+      "attempt": 1,
+      "verdict": "accepted",
+      "sourceComparisonCount": 5,
+      "databaseUnchanged": true,
+      "providerCalls": 0
+    },
+    {
+      "attempt": 2,
+      "verdict": "rejected",
+      "reason": "技术比较无法逐字对应原文：请保留原标识符和比较符，明确区分原文与推断；本条未保存，可重新预览后重试。",
+      "sourceComparisonCount": 5,
+      "databaseUnchanged": true,
+      "providerCalls": 0
+    },
+    {
+      "attempt": 3,
+      "verdict": "rejected",
+      "reason": "技术比较无法逐字对应原文：请保留原标识符和比较符，明确区分原文与推断；本条未保存，可重新预览后重试。",
+      "sourceComparisonCount": 5,
+      "databaseUnchanged": true,
+      "providerCalls": 0
+    }
+  ],
+  "independentHumanVerdict": null
+}

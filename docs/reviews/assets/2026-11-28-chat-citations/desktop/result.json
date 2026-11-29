@@ -1,0 +1,28 @@
+{
+  "passed": true,
+  "assertions": 14,
+  "checks": [
+    "应用就绪",
+    "真实 SDK 回复完成",
+    "路径及行号随当前流的引用卡落库",
+    "引用卡按路径和行号显示且没有对象占位",
+    "缺失提示仅含实际文件线索",
+    "代码成员未出现在缺失文件警告",
+    "DOM 引用卡正常",
+    "01-file-citations 无横向溢出",
+    "02-dark-narrow-citations 无横向溢出",
+    "长路径全部保存在可换行卡片中",
+    "渲染无异常",
+    "应用就绪",
+    "重启恢复路径与行号且不重调模型",
+    "03-restarted-citations 无横向溢出"
+  ],
+  "screenshots": [
+    "01-file-citations.png",
+    "02-dark-narrow-citations.png",
+    "03-restarted-citations.png"
+  ],
+  "packaged": false,
+  "providerCalls": 0,
+  "loopbackRequests": 1
+}

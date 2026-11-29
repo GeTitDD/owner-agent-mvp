@@ -1,0 +1,54 @@
+
+> owner-agent-mvp@1.0.0 e2e:desktop:config-box
+> node scripts/e2e/desktop-config-box.mjs
+
+[CONFIG-BOX-#127] OK   卡片壳启动后有配置入口
+[CONFIG-BOX-#127] OK   配置入口是齿轮按钮，默认收起 (expanded=false hidden=true)
+[CONFIG-BOX-#127] OK   顶栏契约不变：两个入口 + 写范围状态位 + 没有新的顶栏直系控件 (session,project,write capsules=2 others=0)
+[CONFIG-BOX-#127] OK   点齿轮打开配置箱并画出七个分区
+[CONFIG-BOX-#127] OK   配置箱是全窗口覆盖层（fixed，铺满窗口） (fixed {"width":440,"height":640} / {"width":440,"height":640})
+[CONFIG-BOX-#127] OK   七个分区都在，顺序照 issue #127 (model,paths,share,skills,write,watch,sync)
+[CONFIG-BOX-#127] OK   七个分区的标题也对得上 (模型接口,目录,分享,技能,写入范围,监控,同步)
+[CONFIG-BOX-#127] OK   每个分区都有小标题与一句说明，且都有行 (model:3 paths:4 share:3 skills:3 write:4 watch:3 sync:6)
+[CONFIG-BOX-#127] OK   每行都是「标签 + 值 + 一句后果」
+[CONFIG-BOX-#127] OK   空值项给占位文案（留空 = 默认） (diagramModel,chatSkills,syncRepo)
+[CONFIG-BOX-#127] OK   每行都标了来源（探测 / 手改） (model:手改 diagramModel:探测 gatewayUrl:手改 userData:探测 configFile:探测 includePaths:探测 knowledgeDb:探测 feishuWebhook:探测 approvalToken:探测 mobilePort:探测 chatSkills:探测 mattSkills:探测 skillCap:探测 ownDir:探测 projectDir:探测 external:探测 deletes:探测 watchDb:探测 heartbeat:探测 tidy:探测 syncRepo:探测 syncBranch:探测 syncCredential:探测 sidecarToken:探测 syncRun:探测 syncOrder:探测)
+[CONFIG-BOX-#127] OK   可写行有输入框，只读行没有输入框 (model,diagramModel,gatewayUrl,includePaths,chatSkills,syncRepo,syncBranch)
+[CONFIG-BOX-#127] OK   模型行有「已装模型」下拉，选项来自模型目录 ({"exists":true,"disabled":false,"options":["fixture-provider/fixture-model","amazon-bedrock/amazon.nova-2-lite-v1:0","amazon-bedrock/amazon.nova-lite-v1:0","amazon-bedrock/amazon.nova-micro-v1:0","amazon-bedrock/amazon.nova-pro-v1:0","amazon-bedrock/anthropic.claude-fable-5","amazon-bedrock/anthropic.claude-fable-5-1","amazon-bedrock/anthropic.claude-haiku-4-5-20251001-v1:0","amazon-bedrock/anthropic.claude-haiku-5-5","amazon-bedrock/anthropic.claude-opus-4-1-20250805-v1:0","amazon-bedrock/anthropic.claude-opus-4-5-20251101-v1:0","amazon-bedrock/anthropic.claude-opus-4-6-v1","amazon-bedrock/anthropic.claude-opus-4-7","amazon-bedrock/anthropic.claude-opus-4-8","amazon-bedrock/anthropic.claude-opus-5-5","amazon-bedrock/anthropic.claude-sonnet-4-5-20250929-v1:0","amazon-bedrock/anthropic.claude-sonnet-4-6","amazon-bedrock/anthropic.claude-sonnet-5","amazon-bedrock/anthropic.claude-sonnet-5-5","amazon-bedrock/apac.amazon.nova-lite-v1:0","amazon-bedrock/apac.amazon.nova-micro-v1:0","amazon-bedrock/apac.amazon.nova-pro-v1:0","amazon-bedrock/apac.anthropic.claude-sonnet-4-20250514-v1:0","amazon-bedrock/au.anthropic.claude-haiku-4-5-20251001-v1:0","amazon-bedrock/au.anthropic.claude-haiku-5-5","amazon-bedrock/au.anthropic.claude-opus-4-6-v1","amazon-bedrock/au.anthropic.claude-opus-4-7","amazon-bedrock/au.anthropic.claude-opus-4-8","amazon-bedrock/au.anthropic.claude-opus-5","amazon-bedrock/au.anthropic.claude-opus-5-5","amazon-bedrock/au.anthropic.claude-sonnet-4-5-20250929-v1:0","amazon-bedrock/au.anthropic.claude-sonnet-4-6","amazon-bedrock/au.anthropic.claude-sonnet-5","amazon-bedrock/au.anthropic.claude-sonnet-5-5","amazon-bedrock/ca.amazon.nova-lite-v1:0","amazon-bedrock/deepseek.v3-v1:0","amazon-bedrock/deepseek.v3.2","amazon-bedrock/eu.amazon.nova-2-lite-v1:0","amazon-bedrock/eu.amazon.nova-lite-v1:0","amazon-bedrock/eu.amazon.nova-micro-v1:0","amazon-bedrock/eu.amazon.nova-pro-v1:0","amazon-bedrock/eu.anthropic.claude-fable-5","amazon-bedrock/eu.anthropic.claude-haiku-4-5-20251001-v1:0","amazon-bedrock/eu.anthropic.claude-haiku-5-5","amazon-bedrock/eu.anthropic.claude-opus-4-5-20251101-v1:0","amazon-bedrock/eu.anthropic.claude-opus-4-6-v1","amazon-bedrock/eu.anthropic.claude-opus-4-7","amazon-bedrock/eu.anthropic.claude-opus-4-8","amazon-bedrock/eu.anthropic.claude-opus-5","amazon-bedrock/eu.anthropic.claude-opus-5-5","amazon-bedrock/eu.anthropic.claude-sonnet-4-20250514-v1:0","amazon-bedrock/eu.anthropic.claude-sonnet-4-5-20250929-v1:0","amazon-bedrock/eu.anthropic.claude-sonnet-4-6","amazon-bedrock/eu.anthropic.claude-sonnet-5","amazon-bedrock/eu.anthropic.claude-sonnet-5-5","amazon-bedrock/eu.mistral.pixtral-large-2502-v1:0","amazon-bedrock/global.amazon.nova-2-lite-v1:0","amazon-bedrock/global.anthropic.claude-fable-5","amazon-bedrock/global.anthropic.claude-fable-5-1","amazon-bedrock/global.anthropic.claude-haiku-4-5-20251001-v1:0","amazon-bedrock/global.anthropic.claude-haiku-5-5","amazon-bedrock/global.anthropic.claude-opus-4-5-20251101-v1:0","amazon-bedrock/global.anthropic.claude-opus-4-6-v1","amazon-bedrock/global.anthropic.claude-opus-4-7","amazon-bedrock/global.anthropic.claude-opus-4-8","amazon-bedrock/global.anthropic.claude-opus-5","amazon-bedrock/global.anthropic.claude-opus-5-5","amazon-bedrock/global.anthropic.claude-sonnet-4-20250514-v1:0","amazon-bedrock/global.anthropic.claude-sonnet-4-5-20250929-v1:0","amazon-bedrock/global.anthropic.claude-sonnet-4-6","amazon-bedrock/global.anthropic.claude-sonnet-5","amazon-bedrock/global.anthropic.claude-sonnet-5-5","amazon-bedrock/global.moonshotai.kimi-k3","amazon-bedrock/global.openai.gpt-5.6-luna","amazon-bedrock/global.openai.gpt-5.6-sol","amazon-bedrock/global.openai.gpt-5.6-terra","amazon-bedrock/global.openai.gpt-6-astra","amazon-bedrock/global.openai.gpt-6-luna","amazon-bedrock/global.openai.gpt-6-sol","amazon-bedrock/global.openai.gpt-6.1-sol","amazon-bedrock/global.openai.gpt-6.1-terra","amazon-bedrock/global.xai.grok-4.6","amazon-bedrock/global.xai.grok-4.7","amazon-bedrock/global.zai.glm-5.3","amazon-bedrock/google.gemma-4-26b-a4b","amazon-bedrock/google.gemma-4-31b","amazon-bedrock/google.gemma-4-e2b","amazon-bedrock/in.anthropic.claude-haiku-4-5-20251001-v1:0","amazon-bedrock/in.anthropic.claude-opus-5","amazon-bedrock/in.anthropic.claude-sonnet-5","amazon-bedrock/in.openai.gpt-5.6-luna","amazon-bedrock/in.openai.gpt-5.6-terra","amazon-bedrock/jp.amazon.nova-2-lite-v1:0","amazon-bedrock/jp.anthropic.claude-haiku-4-5-20251001-v1:0","amazon-bedrock/jp.anthropic.claude-haiku-5-5","amazon-bedrock/jp.anthropic.claude-opus-4-7","amazon-bedrock/jp.anthropic.claude-opus-4-8","amazon-bedrock/jp.anthropic.claude-opus-5","amazon-bedrock/jp.anthropic.claude-opus-5-5","amazon-bedrock/jp.anthropic.claude-sonnet-4-5-20250929-v1:0"]})
+[CONFIG-BOX-#127] OK   从下拉选一项会写进输入框 (fixture-provider/fixture-model)
+[CONFIG-BOX-#127] OK   来源按「文件里的值 vs 内置默认」判：model 手改、其余探测 (model:手改 diagramModel:探测 includePaths:探测 userData:探测)
+[CONFIG-BOX-#127] OK   密钥行共四条，都没有输入框 (feishuWebhook,approvalToken,syncCredential,sidecarToken)
+[CONFIG-BOX-#127] OK   密钥行只显示环境变量名 + 状态 (feishuWebhook:环境变量 OWNER_OBSERVER_FEISHU_WEBHOOK(未配置) | approvalToken:环境变量 OWNER_AGENT_APPROVAL_TOKEN(已检测到) | syncCredential:环境变量 GITHUB_TOKEN(已检测到) | sidecarToken:环境变量 OWNER_AGENT_SIDECAR_TOKEN(未配置))
+[CONFIG-BOX-#127] OK   审批令牌与同步令牌已检测到，侧车令牌未配置 (approvalToken:环境变量 OWNER_AGENT_APPROVAL_TOKEN/已检测到 syncCredential:环境变量 GITHUB_TOKEN/已检测到 sidecarToken:环境变量 OWNER_AGENT_SIDECAR_TOKEN/未配置)
+[CONFIG-BOX-#127] OK   密钥值不出现在配置箱里（不回显）
+[CONFIG-BOX-#127] OK   七个分区共用一个滚动容器，内容比视口高 (2028 / 474)
+[CONFIG-BOX-#127] OK   滚到底时能看到监控与同步两段 (scrollTop=1554.5)
+[CONFIG-BOX-#127] OK   改一项的值（取消前先敲进去）
+[CONFIG-BOX-#127] OK   敲进去的值在输入框里（还没保存） (cancelled-model-127)
+[CONFIG-BOX-#127] OK   点取消后配置箱收起
+[CONFIG-BOX-#127] OK   取消不写文件
+[CONFIG-BOX-#127] OK   取消后重开还是原来的值
+[CONFIG-BOX-#127] OK   重开后输入框回到配置文件里的值 (seed-model-127)
+[CONFIG-BOX-#127] OK   改主模型
+[CONFIG-BOX-#127] OK   改网关地址
+[CONFIG-BOX-#127] OK   保存后有可见反馈（状态行写清写到哪个文件）
+[CONFIG-BOX-#127] OK   保存回执写着重启后仍然生效 (已保存到 /Users/evansevans/Codex CLI/owner-agent-mvp/.verify/reference-feedback-regression/tmp-127/config-box-127-b3GY74/userdata/companion.json；重启后仍然生效。 / ok)
+[CONFIG-BOX-#127] OK   保存后也给一条 toast 回执 (配置已保存)
+[CONFIG-BOX-#127] OK   保存写回同一份 companion.json (saved-model-127 / http://127.0.0.1:19999)
+[CONFIG-BOX-#127] OK   保存后这两项改标「手改」 (手改 / 手改)
+[CONFIG-BOX-#127] OK   把隐式技能填到 13 个
+[CONFIG-BOX-#127] OK   超过 12 个技能时保存被拒，并写明原因
+[CONFIG-BOX-#127] OK   保存失败时不写文件 ([])
+[CONFIG-BOX-#127] OK   保存失败时箱子还开着，输入没被清掉
+[CONFIG-BOX-#127] OK   Esc 收起配置箱
+[CONFIG-BOX-#127] OK   Esc 收起同样不改文件
+[CONFIG-BOX-#127] OK   第一次运行控制台干净
+[CONFIG-BOX-#127] OK   重启后仍是卡片壳
+[CONFIG-BOX-#127] OK   重启后配置箱能打开
+[CONFIG-BOX-#127] OK   重启后保存的值仍在 (saved-model-127 / http://127.0.0.1:19999)
+[CONFIG-BOX-#127] OK   重启后这两项仍标「手改」 (手改 / 手改)
+[CONFIG-BOX-#127] OK   重启后没配的凭据回到「未配置」 (未配置 / 未配置)
+[CONFIG-BOX-#127] OK   重启后也看不到任何密钥值
+[CONFIG-BOX-#127] OK   重启后控制台干净
+[CONFIG-BOX-#127] screenshots: .verify/reference-feedback-regression/e2e-desktop-config-box
+[CONFIG-BOX-#127] PASS

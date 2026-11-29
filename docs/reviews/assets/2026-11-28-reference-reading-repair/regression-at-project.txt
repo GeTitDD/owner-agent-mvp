@@ -1,0 +1,122 @@
+
+> owner-agent-mvp@1.0.0 e2e:desktop:at-project
+> node scripts/e2e/desktop-at-project.mjs
+
+[personal-store] 知识表已补 decision_status 列（#87），0 行保持为空。
+(node:8595) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+[AT-PROJECT-#124] OK   card shell loads
+[AT-PROJECT-#124] OK   a session exists before typing @@
+[AT-PROJECT-#124] OK   entering the project method mounts the project list
+[AT-PROJECT-#124] OK   the card is the project method (关联项目)
+[AT-PROJECT-#124] OK   the project list is the registered projects (current excluded) (beta,alpha)
+[AT-PROJECT-#124] OK   the read-only rule is written on the card (跨项目只读：关联只影响读取，不改变写入落点（写入仍按当前项目与 ADR-0012 分级）。)
+[AT-PROJECT-#124] OK   clicking 关联 with nothing selected
+[AT-PROJECT-#124] OK   nothing selected gives an inline message (先选项目与资料，或勾「让 Agent 自己找」；一项都没选就点「关联」不会产生关联。)
+[AT-PROJECT-#124] OK   nothing selected shows a visible toast
+[AT-PROJECT-#124] OK   nothing selected creates no capsule ([])
+[AT-PROJECT-#124] OK   the no-selection toast clears on its own
+[AT-PROJECT-#124] OK   expanding Alpha reads its library materials
+[AT-PROJECT-#124] OK   Alpha expands in place (no page jump)
+[AT-PROJECT-#124] OK   Alpha shows all four material types ([{"key":"diagrams","count":"1 张","checked":false,"disabled":false},{"key":"experience","count":"1 条","checked":false,"disabled":false},{"key":"decisions","count":"1 条","checked":false,"disabled":false},{"key":"profile","count":"有画像","checked":false,"disabled":false}])
+[AT-PROJECT-#124] OK   Alpha 经验 count comes from its lessons ({"key":"experience","count":"1 条","checked":false,"disabled":false})
+[AT-PROJECT-#124] OK   Alpha 决策 count comes from the decision entry ({"key":"decisions","count":"1 条","checked":false,"disabled":false})
+[AT-PROJECT-#124] OK   Alpha 图谱 / 画像 are available ([{"key":"diagrams","count":"1 张","checked":false,"disabled":false},{"key":"profile","count":"有画像","checked":false,"disabled":false}])
+[AT-PROJECT-#124] OK   selecting 经验 for Alpha
+[AT-PROJECT-#124] OK   Alpha row says one material is selected (已选 1 类资料)
+[AT-PROJECT-#124] OK   the footer counts one selected project (已选 1 个项目)
+[AT-PROJECT-#124] OK   expanding Beta reads its library materials
+[AT-PROJECT-#124] OK   Beta expands while Alpha collapses (one at a time)
+[AT-PROJECT-#124] OK   Beta has no 经验 / 决策 and shows why ([{"key":"diagrams","count":"1 张","checked":false,"disabled":false},{"key":"experience","count":"暂无","checked":false,"disabled":true},{"key":"decisions","count":"暂无","checked":false,"disabled":true},{"key":"profile","count":"有画像","checked":false,"disabled":false}])
+[AT-PROJECT-#124] OK   Beta still has 图谱 / 画像 ([{"key":"diagrams","count":"1 张","checked":false,"disabled":false},{"key":"experience","count":"暂无","checked":false,"disabled":true},{"key":"decisions","count":"暂无","checked":false,"disabled":true},{"key":"profile","count":"有画像","checked":false,"disabled":false}])
+[AT-PROJECT-#124] OK   checking 让 Agent 自己找 for Beta
+[AT-PROJECT-#124] OK   auto search is on
+[AT-PROJECT-#124] OK   all four material types are greyed out while auto is on ([{"key":"diagrams","count":"1 张","checked":false,"disabled":true},{"key":"experience","count":"暂无","checked":false,"disabled":true},{"key":"decisions","count":"暂无","checked":false,"disabled":true},{"key":"profile","count":"有画像","checked":false,"disabled":true}])
+[AT-PROJECT-#124] OK   unchecking auto re-enables the types
+[AT-PROJECT-#124] OK   material types are selectable again
+[AT-PROJECT-#124] OK   selecting 图谱 for Beta
+[AT-PROJECT-#124] OK   the footer now counts two projects (已选 2 个项目)
+[AT-PROJECT-#124] OK   committing the draft
+[AT-PROJECT-#124] OK   the method card closes after committing
+[AT-PROJECT-#124] OK   two capsules appear above the composer
+[AT-PROJECT-#124] OK   capsule text is 项目名 · 已选资料 (Beta Repo · 架构图/图谱 | Alpha Repo · 经验)
+[AT-PROJECT-#124] OK   the capsule bar carries the read-only rule (已关联 2 个项目 · 跨项目只读：关联只影响读取，不改变写入落点。)
+[AT-PROJECT-#124] OK   the commit toast clears before the screenshot
+[AT-PROJECT-#124] OK   removing the Beta capsule
+[AT-PROJECT-#124] OK   one capsule is left
+[AT-PROJECT-#124] OK   the remaining capsule is Alpha ([{"id":"alpha","text":"Alpha Repo · 经验"}])
+[AT-PROJECT-#124] OK   reopening the method for Beta
+[AT-PROJECT-#124] OK   expanding Beta again
+[AT-PROJECT-#124] OK   checking auto for Beta again
+[AT-PROJECT-#124] OK   committing Beta as auto search
+[AT-PROJECT-#124] OK   two capsules again
+[AT-PROJECT-#124] OK   Beta capsule says 让 Agent 自己找 ([{"id":"alpha","text":"Alpha Repo · 经验"},{"id":"beta","text":"Beta Repo · 让 Agent 自己找"}])
+[AT-PROJECT-#124] OK   the message lands in the stream
+[AT-PROJECT-#124] OK   the flow renders the linked-project heading and list
+[AT-PROJECT-#124] OK   the sent prompt starts with the message (这两个项目都看一下，再给结论
+
+## 关联项目
+
+- Alpha Repo（项目)
+[AT-PROJECT-#124] OK   the prompt has the 关联项目 section (这两个项目都看一下，再给结论
+
+## 关联项目
+
+- Alpha Repo（项目库 · <repo>/.verify/linked-reference-repair/tmp-124/at-project-124-6mZrV5/alpha）
+  关联资料：经验
+- Beta Repo（项目库 · /Users/evanseva)
+[AT-PROJECT-#124] OK   Alpha is written as 项目名（来源 · 路径） (这两个项目都看一下，再给结论
+
+## 关联项目
+
+- Alpha Repo（项目库 · <repo>/.verify/linked-reference-repair/tmp-124/at-project-124-6mZrV5/alpha）
+  关联资料：经验
+- Beta Repo（项目库 · <repo>/.verify/linked-reference-repair/tmp-124/at-project-124-6mZrV5/beta）
+  关联资料：让 Agent 自己找
+
+跨项目只读：以上关联只影响读取，不改变写入落点（写入仍按当前项目与 ADR-0012 分级）。)
+[AT-PROJECT-#124] OK   Beta is written as 项目名（来源 · 路径） (这两个项目都看一下，再给结论
+
+## 关联项目
+
+- Alpha Repo（项目库 · <repo>/.verify/linked-reference-repair/tmp-124/at-project-124-6mZrV5/alpha）
+  关联资料：经验
+- Beta Repo（项目库 · <repo>/.verify/linked-reference-repair/tmp-124/at-project-124-6mZrV5/beta）
+  关联资料：让 Agent 自己找
+
+跨项目只读：以上关联只影响读取，不改变写入落点（写入仍按当前项目与 ADR-0012 分级）。)
+[AT-PROJECT-#124] OK   Alpha materials are listed (这两个项目都看一下，再给结论
+
+## 关联项目
+
+- Alpha Repo（项目库 · <repo>/.verify/linked-reference-repair/tmp-124/at-project-124-6mZrV5/alpha）
+  关联资料：经验
+- Beta Repo（项目库 · <repo>/.verify/linked-reference-repair/tmp-124/at-project-124-6mZrV5/beta）
+  关联资料：让 Agent 自己找
+
+跨项目只读：以上关联只影响读取，不改变写入落点（写入仍按当前项目与 ADR-0012 分级）。)
+[AT-PROJECT-#124] OK   Beta auto search is listed (这两个项目都看一下，再给结论
+
+## 关联项目
+
+- Alpha Repo（项目库 · <repo>/.verify/linked-reference-repair/tmp-124/at-project-124-6mZrV5/alpha）
+  关联资料：经验
+- Beta Repo（项目库 · <repo>/.verify/linked-reference-repair/tmp-124/at-project-124-6mZrV5/beta）
+  关联资料：让 Agent 自己找
+
+跨项目只读：以上关联只影响读取，不改变写入落点（写入仍按当前项目与 ADR-0012 分级）。)
+[AT-PROJECT-#124] OK   the prompt keeps the read-only rule (这两个项目都看一下，再给结论
+
+## 关联项目
+
+- Alpha Repo（项目库 · <repo>/.verify/linked-reference-repair/tmp-124/at-project-124-6mZrV5/alpha）
+  关联资料：经验
+- Beta Repo（项目库 · <repo>/.verify/linked-reference-repair/tmp-124/at-project-124-6mZrV5/beta）
+  关联资料：让 Agent 自己找
+
+跨项目只读：以上关联只影响读取，不改变写入落点（写入仍按当前项目与 ADR-0012 分级）。)
+[AT-PROJECT-#124] OK   capsules are consumed by the send ([])
+[AT-PROJECT-#124] OK   the send toast clears before the screenshot
+[AT-PROJECT-#124] OK   console is clean
+[AT-PROJECT-#124] screenshots: .verify/linked-reference-repair/regression-at-project
+[AT-PROJECT-#124] PASS

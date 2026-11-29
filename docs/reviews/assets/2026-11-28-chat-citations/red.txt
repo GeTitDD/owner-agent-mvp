@@ -1,0 +1,71 @@
+TAP version 13
+# Subtest: 代码成员表达式不冒充文件，也不能截取长扩展名或耗尽引用名额
+not ok 1 - 代码成员表达式不冒充文件，也不能截取长扩展名或耗尽引用名额
+  ---
+  duration_ms: 6.173833
+  type: 'test'
+  location: '/Users/evansevans/Codex CLI/owner-agent-mvp/tests/pi-chat.test.mjs:128:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly deep-equal:
+    + actual - expected
+    
+      {
+    +   citations: [],
+    +   missing: [
+    +     'global.fixture.researchCase.case'
+    -   citations: [
+    -     {
+    -       line: 1,
+    -       path: 'src/retry.js'
+    -     }
+        ],
+    -   missing: []
+      }
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    citations:
+      0:
+        path: 'src/retry.js'
+        line: 1
+    missing:
+  actual:
+    citations:
+    missing:
+      0: 'global.fixture.researchCase.case'
+  operator: 'deepStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///Users/evansevans/Codex%20CLI/owner-agent-mvp/tests/pi-chat.test.mjs:135:12)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.start (node:internal/test_runner/test:944:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+# Subtest: 文件引用按路径与行号显示，兼容旧字符串且不输出对象占位
+not ok 2 - 文件引用按路径与行号显示，兼容旧字符串且不输出对象占位
+  ---
+  duration_ms: 0.964375
+  type: 'test'
+  location: '/Users/evansevans/Codex CLI/owner-agent-mvp/tests/shell-modules.test.mjs:19:1'
+  failureType: 'testCodeFailure'
+  error: 'compose.fileCitationRows is not a function'
+  code: 'ERR_TEST_FAILURE'
+  name: 'TypeError'
+  stack: |-
+    TestContext.<anonymous> (file:///Users/evansevans/Codex%20CLI/owner-agent-mvp/tests/shell-modules.test.mjs:20:28)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.start (node:internal/test_runner/test:944:17)
+    startSubtestAfterBootstrap (node:internal/test_runner/harness:296:17)
+  ...
+1..2
+# tests 2
+# suites 0
+# pass 0
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 302.505208

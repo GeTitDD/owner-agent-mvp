@@ -1,0 +1,52 @@
+[personal-store] 知识表已补 decision_status 列（#87），0 行保持为空。
+(node:53262) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+OK 会话可输入
+OK 首轮回答保存真实引用
+OK 本轮引用提供可见的知识工作台入口
+OK 隔离 Gateway 已打开
+OK 引用入口打开本机知识窗口
+OK 自动定位本轮项目与具体知识
+OK 保留原 Gateway 窗口
+OK 打开工作台未调用模型或保存知识
+OK 引用版本与当前编辑版本清楚展示
+OK 01-current-knowledge 无横向溢出
+OK 定位读取可异步等待
+OK 较早定位响应不能覆盖较新的新建意图
+OK 空新建表单可重新定位原知识
+OK 新建操作不丢当前未保存草稿
+OK 点选同名其它条目也保留当前草稿与归属
+OK 重复打开不丢未保存内容
+OK 定位失败后的重试也不刷新或丢弃工作台草稿
+OK 无效字段拒绝保存并保留全部输入
+OK 无效字段也不会因定位被清空
+OK 并行旧表单拒绝且原输入保留
+OK 02-stale-save-preserves-draft 无横向溢出
+OK 撤销本次编辑不写知识或改变对方修订
+OK 旧引用打开时标明 r1 与当前 r2
+OK 03-old-reference-current-revision 无横向溢出
+OK 通过工作台真实表单保存 r3
+OK 同名其它项目知识完全保留
+OK 当前知识仍为未验证
+OK 04-saved-dark-minimum-width 无横向溢出
+OK 原会话草稿未消费
+OK 回原会话再问完成
+OK 后续真实 SDK 请求仅含 r3 正文
+OK 工作台浏览其它项目不会将其知识送入会话模型
+OK 旧 r1/r2 历史完整保留
+OK 多引用问答完成
+OK 多引用先选择，不擅自打开第一条
+OK 选择卡绑定所提供的具体知识
+OK 多引用选择卡不消费会话草稿
+OK 选择后打开相应知识而非同名其它项目
+OK 从选择卡定位后会话草稿仍保留
+OK 决策引用问答完成
+OK 既有决策保留类型和状态说明
+OK 决策正文保存不转换为普通笔记或改变生效状态
+OK 05-decision-type-preserved 无横向溢出
+OK 工作台窗口可离开知识页面
+OK 重新打开会回本机知识页面而不向其它页面传递条目身份
+OK 其它会话不能借旧引用定位知识
+OK 06-chat-entry-dark-narrow 无横向溢出
+OK 没有制造采用或收益记录
+OK 两处界面无未预期渲染异常

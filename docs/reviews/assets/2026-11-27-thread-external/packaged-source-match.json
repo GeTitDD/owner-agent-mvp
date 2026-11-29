@@ -1,0 +1,43 @@
+{
+  "passed": true,
+  "checkedAt": "2026-11-27T05:29:04.334Z",
+  "artifactHash": "f156058b29d807b0d545cdc312456e7daec576f4eb904b63f9283920759639fb",
+  "files": [
+    {
+      "name": "desktop/main.cjs",
+      "matches": true
+    },
+    {
+      "name": "desktop/preload.cjs",
+      "matches": true
+    },
+    {
+      "name": "desktop/shell.js",
+      "matches": true
+    },
+    {
+      "name": "desktop/shell.html",
+      "matches": true
+    },
+    {
+      "name": "desktop/shell.css",
+      "matches": true
+    },
+    {
+      "name": "desktop/shell-thread-external.cjs",
+      "matches": true
+    },
+    {
+      "name": "desktop/shell-development-threads.cjs",
+      "matches": true
+    },
+    {
+      "name": "src/development-threads.mjs",
+      "matches": true
+    },
+    {
+      "name": "src/thread-external-sources.mjs",
+      "matches": true
+    }
+  ]
+}

@@ -1,0 +1,4 @@
+TRIAL_ROOT <PRIVATE_TRIAL_ROOT>
+P1 promotion succeeded without changing frozen source.
+(node:47494) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)

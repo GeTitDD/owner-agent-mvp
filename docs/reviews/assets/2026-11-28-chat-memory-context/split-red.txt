@@ -1,0 +1,31 @@
+TAP version 13
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# (node:25046) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 长回答按原有分条保存后，首段文本也绑定同次提问的后续引用，不能绕过核对
+not ok 1 - 长回答按原有分条保存后，首段文本也绑定同次提问的后续引用，不能绕过核对
+  ---
+  duration_ms: 21.009042
+  type: 'test'
+  location: '/Users/evansevans/Codex CLI/owner-agent-mvp/tests/chat-memory-context.test.mjs:99:1'
+  failureType: 'testCodeFailure'
+  error: '来源卡在后续分条，首条仍不能带回旧结论'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///Users/evansevans/Codex%20CLI/owner-agent-mvp/tests/chat-memory-context.test.mjs:108:9)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 291.277791

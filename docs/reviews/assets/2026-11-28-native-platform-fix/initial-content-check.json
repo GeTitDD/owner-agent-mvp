@@ -1,0 +1,14 @@
+{
+  "at": "2026-11-27T23:15:16.017Z",
+  "exeMachine": "8664",
+  "exeSha256": "6a592f414bba5fc67b9379df4fbda2510610d691c6e181318fbb9ee1274bdf8d",
+  "windowsAsarSha256": "b5809f50defe401465e3695cd2df514f0f326029b47a48000c88ad4d5db6d074",
+  "macAsarSha256": "b5809f50defe401465e3695cd2df514f0f326029b47a48000c88ad4d5db6d074",
+  "productionScripts": 212,
+  "mismatchedProductionScripts": [],
+  "nativePackages": [
+    "monty-darwin-arm64"
+  ],
+  "windowsMontyIncluded": false,
+  "windowsRuntimeTested": false
+}

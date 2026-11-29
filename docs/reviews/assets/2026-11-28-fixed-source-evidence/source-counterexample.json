@@ -1,0 +1,39 @@
+{
+  "actor": "agent",
+  "sourceId": "S03",
+  "frozenSnippetSha256": "71b541388b3f92732dd9320e6fab50124366d00663200a352361b05dfbccf089",
+  "sourceUntouched": true,
+  "dependencies": "isolated stubs, no original runtime/selection implementation, no original project writes",
+  "providerGenerations": 0,
+  "independentHumanVerdict": null,
+  "results": [
+    {
+      "scenario": "fixture-missing-expected-missing",
+      "expected": {},
+      "fixturePresent": false,
+      "renders": 1,
+      "wroteWorkspace": true
+    },
+    {
+      "scenario": "fixture-missing-expected-defined",
+      "expected": {
+        "case_id": "case-a",
+        "run_id": "run-a"
+      },
+      "fixturePresent": false,
+      "renders": 0,
+      "wroteWorkspace": false
+    },
+    {
+      "scenario": "identity-defined-and-matching",
+      "expected": {
+        "case_id": "case-a",
+        "run_id": "run-a"
+      },
+      "fixturePresent": true,
+      "renders": 1,
+      "wroteWorkspace": true
+    }
+  ],
+  "conclusion": "Fixture absence alone does not make inequality guards always true; the counterexample requires expected identity and returned identity to be undefined as well. This proves a conditional counterexample in the frozen function, not that the real project permits these inputs."
+}

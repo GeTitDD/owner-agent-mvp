@@ -1,0 +1,46 @@
+
+> owner-agent-mvp@1.0.0 e2e:desktop:skill-policy
+> node scripts/e2e/desktop-skill-policy.mjs
+
+[personal-store] 知识表已补 decision_status 列（#87），0 行保持为空。
+(node:2931) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+OK 项目输入就绪
+OK 真实工具回合结束
+OK 仅显式技能被真实 SDK 工具拒绝
+OK 配置隐式技能可提供正文
+OK read 不能读取技能附属资料
+OK 递归 grep 没有绕过正文权限
+OK 未授权时 skill 资料入口同样拒绝
+OK 仅记录实际提供的隐式技能
+OK 完整内容版本落入实际 SQLite 消息
+OK 01-implicit-light 无横向溢出
+OK 夹具能实际暴露技能传输身份带来的无关命中
+OK 真实工具回合结束
+OK 显式技能回合实际提供与问题相关的经验
+OK 显式技能传输身份不把无关经验带给模型
+OK 本轮显式正文由真实 SDK 提供
+OK 显式也不能裸读附属资料绕过入口
+OK 显式许可允许经 skill 读取配套文本
+OK 配套文本版本随来源持久保存
+OK 显式和隐式分别留痕
+OK 02-explicit-light 无横向溢出
+OK 完整版本默认收起，减少阅读负担
+OK 可展开查看实际版本
+OK 鼠标操作后焦点位于详情标题
+OK 键盘可收起详情
+OK 03-explicit-expanded-light 无横向溢出
+OK 04-explicit-expanded-bottom 无横向溢出
+OK 05-explicit-dark 无横向溢出
+OK 06-narrow-dark 无横向溢出
+OK 07-narrow-detail-bottom 无横向溢出
+OK 真实工具回合结束
+OK 下一轮显式技能重新拒绝
+OK 重建的 SDK 上下文不含旧工具技能全文
+OK 没有项目文件被改写
+OK 08-grant-revoked 无横向溢出
+OK 首个渲染进程没有异常
+OK 重启后实际来源记录可读
+OK 重启未重复追加审计消息
+OK 09-restarted-audit 无横向溢出
+OK 重启渲染进程没有异常

@@ -1,0 +1,23 @@
+{
+  "passed": true,
+  "scope": "isolated app windows and loopback fake gateway; no provider calls",
+  "gatewayOpened": true,
+  "targets": [
+    {
+      "title": "Owner Knowledge Workbench",
+      "origin": "http://127.0.0.1:52674"
+    },
+    {
+      "title": "Isolated Gateway Fixture",
+      "origin": "http://127.0.0.1:52664"
+    },
+    {
+      "title": "Owner Companion",
+      "origin": "app"
+    },
+    {
+      "title": "Owner Companion · 卡片",
+      "origin": "app"
+    }
+  ]
+}

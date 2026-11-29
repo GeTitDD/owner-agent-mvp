@@ -1,0 +1,11 @@
+{
+  "productionChange": false,
+  "failure": "Prior save toast was still visible, so test checked SQLite before decision PATCH completed",
+  "retainedFixtureDbRead": {
+    "revision": 2,
+    "kind": "decision",
+    "decisionStatus": "active",
+    "contentMatches": true
+  },
+  "fix": "Wait for rendered decision REV 2 and saved content before checking SQLite; retain original type/state/decision assertions"
+}

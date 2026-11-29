@@ -1,0 +1,41 @@
+{
+  "date": "2026-11-28",
+  "model": "owner-deepseek/deepseek-flash",
+  "requestCap": null,
+  "authorization": "user explicitly removed prior three-call cap",
+  "providerGenerations": {
+    "factoryParameterProbes": 2,
+    "samplingComparisons": 4,
+    "highToMaxComparisons": 2,
+    "actualApplicationExtractionAndReuse": 2,
+    "total": 10
+  },
+  "factoryProbes": {
+    "extractionRequestedHigh": true,
+    "chatRequestedHigh": true,
+    "chatProbeEmptyAnswer": true,
+    "emptyAnswerNotQualitySuccess": true
+  },
+  "reasoningComparison": {
+    "maxStillRepeatedUnsupportedStoredBoundary": true,
+    "productionDefaultsChanged": false,
+    "samplingNotAcceptedAsCausalImprovement": true
+  },
+  "actualApplication": {
+    "extractionAndReuseCalls": 2,
+    "acceptedKnowledgeRevision": 1,
+    "knowledgeStatus": "unverified",
+    "originalLessonStatus": "inferred",
+    "allSourceInferencesPersisted": true,
+    "allSourceUnknownsPersisted": true,
+    "allSourceUnknownsInReuseRequest": true,
+    "toolResultsSent": false,
+    "answerSha256": "14c7e9861ef6d90638010a5e236c4e969888125f66ed1ccb5011a10b0b37e542",
+    "unsupportedUndefinedComparisonStillGenerated": true,
+    "qualityPass": false,
+    "independentHumanVerdict": null,
+    "independentHumanAdoption": null,
+    "benefit": null
+  },
+  "rawEvidence": "private local acceptance store; prompts, code and reasoning excluded from repository"
+}

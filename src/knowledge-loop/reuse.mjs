@@ -7,7 +7,9 @@ const workspaceRef = /^workspace:([^:]+):r(\d+)$/u;
 export function personalRefsFromPlan(plan) {
   return (plan?.knowledgeRefs ?? []).map((key) => {
     const match = workspaceRef.exec(key);
-    return match ? { key, knowledgeId: match[1], revision: Number(match[2]) } : null;
+    const revision = match ? Number(match[2]) : null;
+    return match && Number.isSafeInteger(revision) && revision > 0
+      ? { key, knowledgeId: match[1], revision } : null;
   }).filter(Boolean);
 }
 
@@ -23,12 +25,13 @@ export class KnowledgeReuse {
   /** 检索当前项目可用的知识与适用性，不写入 usage。 */
   retrieve({ snapshot, task, limit = 5 }) {
     return this.engine.retrieve({ snapshot, query: task, limit }).map((rec) => {
-      const match = workspaceRef.exec(rec.key);
-      const unit = match ? this.personal.get(match[1]) : null;
+      const ref = personalRefsFromPlan({ knowledgeRefs: [rec.key] })[0];
+      const unit = ref ? this.personal.get(ref.knowledgeId) : null;
       return {
         ...rec,
-        knowledgeId: match ? match[1] : null,
-        revision: unit?.revision ?? (match ? Number(match[2]) : null),
+        knowledgeId: ref?.knowledgeId ?? null,
+        // 引用属于已检索的上下文，不能借当前行把旧正文标成新修订。
+        revision: ref?.revision ?? null,
         personal: Boolean(unit)
       };
     });
@@ -52,7 +55,7 @@ export class KnowledgeReuse {
       if (!['applicable', 'needs_verification'].includes(state)) continue;
       const usage = this.personal.addUsage(normalizeUsage({
         knowledgeId: ref.knowledgeId,
-        revision: unit.revision,
+        revision: ref.revision,
         targetRunId,
         projectId: projectId ?? snapshot.profile.id,
         retrievalReason: task,
@@ -79,7 +82,7 @@ export class KnowledgeReuse {
       if (!['applicable', 'needs_verification'].includes(state)) continue;
       usages.push(this.personal.addUsage(normalizeUsage({
         knowledgeId: ref.knowledgeId,
-        revision: unit.revision,
+        revision: ref.revision,
         targetRunId,
         projectId,
         retrievalReason: task,

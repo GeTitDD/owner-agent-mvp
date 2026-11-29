@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PersonalKnowledgeStore } from '../src/personal-store.mjs';
 import { createDomainEngine } from '../src/engine.mjs';
-import { KnowledgeReuse } from '../src/knowledge-loop/reuse.mjs';
+import { KnowledgeReuse, personalRefsFromPlan } from '../src/knowledge-loop/reuse.mjs';
 import { KnowledgeFeedback } from '../src/knowledge-loop/feedback.mjs';
 import { appendDecision } from '../src/knowledge-loop/decision-log.mjs';
 import { createWorkbenchServer } from '../src/workbench-server.mjs';
@@ -371,3 +371,67 @@ test('Decision log matches pstack columns and escapes formula cells', () => {
     assert.match(row, /'=formula/u);
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
+
+// 上下文编译后另一窗口更新知识，提供回执必须仍指向原编译版本。
+for (const mode of ['retrieve', 'recordFromPlan', 'compileAsync']) {
+  test('复用引用固定到编译版本：' + mode, async () => {
+    const usages = [];
+    const key = 'workspace:personal.version-pinned:r1';
+    const plan = { knowledgeRefs: [key], applicability: [{ key, state: 'applicable' }], compilationHash: 'compiled-r1' };
+    const personalStore = {
+      get: () => ({ id: 'personal.version-pinned', revision: 2 }),
+      addUsage: usage => { usages.push(usage); return usage; }
+    };
+    const engine = {
+      retrieve: () => [{ key, state: 'applicable' }],
+      resolve: async () => ({ profile: { id: 'p1' } }),
+      compile: () => plan
+    };
+    const reuse = new KnowledgeReuse({ personalStore, engine });
+    if (mode === 'retrieve') {
+      const items = reuse.retrieve({ snapshot: {}, task: '原版本依据' });
+      assert.equal(items[0].revision, 1, '检索结果不能把 r1 引用标成当前 r2');
+    } else {
+      if (mode === 'recordFromPlan') reuse.recordFromPlan({ plan, task: '原版本依据', targetRunId: 'run-pinned', projectId: 'p1' });
+      else await reuse.compileAsync({ cwd: '/fixture', task: '原版本依据', targetRunId: 'run-pinned', projectId: 'p1' });
+      assert.equal(usages.length, 1);
+      assert.equal(usages[0].revision, 1, '记录应属于真正提供的 r1，不能归入当前 r2');
+      assert.equal(usages[0].observedBenefit, 'unknown');
+    }
+  });
+}
+
+test('无效编译修订不猜当前版本，也不创建复用记录', () => {
+  const keys = ['workspace:personal.pinned:r0', 'workspace:personal.pinned:r9007199254740992', 'workspace:personal.pinned:r-1', 'workspace:personal.pinned:rlatest'];
+  assert.deepEqual(personalRefsFromPlan({ knowledgeRefs: keys }), []);
+  const reuse = new KnowledgeReuse({
+    personalStore: { get() { throw Error('无效引用不应查当前版本'); }, addUsage() { throw Error('无效引用不能写记录'); } },
+    engine: { retrieve: () => keys.map(key => ({ key })) }
+  });
+  assert.deepEqual(reuse.recordFromPlan({ plan: { knowledgeRefs: keys }, targetRunId: 'run-invalid', projectId: 'p1' }), []);
+  assert.ok(reuse.retrieve({ snapshot: {}, task: '版本未知' }).every(item => item.revision === null && !item.personal));
+});
+
+for (const mode of ['recordFromPlan', 'compileAsync']) {
+  test('真实存储更新后仍为旧编译正文记录原修订：' + mode, async () => {
+    const personal = new PersonalKnowledgeStore(':memory:');
+    try {
+      const original = personal.create({ title: '固定实际提供版本', content: '第一版适用条件', kind: 'claim', layer: 'project', scope: 'project', projectId: 'p1',
+        domains: ['software-engineering'], verificationStatus: 'unverified', sourceRef: 'fixture:pinned' });
+      const key = `workspace:${original.id}:r1`;
+      const plan = { knowledgeRefs: [key], applicability: [{ key, state: 'applicable' }], compilationHash: 'original-version-context' };
+      const update = () => personal.update(original.id, { ...original, content: '第二版不同条件' }, { expectedRevision: 1 });
+      const reuse = new KnowledgeReuse({ personalStore: personal, engine: {
+        resolve: async () => ({ profile: { id: 'p1' } }),
+        compile() { update(); return plan; }
+      } });
+      if (mode === 'recordFromPlan') { update(); reuse.recordFromPlan({ plan, task: '第一版适用条件', targetRunId: 'real-pin', projectId: 'p1' }); }
+      else await reuse.compileAsync({ cwd: '/fixture', task: '第一版适用条件', targetRunId: 'real-pin', projectId: 'p1' });
+      assert.equal(personal.get(original.id).revision, 2);
+      const usages = personal.listUsages({ knowledgeId: original.id });
+      assert.equal(usages.length, 1); assert.equal(usages[0].revision, 1); assert.equal(usages[0].observedBenefit, 'unknown');
+      assert.equal(personal.revisions(original.id).find(row => row.revision === usages[0].revision).payload.content, '第一版适用条件');
+      assert.deepEqual(personal.listFeedback(), []);
+    } finally { personal.close(); }
+  });
+}

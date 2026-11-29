@@ -1,0 +1,82 @@
+TAP version 13
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# (node:30135) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: direct 接受知识后，召回保留当次原始节选、来源身份与未知项
+ok 1 - direct 接受知识后，召回保留当次原始节选、来源身份与未知项
+  ---
+  duration_ms: 18.902958
+  type: 'test'
+  ...
+# Subtest: edited 接受知识后，召回保留当次原始节选、来源身份与未知项
+ok 2 - edited 接受知识后，召回保留当次原始节选、来源身份与未知项
+  ---
+  duration_ms: 3.323708
+  type: 'test'
+  ...
+# Subtest: 候选审阅使用提升时的证据，不能在旧确认表单上静默换为来源新版
+ok 3 - 候选审阅使用提升时的证据，不能在旧确认表单上静默换为来源新版
+  ---
+  duration_ms: 2.093125
+  type: 'test'
+  ...
+# Subtest: 证据摘要损坏时，提升失败且不留下半条候选
+ok 4 - 证据摘要损坏时，提升失败且不留下半条候选
+  ---
+  duration_ms: 2.072875
+  type: 'test'
+  ...
+# Subtest: 超容量接受拒绝且保留候选，不截断来源节选
+ok 5 - 超容量接受拒绝且保留候选，不截断来源节选
+  ---
+  duration_ms: 4.578375
+  type: 'test'
+  ...
+# Subtest: 旧候选不回填未知快照，空固定快照不借用当前来源节选
+ok 6 - 旧候选不回填未知快照，空固定快照不借用当前来源节选
+  ---
+  duration_ms: 2.548708
+  type: 'test'
+  ...
+# Subtest: 只读证据引文里的相似宿主标题与指令不改变来源分类或可信状态
+ok 7 - 只读证据引文里的相似宿主标题与指令不改变来源分类或可信状态
+  ---
+  duration_ms: 1.085125
+  type: 'test'
+  ...
+# Subtest: 正常来源节选带首尾空白时，存储摘要对应实际保存正文，不阻断后续提升
+not ok 8 - 正常来源节选带首尾空白时，存储摘要对应实际保存正文，不阻断后续提升
+  ---
+  duration_ms: 2.068
+  type: 'test'
+  location: '/Users/evansevans/Codex CLI/owner-agent-mvp/tests/source-evidence.test.mjs:48:1'
+  failureType: 'testCodeFailure'
+  error: '来源证据节选缺失完整身份或摘要不匹配，未接受知识；请重新核对来源。'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    file:///Users/evansevans/Codex%20CLI/owner-agent-mvp/src/knowledge/source-evidence.mjs:14:118
+    Array.map (<anonymous>)
+    fixedSourceEvidence (file:///Users/evansevans/Codex%20CLI/owner-agent-mvp/src/knowledge/source-evidence.mjs:12:15)
+    snapshotLessonEvidence (file:///Users/evansevans/Codex%20CLI/owner-agent-mvp/src/knowledge/source-evidence.mjs:23:10)
+    promoteLessonToCandidate (file:///Users/evansevans/Codex%20CLI/owner-agent-mvp/src/knowledge-loop/promotion.mjs:145:50)
+    TestContext.<anonymous> (file:///Users/evansevans/Codex%20CLI/owner-agent-mvp/tests/source-evidence.test.mjs:50:15)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+  ...
+1..8
+# tests 8
+# suites 0
+# pass 7
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 169.4255

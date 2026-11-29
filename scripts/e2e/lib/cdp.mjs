@@ -70,23 +70,28 @@ export const connectCdp = async (url) => {
     }
     return result.result.value;
   };
+  // 验收窗口透明且不抢系统焦点，仍需保持页面活跃以产生截图帧；知识子窗口同样适用。
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true });
   return { send, evaluate, events, close: () => socket.close() };
 };
 
-/** 在 CDP 的 /json/list 里等 panel.html 的调试地址。 */
-export const findPanelTarget = async (port) => {
+/**
+ * 在 CDP 的 /json/list 里等目标页面的调试地址。
+ * 默认等卡片壳（#111 之后唯一渲染器；旧面板已删除）。
+ */
+export const findPanelTarget = async (port, pageFile = 'shell.html') => {
   for (let attempt = 0; attempt < 120; attempt += 1) {
     try {
       const response = await fetch(`http://127.0.0.1:${port}/json/list`);
       const targets = await response.json();
-      const panel = targets.find((target) => String(target.url).includes('panel.html'));
+      const panel = targets.find((target) => String(target.url).includes(pageFile));
       if (panel?.webSocketDebuggerUrl) return panel.webSocketDebuggerUrl;
     } catch {
       // 端口还没起来：继续等。
     }
     await sleep(500);
   }
-  throw new Error('panel target not found');
+  throw new Error(`${pageFile} target not found`);
 };
 
 /** 轮询一个页面内表达式，直到为真或超时。 */
@@ -94,7 +99,8 @@ export const waitFor = async (panel, expression, timeoutMs = 30000) => {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     try {
-      if (await panel.evaluate(`Boolean(${expression})`)) return true;
+      // IPC 条件可能返回 Promise；先等结果再转布尔，不能把 Promise 本身当作成功。
+      if (await panel.evaluate(`(async () => Boolean(await (${expression})))()`)) return true;
     } catch {
       // 页面重载时 evaluate 会短暂失败：继续等，不把整次验收判死。
     }
@@ -110,12 +116,13 @@ export const waitFor = async (panel, expression, timeoutMs = 30000) => {
  * @param {string} options.ownerDb 临时 owner 库
  * @param {string} options.knowledgeDb 临时知识库
  * @param {Record<string,string>} [options.env] 额外环境变量（如 OWNER_TRIAGE_TIMEOUT_MS）
- * @param {boolean} [options.showPanel] 启动后是否调用 companion.showPanel()
+ * @param {boolean} [options.showPanel] 启动后是否调用 companion.showPanel()（默认显示透明验收窗口）
+ * @param {string} [options.page] 要连的页面文件，默认 shell.html（#111 之后唯一渲染器）
  */
-export const startApp = async ({ userData, ownerDb, knowledgeDb, env = {}, showPanel = false }) => {
+export const startApp = async ({ userData, ownerDb, knowledgeDb, env = {}, showPanel = true, page = 'shell.html', entry = path.join(repoRoot, 'desktop', 'main.cjs'), executable = '' }) => {
   const port = await freePort();
-  const child = spawn(electronPath, [
-    path.join(repoRoot, 'desktop', 'main.cjs'),
+  const child = spawn(executable || electronPath, [
+    ...(executable ? [] : [entry]),
     `--user-data-dir=${userData}`,
     `--remote-debugging-port=${port}`
   ], {
@@ -125,6 +132,8 @@ export const startApp = async ({ userData, ownerDb, knowledgeDb, env = {}, showP
       OWNER_KNOWLEDGE_DB: knowledgeDb,
       OWNER_AGENT_NOTIFICATIONS: '0',
       OWNER_AGENT_E2E_OFFSCREEN: '1',
+      // 验收只读自己的技能夹具，不能把个人技能正文发给测试模型。
+      OWNER_AGENT_LOCAL_SKILLS_DIR: path.join(userData, 'isolated-local-skills'),
       ...env
     },
     stdio: ['ignore', 'pipe', 'pipe']
@@ -132,7 +141,7 @@ export const startApp = async ({ userData, ownerDb, knowledgeDb, env = {}, showP
   const log = [];
   child.stdout.on('data', (chunk) => log.push(String(chunk)));
   child.stderr.on('data', (chunk) => log.push(String(chunk)));
-  const wsUrl = await findPanelTarget(port);
+  const wsUrl = await findPanelTarget(port, page);
   const panel = await connectCdp(wsUrl);
   await panel.send('Runtime.enable');
   await panel.send('Log.enable');
@@ -140,16 +149,25 @@ export const startApp = async ({ userData, ownerDb, knowledgeDb, env = {}, showP
   if (showPanel) await panel.evaluate('window.companion.showPanel()');
   return {
     panel,
+    port,
     log,
-    stop: async () => {
+    stop: async ({ graceful = false } = {}) => {
+      const exited = child.exitCode !== null ? Promise.resolve(true)
+        : new Promise(resolve => child.once('exit', () => resolve(true)));
+      let gracefulExited = false;
+      if (graceful && child.exitCode === null) {
+        // Windows 的 child.kill 会强制结束进程；正常重启验收必须经过应用自己的退出与租约释放。
+        await Promise.race([panel.evaluate('window.companion.quit()').catch(() => {}), exited]);
+        gracefulExited = await Promise.race([exited, sleep(10000).then(() => false)]);
+      }
       try { panel.close(); } catch { /* ignore */ }
-      try { child.kill(); } catch { /* ignore */ }
-      await Promise.race([
-        new Promise((resolve) => child.once('exit', resolve)),
-        sleep(10000)
-      ]);
+      if (child.exitCode === null) {
+        try { child.kill(); } catch { /* ignore */ }
+        await Promise.race([exited, sleep(10000)]);
+      }
       // 10 秒还没退：补一刀，避免残留 Electron 进程占着 userData。
       if (child.exitCode === null) { try { child.kill('SIGKILL'); } catch { /* ignore */ } }
+      return { gracefulExited: gracefulExited && child.exitCode === 0, exitCode: child.exitCode };
     }
   };
 };

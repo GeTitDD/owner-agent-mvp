@@ -1,0 +1,50 @@
+{
+  "sha256": "42095823093c23aac2d00457eb990aaca190a970e57de80241a4e1bcbbbf34ad",
+  "files": [
+    {
+      "file": "desktop/main.cjs",
+      "equal": true
+    },
+    {
+      "file": "desktop/shell-compose.cjs",
+      "equal": true
+    },
+    {
+      "file": "desktop/shell-stream.cjs",
+      "equal": true
+    },
+    {
+      "file": "desktop/preload.cjs",
+      "equal": true
+    },
+    {
+      "file": "src/knowledge/reference-version.mjs",
+      "equal": true
+    },
+    {
+      "file": "src/knowledge/reference-feedback.mjs",
+      "equal": true
+    },
+    {
+      "file": "src/knowledge/reference-feedback-view.mjs",
+      "equal": true
+    },
+    {
+      "file": "src/chat-sessions.mjs",
+      "equal": true
+    }
+  ],
+  "runtimeFields": {
+    "name": true,
+    "version": true,
+    "main": true,
+    "type": true,
+    "dependencies": true
+  },
+  "removedDevelopmentFields": [
+    "scripts",
+    "build",
+    "devDependencies",
+    "keywords"
+  ]
+}

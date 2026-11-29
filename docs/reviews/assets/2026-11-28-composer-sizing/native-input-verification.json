@@ -1,0 +1,13 @@
+{
+  "recordedAt": "2026-11-27T23:50:34.685Z",
+  "passed": true,
+  "inputMethod": "CDP Input.insertText; not OS IME",
+  "lines": 21,
+  "caretAtEnd": true,
+  "lastLineScreenshot": "caret-probe.png",
+  "originalStrictBottomGapCheck": false,
+  "bottomGap": 8,
+  "paddingBottom": 7,
+  "lastLineVisibleByPaddingAwareCheckAndScreenshot": true,
+  "modelRequests": 0
+}

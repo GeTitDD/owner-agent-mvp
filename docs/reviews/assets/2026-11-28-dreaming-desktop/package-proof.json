@@ -1,0 +1,79 @@
+{
+  "sha256": "824356eaa2cacafc02b6347a3e77f40c68b6837b77c7f9cd425def5ae89d706c",
+  "files": [
+    {
+      "file": "desktop/main.cjs",
+      "equal": true
+    },
+    {
+      "file": "desktop/preload.cjs",
+      "equal": true
+    },
+    {
+      "file": "desktop/shell-blocks-view.js",
+      "equal": true
+    },
+    {
+      "file": "desktop/shell-blocks.cjs",
+      "equal": true
+    },
+    {
+      "file": "desktop/shell-compose.cjs",
+      "equal": true
+    },
+    {
+      "file": "desktop/shell-stream.cjs",
+      "equal": true
+    },
+    {
+      "file": "desktop/shell.css",
+      "equal": true
+    },
+    {
+      "file": "desktop/shell.html",
+      "equal": true
+    },
+    {
+      "file": "desktop/shell-dreaming.cjs",
+      "equal": true
+    },
+    {
+      "file": "src/chat-sessions.mjs",
+      "equal": true
+    },
+    {
+      "file": "src/knowledge/dreaming-contract.mjs",
+      "equal": true
+    },
+    {
+      "file": "src/knowledge/dreaming-store.mjs",
+      "equal": true
+    },
+    {
+      "file": "src/knowledge/dreaming-runner.mjs",
+      "equal": true
+    },
+    {
+      "file": "src/knowledge/dreaming-desktop.mjs",
+      "equal": true
+    },
+    {
+      "file": "src/pi-session-factory.mjs",
+      "equal": true
+    }
+  ],
+  "runtimeFields": {
+    "name": true,
+    "version": true,
+    "main": true,
+    "type": true,
+    "dependencies": true
+  },
+  "removedDevelopmentFields": [
+    "scripts",
+    "build",
+    "devDependencies",
+    "keywords"
+  ],
+  "scope": "macOS arm64 unsigned/unnotarized; no Windows execution"
+}

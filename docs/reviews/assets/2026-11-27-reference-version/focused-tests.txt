@@ -1,0 +1,492 @@
+TAP version 13
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# (node:25263) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 关联资料元数据不阻止清空已发送草稿，但不能清空后来输入或其他会话的草稿
+ok 1 - 关联资料元数据不阻止清空已发送草稿，但不能清空后来输入或其他会话的草稿
+  ---
+  duration_ms: 1.017042
+  type: 'test'
+  ...
+# Subtest: 同一执行记录跨项目复制不算独立复现，新增真实独立来源后才恢复
+ok 2 - 同一执行记录跨项目复制不算独立复现，新增真实独立来源后才恢复
+  ---
+  duration_ms: 11.081125
+  type: 'test'
+  ...
+# Subtest: 同项目重复的灵感来源只累加出处，不把推断提升为待验证
+ok 3 - 同项目重复的灵感来源只累加出处，不把推断提升为待验证
+  ---
+  duration_ms: 3.056875
+  type: 'test'
+  ...
+# Subtest: 复现只支持现象；不同对策、归档、取代和升域不提高验证状态
+ok 4 - 复现只支持现象；不同对策、归档、取代和升域不提高验证状态
+  ---
+  duration_ms: 6.045917
+  type: 'test'
+  ...
+# Subtest: 历史与同步中的灵感误标读取即纠正，原始内容不被后台改写，重启后相同
+ok 5 - 历史与同步中的灵感误标读取即纠正，原始内容不被后台改写，重启后相同
+  ---
+  duration_ms: 20.688583
+  type: 'test'
+  ...
+# Subtest: 已完成对话引用按轮次和修订持久化去重，不创建 Usage 或收益
+ok 6 - 已完成对话引用按轮次和修订持久化去重，不创建 Usage 或收益
+  ---
+  duration_ms: 3.066875
+  type: 'test'
+  ...
+# Subtest: 未注入、失败、取消与计量故障不伪造成功引用，也不丢原回答
+ok 7 - 未注入、失败、取消与计量故障不伪造成功引用，也不丢原回答
+  ---
+  duration_ms: 1.396333
+  type: 'test'
+  ...
+# Subtest: 完成对话引用关闭后仍可读取，并允许全局会话只读关联
+ok 8 - 完成对话引用关闭后仍可读取，并允许全局会话只读关联
+  ---
+  duration_ms: 12.951792
+  type: 'test'
+  ...
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# Subtest: 工作台 HTTP 分别返回完成对话引用与任务 Usage，不将引用当作收益
+ok 9 - 工作台 HTTP 分别返回完成对话引用与任务 Usage，不将引用当作收益
+  ---
+  duration_ms: 74.833542
+  type: 'test'
+  ...
+# Subtest: 召回经验绑定实际提供载荷与引用版本，状态变化也产生不同版本依据
+ok 10 - 召回经验绑定实际提供载荷与引用版本，状态变化也产生不同版本依据
+  ---
+  duration_ms: 8.684416
+  type: 'test'
+  ...
+# Subtest: 回答期间来源变化，完成回执仍保存当轮经验摘要而非当前经验版本
+ok 11 - 回答期间来源变化，完成回执仍保存当轮经验摘要而非当前经验版本
+  ---
+  duration_ms: 4.526167
+  type: 'test'
+  ...
+# Subtest: 旧数据库引用升级保留未知版本，不从当前经验反填历史摘要
+ok 12 - 旧数据库引用升级保留未知版本，不从当前经验反填历史摘要
+  ---
+  duration_ms: 17.012041
+  type: 'test'
+  ...
+# Subtest: 旧经验卡片拒绝审阅已变化载荷，重新召回后可准备候选
+ok 13 - 旧经验卡片拒绝审阅已变化载荷，重新召回后可准备候选
+  ---
+  duration_ms: 5.634333
+  type: 'test'
+  ...
+# Subtest: 正文不变但状态变化时，旧经验卡与已打开候选都拒绝继续确认
+ok 14 - 正文不变但状态变化时，旧经验卡与已打开候选都拒绝继续确认
+  ---
+  duration_ms: 3.459791
+  type: 'test'
+  ...
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# (node:25264) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 长灵感提升后，正式候选仍包含完整边界与证据来源
+ok 15 - 长灵感提升后，正式候选仍包含完整边界与证据来源
+  ---
+  duration_ms: 7.191167
+  type: 'test'
+  ...
+# Subtest: 普通提问的提示包含本轮实际召回条目、修订与不可执行的数据边界
+ok 16 - 普通提问的提示包含本轮实际召回条目、修订与不可执行的数据边界
+  ---
+  duration_ms: 0.261584
+  type: 'test'
+  ...
+# Subtest: 同项目与共享领域命中同一正式知识，隔离其他项目、归档与已取代记录
+ok 17 - 同项目与共享领域命中同一正式知识，隔离其他项目、归档与已取代记录
+  ---
+  duration_ms: 14.066583
+  type: 'test'
+  ...
+# Subtest: 显式关联返回真实正文且不改变写入落点，不相信传入目录或不存在的项目
+ok 18 - 显式关联返回真实正文且不改变写入落点，不相信传入目录或不存在的项目
+  ---
+  duration_ms: 2.970875
+  type: 'test'
+  ...
+# Subtest: 先预览与补全，第一次确认存经验，第二次确认正文和领域范围；重复确认不增条目
+ok 19 - 先预览与补全，第一次确认存经验，第二次确认正文和领域范围；重复确认不增条目
+  ---
+  duration_ms: 9.415833
+  type: 'test'
+  ...
+# Subtest: 来源在预览后变化、候选在展示后变化都拒绝旧确认，保持原记录
+ok 20 - 来源在预览后变化、候选在展示后变化都拒绝旧确认，保持原记录
+  ---
+  duration_ms: 3.647666
+  type: 'test'
+  ...
+# Subtest: 审阅草稿按会话和审阅版本隔离，关闭连接后完整恢复，清除与正式知识无关
+ok 21 - 审阅草稿按会话和审阅版本隔离，关闭连接后完整恢复，清除与正式知识无关
+  ---
+  duration_ms: 26.865666
+  type: 'test'
+  ...
+# Subtest: 归档、已取代与争议不会被静默当成正常推荐，领域知识去重掉已升级的经验
+ok 22 - 归档、已取代与争议不会被静默当成正常推荐，领域知识去重掉已升级的经验
+  ---
+  duration_ms: 6.561791
+  type: 'test'
+  ...
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# (node:25265) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# Subtest: Reuse compiles a project-scoped knowledge unit and records idempotent usage
+ok 23 - Reuse compiles a project-scoped knowledge unit and records idempotent usage
+  ---
+  duration_ms: 47.166875
+  type: 'test'
+  ...
+# Subtest: successful runs leave observedBenefit unknown and never trigger promotion
+ok 24 - successful runs leave observedBenefit unknown and never trigger promotion
+  ---
+  duration_ms: 2.736125
+  type: 'test'
+  ...
+# Subtest: controlled A/B comparisons across projects can promote a project knowledge unit
+ok 25 - controlled A/B comparisons across projects can promote a project knowledge unit
+  ---
+  duration_ms: 3.719584
+  type: 'test'
+  ...
+# Subtest: feedback rejects mismatched runs or unevidenced positive claims
+ok 26 - feedback rejects mismatched runs or unevidenced positive claims
+  ---
+  duration_ms: 2.159209
+  type: 'test'
+  ...
+# Subtest: controlled negative comparison proposes re-verification
+ok 27 - controlled negative comparison proposes re-verification
+  ---
+  duration_ms: 2.001875
+  type: 'test'
+  ...
+# Subtest: 自动采集/自动提炼链已删除：没有 runtime、没有旧经验表、没有旧写入口（P0-4 / P1-3）
+ok 28 - 自动采集/自动提炼链已删除：没有 runtime、没有旧经验表、没有旧写入口（P0-4 / P1-3）
+  ---
+  duration_ms: 31.958583
+  type: 'test'
+  ...
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# Subtest: Workbench exposes knowledge-loop read-only views
+ok 29 - Workbench exposes knowledge-loop read-only views
+  ---
+  duration_ms: 67.52725
+  type: 'test'
+  ...
+# Subtest: old personal_proposals schema migrates meta_json without losing proposals
+ok 30 - old personal_proposals schema migrates meta_json without losing proposals
+  ---
+  duration_ms: 11.543125
+  type: 'test'
+  ...
+# Subtest: Decision log matches pstack columns and escapes formula cells
+ok 31 - Decision log matches pstack columns and escapes formula cells
+  ---
+  duration_ms: 2.213667
+  type: 'test'
+  ...
+# Subtest: 复用引用固定到编译版本：retrieve
+ok 32 - 复用引用固定到编译版本：retrieve
+  ---
+  duration_ms: 0.974917
+  type: 'test'
+  ...
+# Subtest: 复用引用固定到编译版本：recordFromPlan
+ok 33 - 复用引用固定到编译版本：recordFromPlan
+  ---
+  duration_ms: 0.249333
+  type: 'test'
+  ...
+# Subtest: 复用引用固定到编译版本：compileAsync
+ok 34 - 复用引用固定到编译版本：compileAsync
+  ---
+  duration_ms: 0.128292
+  type: 'test'
+  ...
+# Subtest: 无效编译修订不猜当前版本，也不创建复用记录
+ok 35 - 无效编译修订不猜当前版本，也不创建复用记录
+  ---
+  duration_ms: 0.148208
+  type: 'test'
+  ...
+# Subtest: 真实存储更新后仍为旧编译正文记录原修订：recordFromPlan
+ok 36 - 真实存储更新后仍为旧编译正文记录原修订：recordFromPlan
+  ---
+  duration_ms: 4.069959
+  type: 'test'
+  ...
+# Subtest: 真实存储更新后仍为旧编译正文记录原修订：compileAsync
+ok 37 - 真实存储更新后仍为旧编译正文记录原修订：compileAsync
+  ---
+  duration_ms: 2.388541
+  type: 'test'
+  ...
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# (node:25266) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 一条经验一键提为候选：进待审队列，payload 沿用候选契约
+ok 38 - 一条经验一键提为候选：进待审队列，payload 沿用候选契约
+  ---
+  duration_ms: 18.015333
+  type: 'test'
+  ...
+# Subtest: 候选走既有审核：接受后成为知识，经验仍是待验证
+ok 39 - 候选走既有审核：接受后成为知识，经验仍是待验证
+  ---
+  duration_ms: 7.252292
+  type: 'test'
+  ...
+# Subtest: 候选被拒：经验状态、内容、证据、争议裁决都不动
+ok 40 - 候选被拒：经验状态、内容、证据、争议裁决都不动
+  ---
+  duration_ms: 7.991083
+  type: 'test'
+  ...
+# Subtest: 同现象经验累积到 3 条才提议：执行记录再多也只算一条经验（P0-5）
+ok 41 - 同现象经验累积到 3 条才提议：执行记录再多也只算一条经验（P0-5）
+  ---
+  duration_ms: 20.168833
+  type: 'test'
+  ...
+# Subtest: 三条同现象经验（不同对策）也触发提议，且不自动合并或提升
+ok 42 - 三条同现象经验（不同对策）也触发提议，且不自动合并或提升
+  ---
+  duration_ms: 4.813583
+  type: 'test'
+  ...
+# Subtest: 提升不把经验升为已验证：推断仍是推断，候选只是待审
+ok 43 - 提升不把经验升为已验证：推断仍是推断，候选只是待审
+  ---
+  duration_ms: 2.978375
+  type: 'test'
+  ...
+# Subtest: 已提交待审的候选会出现在提议信号里，避免同一条经验被反复提交
+ok 44 - 已提交待审的候选会出现在提议信号里，避免同一条经验被反复提交
+  ---
+  duration_ms: 4.301583
+  type: 'test'
+  ...
+# Subtest: knownScope 把已删除项目的旧视图退回全局
+ok 45 - knownScope 把已删除项目的旧视图退回全局
+  ---
+  duration_ms: 1.745292
+  type: 'test'
+  ...
+# Subtest: knownScope 在项目表还没读到时保持原值
+ok 46 - knownScope 在项目表还没读到时保持原值
+  ---
+  duration_ms: 0.197625
+  type: 'test'
+  ...
+# Subtest: knownScope 去掉首尾空白后再比对
+ok 47 - knownScope 去掉首尾空白后再比对
+  ---
+  duration_ms: 0.07125
+  type: 'test'
+  ...
+# Subtest: 定位恢复最近项目会话，排除置顶顺序、跨项目视图和已删除项
+ok 48 - 定位恢复最近项目会话，排除置顶顺序、跨项目视图和已删除项
+  ---
+  duration_ms: 20.691583
+  type: 'test'
+  ...
+# Subtest: 同步输入区：没有会话时锁死并给出去处
+ok 49 - 同步输入区：没有会话时锁死并给出去处
+  ---
+  duration_ms: 0.180667
+  type: 'test'
+  ...
+# Subtest: 同步输入区：全局模式说清只读，项目下只提示发送
+ok 50 - 同步输入区：全局模式说清只读，项目下只提示发送
+  ---
+  duration_ms: 0.058542
+  type: 'test'
+  ...
+# Subtest: 对话流空态分「没有会话」与「会话还没消息」两种
+ok 51 - 对话流空态分「没有会话」与「会话还没消息」两种
+  ---
+  duration_ms: 0.133458
+  type: 'test'
+  ...
+# Subtest: 导出上下文头：项目归属照实写，标题由调用方给
+ok 52 - 导出上下文头：项目归属照实写，标题由调用方给
+  ---
+  duration_ms: 0.905917
+  type: 'test'
+  ...
+# Subtest: 启动只加载 shell.html：不认 OWNER_AGENT_SHELL / --shell，也没有旧面板兜底
+ok 53 - 启动只加载 shell.html：不认 OWNER_AGENT_SHELL / --shell，也没有旧面板兜底
+  ---
+  duration_ms: 3.642583
+  type: 'test'
+  ...
+# Subtest: \#111 旧能力命令：项目库 / 变化 / 发布分两步 / 监控
+ok 54 - \#111 旧能力命令：项目库 / 变化 / 发布分两步 / 监控
+  ---
+  duration_ms: 0.646416
+  type: 'test'
+  ...
+# Subtest: 技能显示名去掉来源前缀，只留最后一段
+ok 55 - 技能显示名去掉来源前缀，只留最后一段
+  ---
+  duration_ms: 0.198625
+  type: 'test'
+  ...
+# Subtest: 斜杠面板的内置命令：能单独执行，能被打字同一条命令分派接住
+ok 56 - 斜杠面板的内置命令：能单独执行，能被打字同一条命令分派接住
+  ---
+  duration_ms: 0.398
+  type: 'test'
+  ...
+# Subtest: /提炼经验：回执按结果分型，命令出现在内置命令里
+ok 57 - /提炼经验：回执按结果分型，命令出现在内置命令里
+  ---
+  duration_ms: 0.605041
+  type: 'test'
+  ...
+# Subtest: 提炼停止与失败分开表达，准备阶段停止不冒充没有待提炼记录
+ok 58 - 提炼停止与失败分开表达，准备阶段停止不冒充没有待提炼记录
+  ---
+  duration_ms: 0.116708
+  type: 'test'
+  ...
+# Subtest: /经验：候选在前、经验在后，空库时给下一步
+ok 59 - /经验：候选在前、经验在后，空库时给下一步
+  ---
+  duration_ms: 0.444917
+  type: 'test'
+  ...
+# Subtest: /经验 出现在内置命令里
+ok 60 - /经验 出现在内置命令里
+  ---
+  duration_ms: 0.850709
+  type: 'test'
+  ...
+# Subtest: 打完整条内置命令后回车：执行这一条，不被面板默认选中项抢走
+ok 61 - 打完整条内置命令后回车：执行这一条，不被面板默认选中项抢走
+  ---
+  duration_ms: 0.155916
+  type: 'test'
+  ...
+# Subtest: \#111 项目库回复：计数与三个来源分组都在块里
+ok 62 - \#111 项目库回复：计数与三个来源分组都在块里
+  ---
+  duration_ms: 0.140541
+  type: 'test'
+  ...
+# Subtest: \#111 变化窗口：首次查看不写成「没有变化」，算不全要带原因
+ok 63 - \#111 变化窗口：首次查看不写成「没有变化」，算不全要带原因
+  ---
+  duration_ms: 0.282917
+  type: 'test'
+  ...
+# Subtest: 变化回复列出真实提交、文件和未知历史，不再只有计数
+ok 64 - 变化回复列出真实提交、文件和未知历史，不再只有计数
+  ---
+  duration_ms: 0.119417
+  type: 'test'
+  ...
+# Subtest: 候选审核卡完整展示正文、范围与证据，分页报总数而非隐瞒剩余
+ok 65 - 候选审核卡完整展示正文、范围与证据，分页报总数而非隐瞒剩余
+  ---
+  duration_ms: 0.108542
+  type: 'test'
+  ...
+# Subtest: 多张最长正文候选分条保存，正文无损且每条低于块存储上限
+ok 66 - 多张最长正文候选分条保存，正文无损且每条低于块存储上限
+  ---
+  duration_ms: 11.088958
+  type: 'test'
+  ...
+# Subtest: \#111 发布回复：草稿要求再确认，发布后给版本与导出
+ok 67 - \#111 发布回复：草稿要求再确认，发布后给版本与导出
+  ---
+  duration_ms: 0.186625
+  type: 'test'
+  ...
+# Subtest: 普通消息走 companion.chat.ask，主进程有 chat-ask 通道与 PiChatService
+ok 68 - 普通消息走 companion.chat.ask，主进程有 chat-ask 通道与 PiChatService
+  ---
+  duration_ms: 1.556916
+  type: 'test'
+  ...
+# Subtest: 顶栏写范围的兜底文案与 writeScopeText 同源
+ok 69 - 顶栏写范围的兜底文案与 writeScopeText 同源
+  ---
+  duration_ms: 1.596792
+  type: 'test'
+  ...
+# Subtest: 自然同步命令与英文别名都进入真实记忆同步，不落到风险样本
+ok 70 - 自然同步命令与英文别名都进入真实记忆同步，不落到风险样本
+  ---
+  duration_ms: 0.120083
+  type: 'test'
+  ...
+# Subtest: 已有经验回执不推断模型是否已经调用
+ok 71 - 已有经验回执不推断模型是否已经调用
+  ---
+  duration_ms: 0.11425
+  type: 'test'
+  ...
+# Subtest: 并发跳过结果仍能直接审阅已有经验，写入数保持为零
+ok 72 - 并发跳过结果仍能直接审阅已有经验，写入数保持为零
+  ---
+  duration_ms: 0.127583
+  type: 'test'
+  ...
+# Subtest: 经验召回卡保留引用版本，明确展示条件、例外与旧版本未知
+ok 73 - 经验召回卡保留引用版本，明确展示条件、例外与旧版本未知
+  ---
+  duration_ms: 0.147583
+  type: 'test'
+  ...
+1..73
+# tests 73
+# suites 0
+# pass 73
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 389.577125
