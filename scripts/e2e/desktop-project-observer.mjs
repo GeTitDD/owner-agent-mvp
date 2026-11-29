@@ -77,9 +77,13 @@ const click = async (selector) => {
   assert.ok(ready, '按钮已可见且可命中：'+selector);
   point = await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
   const refreshDuringPress = selector === `${area('gamma')} [data-observe-action="enable"]`;
-  if(refreshDuringPress)await evaluate(`window.__observationPressedTarget=document.querySelector(${JSON.stringify(selector)})`);
+  if(refreshDuringPress)await evaluate(`(()=>{
+    window.__observationPressedTarget=null;
+    document.addEventListener('pointerdown',event=>{window.__observationPressedTarget=event.target.closest(${JSON.stringify(selector)});window.__observationPointerDown={tag:event.target.tagName,html:event.target.outerHTML.slice(0,800),x:event.clientX,y:event.clientY,trusted:event.isTrusted};},{once:true,capture:true});
+  })()`);
   await p.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 });
   if(refreshDuringPress){
+    check('真实 pointerdown 命中待开启项目按钮',await evaluate('!!window.__observationPressedTarget'));
     // 强制进入后台刷新共用的重画路径，确定性覆盖 pointerdown / pointerup 之间的竞态。
     await evaluate("document.querySelector('#locateRefresh').click()");
     check('刷新不移除正在按下的观察按钮',await evaluate('window.__observationPressedTarget.isConnected'));
@@ -217,7 +221,7 @@ try {
   check('项目目录没有应用新增文件，Git 状态保持干净', ['alpha', 'beta', 'gamma'].every((id) => git(id, ['status', '--porcelain']) === ''));
   passed = true;
 } catch (error) {
-  if (p) { fs.writeFileSync(path.join(shots, 'failure-state.json'),JSON.stringify(await evaluate("(async()=>({observations:await window.companion.observation.status(),focus:document.activeElement?.outerHTML,viewport:{width:innerWidth,height:innerHeight}}))()").catch(()=>null),null,2)); await capture(p, path.join(shots, 'failure.png')).catch(() => {}); console.error((await evaluate('document.body.innerText').catch(() => '')).slice(-4000)); }
+  if (p) { fs.writeFileSync(path.join(shots, 'failure-state.json'),JSON.stringify(await evaluate("(async()=>({observations:await window.companion.observation.status(),focus:document.activeElement?.outerHTML,pointerDown:window.__observationPointerDown,viewport:{width:innerWidth,height:innerHeight}}))()").catch(()=>null),null,2)); await capture(p, path.join(shots, 'failure.png')).catch(() => {}); console.error((await evaluate('document.body.innerText').catch(() => '')).slice(-4000)); }
   throw error;
 } finally {
   if (app) { fs.writeFileSync(path.join(shots, 'electron.log'), app.log.join('')); await app.stop(); }
