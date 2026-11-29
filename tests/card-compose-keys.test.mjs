@@ -62,3 +62,23 @@ test('面板开着时 Shift+Enter 仍然是换行，不发送也不调用', () =
   assert.deepEqual(plan({ slashOpen: true, itemCount: 0, shiftKey: true }),
     { action: 'none', preventDefault: false });
 });
+
+test('记忆摘要先给来源与入口，完整正文和哈希折叠但不丢失',()=>{
+ const item={id:'source',kind:'knowledge',ref:'knowledge:source@1',revision:1,referenceHash:'a'.repeat(64),title:'请求守卫',projectId:'p2',projectName:'来源工程',statusLabel:'待验证',content:'完整依据：result.id !== expected.id',evidenceRefs:['evidence:1'],applicability:['异步切换'],exceptions:['结果需保留时不能丢弃']};
+ const blocks=compose.memoryReferenceBlocks({memory:{items:[item],referenceTracking:{status:'recorded'}}},{turnId:'turn',projectId:'home'});
+ assert.equal(blocks[0].title,'引用计量');assert.match(JSON.stringify(blocks[0].rows),/来源工程/u);assert.equal(blocks[0].referenceItems[0].referenceHash,item.referenceHash);
+ assert.ok(blocks[1].detailsLabel);assert.match(JSON.stringify(blocks[1].rows),/result.id !== expected.id/u);assert.match(JSON.stringify(blocks[1].rows),new RegExp(item.referenceHash));
+ const model=compose.inlineReferenceOf({blocks},'knowledge:source@1');assert.equal(model.label.includes('来源工程'),true);assert.equal(model.identity.revision,1);
+ assert.equal(compose.inlineReferenceOf({blocks},'knowledge:source@2'),null);
+ assert.equal(compose.inlineReferenceOf({blocks:[{...blocks[0],referenceItems:[{...item,id:'forged'}]}]},'knowledge:source@1'),null);
+ assert.equal(compose.inlineReferenceOf({blocks:[{...blocks[0],referenceItems:[{id:'source',kind:'knowledge',title:'旧记录'}]}]},'knowledge:source@1'),null);
+});
+
+test('旧对话证据仅在显示时折叠，不改原文、旧引用身份或空态说明',()=>{
+ const original={text:'旧回答',blocks:[{type:'kv',title:'本轮经验引用（只读）',rows:[['知识','[knowledge:old@1] 原始完整依据']]},{type:'kv',referenceTurnId:'old-turn',referenceItems:[{id:'old',kind:'knowledge',title:'旧知识'}],rows:[]}]};
+ const before=JSON.stringify(original),view=compose.memoryDisplayOf(original);
+ assert.ok(view.blocks[0].detailsLabel);assert.equal(JSON.stringify(original),before);
+ assert.equal(compose.inlineReferenceOf(original,'knowledge:old@1'),null);
+ const empty={blocks:[{type:'kv',title:'本轮经验引用（只读）',rows:[['说明','没有命中']]}]};
+ assert.equal(compose.memoryDisplayOf(empty).blocks[0].detailsLabel,undefined);
+});

@@ -4714,7 +4714,8 @@ const registerIpc = () => {
         if (views.length > 1) {
           const { referenceKnowledgeSelectionReply } = await importEsm('../src/knowledge/reference-feedback-view.mjs');
           return { ok: true, reply: referenceKnowledgeSelectionReply({ views,
-            titles: new Map((source.referenceItems ?? []).map(item => [`${item.kind}:${item.id}`, item.title])) }) };
+            titles: new Map((source.referenceItems ?? []).map(item => [`${item.kind}:${item.id}`, item.title])),
+            items: new Map((source.referenceItems ?? []).map(item => [`${item.kind}:${item.id}`, item])) }) };
         }
         const { referenceWorkbenchTarget } = await importEsm('../src/knowledge/reference-workbench.mjs');
         target = referenceWorkbenchTarget({ personalStore, identity: views[0].reference });

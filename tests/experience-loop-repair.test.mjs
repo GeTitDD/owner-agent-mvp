@@ -177,3 +177,25 @@ test('完整工作台直接接受同一提炼候选也保留来源未知，不�
   assert.equal(done.payload.content,row.content);
  }finally{p.close();}
 });
+
+test('跨项目引用同时提供已登记项目名称与 ID，不采信关联胶囊自报名称',()=>{
+ const personalStore=new PersonalKnowledgeStore(':memory:');try{
+  const ownerStore={getProject:id=>['home','source'].includes(id)?{id,name:id==='source'?'来源项目 · 很长的中文名称':'主项目',primary_domain:id}:null};
+  personalStore.create({title:'异步请求守卫',content:'先比较 requestSequence，再检查 result.id !== expected.id。',kind:'claim',layer:'project',scope:'project',projectId:'source',domains:[],tags:[],evidenceRefs:[],verificationStatus:'unverified'});
+  const memory=recallExperience({personalStore,ownerStore,projectId:'home',query:'异步',linkedProjects:[{id:'source',name:'伪造名称',materials:['experience']}]});
+  assert.equal(memory.items[0].projectName,'来源项目 · 很长的中文名称');
+  assert.match(memory.text,/来源项目 · 很长的中文名称/u);assert.doesNotMatch(memory.text,/伪造名称/u);
+ }finally{personalStore.close();}
+});
+
+test('记忆回答要求区分原文与建议，逐字核对比较式，不强迫读取跨项目文件',()=>{
+ const prompt=buildChatPrompt({project:{id:'home',root:'/tmp/home'},question:'复用守卫',memory:{text:'[knowledge:k@1] result.id !== expected.id',items:[]}});
+ assert.match(prompt,/比较.*(?:原样|逐字)|(?:原样|逐字).*比较/u);
+ assert.match(prompt,/来源项目.*(?:路径|文件)|(?:路径|文件).*来源项目/u);
+ assert.match(prompt,/简短|简洁/u);
+});
+
+test('默认活跃集合不再把 r0 混入知识引用修订',()=>{
+ const prompt=buildChatPrompt({project:{id:'home',root:'/tmp/home'},question:'核对来源',memory:{text:'[knowledge:k@1] 正文',items:[],activeMemory:{heads:[{projectId:'home',revision:0},{projectId:'source',revision:3}]}}});
+ assert.match(prompt,/默认集合/u);assert.match(prompt,/集合 r3/u);assert.doesNotMatch(prompt,/home r0/u);assert.match(prompt,/\[knowledge:k@1\]/u);
+});

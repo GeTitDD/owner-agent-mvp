@@ -255,9 +255,9 @@ test('同一模型会话在启用和回退后重建，稳定版本续用，历�
  const chat=new PiChatService({sessionFactory:factory,model:'fixture-local/check',skills:[],logger:{error(){}}});f.cleanups.push(()=>{for(const key of [...chat.sessions.keys()])chat.drop(key);});
  const ask=()=>chat.ask({project:owner.getProject('a'),question:'读取失败如何核对幂等性？',sessionId:'same-session',history:[{role:'assistant',text:'先前的历史回答，保留但不是当前依据。'}],memory:recallAll(f,owner)});
  assert.equal((await ask()).ok,true);await ask();assert.equal(sessions.length,1);
- f.activate();assert.equal((await ask()).ok,true);assert.equal(sessions.length,2);assert.equal(sessions[0].disposed,true);assert.match(sessions[1].prompts[0],/a r1/u);
+ f.activate();assert.equal((await ask()).ok,true);assert.equal(sessions.length,2);assert.equal(sessions[0].disposed,true);assert.match(sessions[1].prompts[0],/a 集合 r1/u);
  assert.match(sessions[1].prompts[0],/先前的历史回答/u);assert.match(sessions[1].prompts[0],/前轮引用是历史/u);
- f.rollback();assert.equal((await ask()).ok,true);assert.equal(sessions.length,3);assert.equal(sessions[1].disposed,true);assert.match(sessions[2].prompts[0],/a r2/u);
+ f.rollback();assert.equal((await ask()).ok,true);assert.equal(sessions.length,3);assert.equal(sessions[1].disposed,true);assert.match(sessions[2].prompts[0],/a 集合 r2/u);
  await ask();assert.equal(sessions.length,3);
 });
 test('宿主精确解析真实灵感版本及片段，原文变更、伪造片段和跨项目读取均拒绝',t=>{

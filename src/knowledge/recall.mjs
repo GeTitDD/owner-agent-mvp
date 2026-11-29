@@ -36,12 +36,14 @@ export function recallExperience({personalStore,ownerStore,projectId='',query=''
   const exact=!!q&&hay.includes(q);
   if(q&&!includeAll&&!exact&&!matched.length&&!fromLink&&!sharedForLink)continue;
   const same=owner===current?.id;const layer=shared?'domain':'project';
+  const sourceProject=owner?ownerStore?.getProject?.(owner):null;
+  const projectName=clean(sourceProject?.name)||owner||'';
   const {evidenceRefs,sourceRef,payloadHash,applicability,exceptions,unknowns,referenceHash}=version;
   const ref=isLesson?`lesson:${row.id}@${referenceHash}`:`knowledge:${row.id}@${row.revision}`;
   visible.push({id:row.id,kind:isLesson?'lesson':'knowledge',revision:isLesson?null:row.revision,ref,title,content:body,
    payloadHash,referenceHash,applicability,exceptions,unknowns,
    mechanism:isLesson?row.mechanism:'',countermeasure:isLesson?row.countermeasure:'',
-   status,statusLabel:statusLabels[status]||'状态未知',scope:layer,projectId:owner||null,domains:rowDomains,
+   projectName,status,statusLabel:statusLabels[status]||'状态未知',scope:layer,projectId:owner||null,domains:rowDomains,
    sourceRef,evidenceRefs,
    reason:fromLink&&!same?'显式关联项目的只读资料':shared?'与当前/关联项目领域一致':'当前项目记录',
    matchReason:exact?'完整关键词命中':matched.length?`命中：${matched.join('、')}`:'最近记录',
@@ -58,7 +60,7 @@ export function recallExperience({personalStore,ownerStore,projectId='',query=''
  for(const item of rows){
   if(items.length>=cap)break;
   const refs=item.evidenceRefs.slice(0,8).join('；')||'未提供证据引用';
-  const part=`[${item.ref}] ${item.title}\n类型：${item.kind==='knowledge'?'知识':'经验（只读参考）'} · ${item.statusLabel}${item.status==='disputed'?'，有争议，不能作定论':''}\n范围：${item.scope==='domain'?`领域 ${item.domains.join('、')}`:`项目 ${item.projectId}`} · ${item.reason} · ${item.matchReason}\n正文：\n${item.content}\n适用条件：${item.applicability.join('；')||'未记录，使用前需核对'}\n例外 / 边界：${item.exceptions.join('；')||'未记录，不能推断无例外'}\n待核对：${item.unknowns.join('；')||'未记录'}\n引用版本 SHA-256：${item.referenceHash}\n来源：${item.sourceRef||'未记录'}\n证据：${refs}${item.evidenceRefs.length>8?'；另有证据引用未注入':''}\n`;
+  const part=`[${item.ref}] ${item.title}\n类型：${item.kind==='knowledge'?'知识':'经验（只读参考）'} · ${item.statusLabel}${item.status==='disputed'?'，有争议，不能作定论':''}\n范围：${item.scope==='domain'?`领域 ${item.domains.join('、')}`:`项目 ${item.projectName}（ID：${item.projectId}）`} · ${item.reason} · ${item.matchReason}\n正文：\n${item.content}\n适用条件：${item.applicability.join('；')||'未记录，使用前需核对'}\n例外 / 边界：${item.exceptions.join('；')||'未记录，不能推断无例外'}\n待核对：${item.unknowns.join('；')||'未记录'}\n引用版本 SHA-256：${item.referenceHash}\n来源：${item.sourceRef||'未记录'}\n证据：${refs}${item.evidenceRefs.length>8?'；另有证据引用未注入':''}\n`;
   if(text.length+part.length>maxChars){omitted.push({id:item.id,ref:item.ref,title:item.title,reason:'正文超出本轮引用容量，未截断后当成完整依据'});continue;}
   items.push(item);text+=(text?'\n':'')+part;
  }

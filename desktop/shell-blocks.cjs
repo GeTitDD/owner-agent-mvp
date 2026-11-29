@@ -263,7 +263,9 @@
       .slice(0, 2),
     // 动作要能找回那条灵感：id 写在块上，点击时不必从「结果」文案里解析。
     referenceTurnId: str(data.referenceTurnId), referenceTask: str(data.referenceTask),
-    referenceItems: list(data.referenceItems).slice(0,50).map(item=>({id:str(item.id),kind:item.kind==='knowledge'?'knowledge':'lesson',title:str(item.title)})),
+    referenceItems: list(data.referenceItems).slice(0,50).map(item=>({id:str(item.id),kind:item.kind==='knowledge'?'knowledge':'lesson',title:str(item.title),
+      ...(item.ref ? {ref:str(item.ref),revision:Number.isSafeInteger(item.revision)?item.revision:null,
+        referenceHash:str(item.referenceHash),projectId:str(item.projectId),projectName:str(item.projectName),statusLabel:str(item.statusLabel)} : {})})),
     feedbackIdentity: feedbackIdentityOf(data.feedbackIdentity),
     dreaming: dreamingOf(data.dreaming),
     ideaId: str(data.ideaId),

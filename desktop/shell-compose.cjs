@@ -46,6 +46,44 @@
     ], note: '记录宿主实际提供的技能正文，不代表模型已正确执行或产生收益。'
     }));
   };
+  // 短摘要先给人核对来源；完整正文与版本单独折叠，落库资料保持完整。
+  const referenceItemOf = item => ({ id: String(item.id), kind: item.kind, ref: String(item.ref || ''),
+    title: String(item.title || ''), revision: item.revision, referenceHash: String(item.referenceHash || ''),
+    projectId: String(item.projectId || ''), projectName: String(item.projectName || item.projectId || ''),
+    statusLabel: String(item.statusLabel || '状态未知') });
+  const referenceLabel = item => `${item.projectName || item.projectId || '领域共享'} · ${item.title || '未命名知识'} · ${item.kind === 'knowledge' ? `r${item.revision}` : '经验'} · ${item.statusLabel || '状态未知'}`;
+  const memoryReferenceBlocks = (result = {}, { turnId = '', projectId = '' } = {}) => {
+    const memory = result.memory || {}, items = memory.items || [];
+    if (!items.length) return [{ type: 'kv', title: '本轮经验引用（只读）', rows: [['说明', memory.reason || '本轮没有命中本地经验或知识；不能把通用回答当作已保存经验。']] }];
+    const recorded = memory.referenceTracking?.status === 'recorded';
+    return [{ type: 'kv', title: '引用计量', rows: [
+      ...items.map(item => [item.projectName || item.projectId || '领域共享', `${item.title}\n${item.kind === 'knowledge' ? `r${item.revision}` : '经验'} · ${item.statusLabel}\n${item.reason || ''}`]),
+      ...(memory.contextReset || memory.historyOmittedCount ? [['依据核对', '本轮按当前引用版本建立上下文；依据已变化或未能核对的历史回答未重新发送。会话原文与旧引用保留。']] : []),
+      ['说明', memory.referenceTracking?.status === 'failed' ? memory.referenceTracking.reason
+        : recorded ? '已记录本轮完成对话引用；只表示向模型提供了资料，不代表采纳或收益。' : '本轮只展示提供的资料，未记录引用次数；不代表采纳或收益。']],
+      actions: recorded ? [{ id: 'reference-feedback', label: '记录采用 / 收益' }, ...(items.some(item => item.kind === 'knowledge') ? [{ id: 'open-knowledge-workbench', label: '知识工作台' }] : [])] : [],
+      referenceTurnId: turnId, projectId, referenceTask: String(result.referenceTask || ''), referenceItems: items.map(referenceItemOf)
+    }, { type: 'kv', title: '本轮经验引用（只读）', detailsLabel: `查看 ${items.length} 条完整依据、适用边界与版本`,
+      rows: items.map(item => [referenceLabel(item), `[${item.ref}]\n${item.content}\n适用条件：${(item.applicability || []).join('；') || '未记录，使用前需核对'}\n例外 / 边界：${(item.exceptions || []).join('；') || '未记录，不能推断无例外'}\n待核对：${(item.unknowns || []).join('；') || '未记录'}\n引用版本 SHA-256：${item.referenceHash || '旧记录未保存版本，无法核对'}\n证据：${(item.evidenceRefs || []).join('；') || '未提供'}`]) }];
+  };
+  // 旧卡缺少披露标志时只修正显示模型，不回写历史消息或补造当时未保存的来源元数据。
+  const memoryDisplayOf = message => ({ ...message, blocks: (message.blocks || []).map(block =>
+    block.type === 'kv' && block.title === '本轮经验引用（只读）' && !block.detailsLabel
+      && (block.rows || []).some(row => /\[(?:knowledge|lesson):/u.test(Array.isArray(row) ? String(row[1]) : String(row.value)))
+      ? { ...block, detailsLabel: '查看当轮完整依据与版本（历史记录）' } : block) });
+  // 只把已落库当轮引用转为按钮；模型猜测的 ID、旧卡缺失的版本均保持原文。
+  const inlineReferenceOf = (message, ref) => {
+    for (const block of message?.blocks || []) {
+      if (!block.referenceTurnId || !(block.actions || []).some(action => action.id === 'open-knowledge-workbench')) continue;
+      const item = (block.referenceItems || []).find(item => item.kind === 'knowledge' && item.ref === ref && item.ref === `knowledge:${item.id}@${item.revision}`
+        && Number.isSafeInteger(item.revision) && item.revision > 0 && /^[a-f0-9]{64}$/u.test(item.referenceHash || ''));
+      if (!item) continue;
+      return { label: referenceLabel(item), identity: { turnId: block.referenceTurnId, projectId: block.projectId || '',
+        kind: 'knowledge', id: item.id, revision: item.revision, referenceHash: item.referenceHash } };
+    }
+    return null;
+  };
+
   const modelFailureReply = (result = {}, context = {}) => ({
     status: 'error',
     text: [String(result.answer || '这次没有完成回答，原问题已保留，可以重试。'),
@@ -1825,22 +1863,9 @@
         if (result?.ok === false || result?.status === 'error') return modelFailureReply(result, context);
         const text = String(result?.answer ?? '').trim() || '这次没有结论。';
         const rows = fileCitationRows(result);
-        const refs=(result?.memory?.items??[]).map(item=>[`${item.kind==='knowledge'?'知识':'经验'} · ${item.statusLabel}`,`[${item.ref}] ${item.title}\n${item.reason} · ${item.matchReason}\n${item.content}\n适用条件：${(item.applicability??[]).join('；')||'未记录，使用前需核对'}\n例外 / 边界：${(item.exceptions??[]).join('；')||'未记录，不能推断无例外'}\n引用版本 SHA-256：${item.referenceHash||'旧记录未保存版本，无法核对'}\n证据：${item.evidenceRefs.join('；')||'未提供'}`]);
         const blocks=rows.length?[{type:'kv',title:'文件引用',rows}]:[];
         blocks.push(...skillUsageBlocks(result));
-        blocks.push({type:'kv',title:'本轮经验引用（只读）',rows:[
-          ...(result?.memory?.contextReset || result?.memory?.historyOmittedCount ? [['依据核对','本轮按当前引用版本建立上下文；依据已变化或未能核对的历史回答未重新发送。会话原文与旧引用保留。']] : []),
-          ...(refs.length?refs:[['说明',result?.memory?.reason||'本轮没有命中本地经验或知识；不能把通用回答当作已保存经验。']])]});
-        if (refs.length) blocks.push({ type:'kv', title:'引用计量', rows:[['说明',
-          result?.memory?.referenceTracking?.status === 'failed'
-            ? result.memory.referenceTracking.reason
-            : result?.memory?.referenceTracking?.status === 'recorded'
-              ? '已记录本轮完成对话引用；只表示向模型提供了资料，不代表采纳或收益。'
-              : '本轮只展示提供的资料，未记录引用次数；不代表采纳或收益。']],
-          actions: result?.memory?.referenceTracking?.status === 'recorded' ? [{id:'reference-feedback',label:'记录采用 / 收益'},
-            ...((result.memory.items??[]).some(item=>item.kind==='knowledge')?[{id:'open-knowledge-workbench',label:'知识工作台'}]:[])] : [],
-          referenceTurnId: turnId, projectId: context.projectId || '', referenceTask: String(questionForModel ?? ''),
-          referenceItems: (result?.memory?.items??[]).map(item=>({id:item.id,kind:item.kind,title:item.title})) });
+        blocks.push(...memoryReferenceBlocks({...result,referenceTask:String(questionForModel ?? '')},{turnId,projectId:context.projectId || ''}));
         if(result?.memory?.omitted?.length)blocks.push({type:'kv',title:'未注入的资料',rows:result.memory.omitted.map(item=>[item.title,item.reason])});
         return { text, blocks };
       } catch {
@@ -2314,8 +2339,9 @@
     const rows = [];
     if (cites.length) rows.push(['引用', cites.slice(0, 6).join('、')]);
     if (missing.length) rows.push(['未找到', missing.slice(0, 6).join('、')]);
+    if (result.memoryCitations?.length) rows.push(['记忆路径（未重新核对）', result.memoryCitations.slice(0, 6).map(item => `${[...new Set(item.sources.map(source => source.projectName || source.projectId || '来源未记录'))].join('、')} · ${item.path}`).join('；')]);
     return rows;
   };
 
-  return { composerPlaceholder, composerKeyAction, parseCapabilityCommand, libraryReply, sinceReply, publishReply, distillReply, materialPreviewReply, candidateReviewBlock, replyParts, lessonsReply, decisionCandidateBlocks, decisionComposeReply, decisionReply, isExactBuiltinCommand, BUILTIN_COMMANDS, skillNameOf, modelFailureReply, modelQuestionOf, sameDraftContent, fileCitationRows, create };
+  return { composerPlaceholder, composerKeyAction, parseCapabilityCommand, libraryReply, sinceReply, publishReply, distillReply, materialPreviewReply, candidateReviewBlock, replyParts, lessonsReply, decisionCandidateBlocks, decisionComposeReply, decisionReply, isExactBuiltinCommand, BUILTIN_COMMANDS, skillNameOf, modelFailureReply, modelQuestionOf, sameDraftContent, fileCitationRows, memoryReferenceBlocks, referenceLabel, inlineReferenceOf, memoryDisplayOf, create };
 });

@@ -117,6 +117,30 @@
       return node;
     };
 
+    // 只替换普通正文中的已知引用；代码、链接与未知 ID 原样保留，不执行模型给出的地址。
+    const decorateReferences = (bubble, message) => {
+      const walker = document.createTreeWalker(bubble, NodeFilter.SHOW_TEXT);
+      const nodes = []; let node;
+      while ((node = walker.nextNode())) if (!node.parentElement.closest('code,pre,a,button')) nodes.push(node);
+      for (const textNode of nodes) {
+        const source = textNode.textContent, matches = [...source.matchAll(/\[(knowledge:[^\s\]@]+@\d+)\]/gu)];
+        if (!matches.length) continue;
+        const fragment = document.createDocumentFragment(); let offset = 0;
+        for (const match of matches) {
+          fragment.append(document.createTextNode(source.slice(offset, match.index)));
+          const reference = window.OwnerShellCompose.inlineReferenceOf(message, match[1]);
+          if (reference) {
+            const button = el('button', 'memory-reference-link', reference.label);
+            button.type = 'button'; button.dataset.inlineReference = match[1];
+            button.title = '打开这条来源知识，核对当轮引用与当前修订';
+            button.setAttribute('aria-label', `核对来源：${reference.label}`); fragment.append(button);
+          } else fragment.append(document.createTextNode(match[0]));
+          offset = match.index + match[0].length;
+        }
+        fragment.append(document.createTextNode(source.slice(offset))); textNode.replaceWith(fragment);
+      }
+    };
+
     const setCopyActive = (node) => {
       if (copyActive === node) return;
       copyActive?.removeAttribute('data-copy-active');
@@ -251,9 +275,11 @@
       if (body) {
         const bubble = el('div', 'bubble');
         renderMarkdown(bubble, body);
+        if (message.role === 'agent') decorateReferences(bubble, message);
         item.append(bubble);
       }
-      const content=blocksView.renderReply(selection ? {...message,blocks:message.blocks.filter(block=>block!==selection.block)} : message);
+      const displayMessage=window.OwnerShellCompose.memoryDisplayOf(message);
+      const content=blocksView.renderReply(selection ? {...displayMessage,blocks:displayMessage.blocks.filter(block=>block!==selection.block)} : displayMessage);
       item.append(content);
       // 启动时流先于顶栏渲染；用已加载的会话归属，不能把顶栏尚未刷新的空缓存当成全局。
       const renderProjectId=String(ctx.projectsApi.viewProjectIdOf(ctx.ui.header.currentSession())||'');
@@ -1146,6 +1172,26 @@
      * 没有选项目时当场拒绝、一个字都不写；同一条灵感点第二次返回已有经验，
      * 不新建第二条。动作只执行一次：点过之后按 answers 收起按钮。
      */
+    const openKnowledgeReference = async (button, input) => {
+      button.disabled = true;
+      try {
+        const result = await window.companion.knowledge.open(input);
+        if (!result?.ok) { notify(result?.reason || '知识工作台未打开，请重试。', 'error'); return; }
+        if (result.reply) {
+          await store.append({ id: input.sessionId, role: 'assistant', text: result.reply.text, blocks: result.reply.blocks });
+          if (currentId() === input.sessionId) await ctx.refreshThread();
+        } else if (result.opened === false && result.reason) notify(result.reason, 'warn');
+      } finally { if (button.isConnected) button.disabled = false; }
+    };
+    const actInlineReference = button => ctx.report('核对知识来源', async () => {
+      const sessionId = currentId(); if (!listApi.canCompose(sessionId)) return;
+      const target = messages[Number(button.closest('.msg')?.dataset.index)];
+      const reference = window.OwnerShellCompose.inlineReferenceOf(target, button.dataset.inlineReference);
+      if (!reference) { notify('这条旧引用缺少可核对的版本，请从原回答的知识工作台入口查看。', 'warn'); return; }
+      await openKnowledgeReference(button, { sessionId, projectId: reference.identity.projectId,
+        identity: { ...reference.identity, sessionId } });
+    });
+
     const actReceiptAction = (button) => ctx.report(button.dataset.receiptAction==='open-knowledge-workbench'?'打开知识工作台':'提升为 Lesson', async () => {
       const sessionId = currentId();
       if (!listApi.canCompose(sessionId)) return;
@@ -1171,17 +1217,9 @@
         return;
       }
       if (button.dataset.receiptAction === 'open-knowledge-workbench') {
-        button.disabled = true;
-        try {
-          const result = await window.companion.knowledge.open({ sessionId,
-            projectId: block.feedbackIdentity?.projectId ?? block.projectId ?? '',
-            turnId: block.referenceTurnId || '', identity: block.feedbackIdentity || null });
-          if (!result?.ok) { notify(result?.reason || '知识工作台未打开，请重试。', 'error'); return; }
-          if (result.reply) {
-            await store.append({ id: sessionId, role: 'assistant', text: result.reply.text, blocks: result.reply.blocks });
-            if (currentId() === sessionId) await ctx.refreshThread();
-          } else if (result.opened === false && result.reason) notify(result.reason, 'warn');
-        } finally { if (button.isConnected) button.disabled = false; }
+        await openKnowledgeReference(button, { sessionId,
+          projectId: block.feedbackIdentity?.projectId ?? block.projectId ?? '',
+          turnId: block.referenceTurnId || '', identity: block.feedbackIdentity || null });
         return;
       }
       if (['reference-feedback','edit-reference-feedback'].includes(button.dataset.receiptAction??'')) {
@@ -1437,6 +1475,8 @@
         return;
       }
       // #137 灵感回执上的「提升为 Lesson」：块内按钮只声明动作，提升在 actReceiptAction 一处。
+      const inlineReference = event.target.closest?.('[data-inline-reference]');
+      if (inlineReference) { void actInlineReference(inlineReference); return; }
       const receiptButton = event.target.closest?.('[data-receipt-action]');
       if (receiptButton) {
         void actReceiptAction(receiptButton);

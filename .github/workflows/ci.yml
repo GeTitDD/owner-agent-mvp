@@ -139,6 +139,8 @@ jobs:
         run: npm run e2e:desktop:chat-citations
       - name: Windows corrected memory context journey
         run: npm run e2e:desktop:memory-context
+      - name: Windows memory reference reading journey
+        run: npm run e2e:desktop:memory-references
       - name: Windows referenced knowledge workbench editing journey
         run: npm run e2e:desktop:knowledge-edit
       - name: Windows composer sizing and draft journey
@@ -211,6 +213,12 @@ jobs:
           $env:OWNER_AGENT_PACKAGED_EXECUTABLE = Join-Path $pwd "dist-companion/win-unpacked/Owner Companion.exe"
           $env:SHOTS_DIR = ".verify/memory-context-packaged"
           npm run e2e:desktop:memory-context
+      - name: Packaged Windows memory reference reading journey
+        shell: pwsh
+        run: |
+          $env:OWNER_AGENT_PACKAGED_EXECUTABLE = Join-Path $pwd "dist-companion/win-unpacked/Owner Companion.exe"
+          $env:SHOTS_DIR = ".verify/memory-references-packaged"
+          npm run e2e:desktop:memory-references
       - name: Packaged Windows referenced knowledge workbench editing journey
         shell: pwsh
         run: |
@@ -257,6 +265,8 @@ jobs:
             .verify/chat-citations-packaged/
             .verify/memory-context-desktop/
             .verify/memory-context-packaged/
+            .verify/memory-references/
+            .verify/memory-references-packaged/
             .verify/knowledge-edit-desktop/
             .verify/knowledge-edit-packaged/
           if-no-files-found: warn

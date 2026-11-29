@@ -1,0 +1,537 @@
+TAP version 13
+# Subtest: 没有面板时：普通 Enter 发送，Shift+Enter 交给浏览器换行
+ok 1 - 没有面板时：普通 Enter 发送，Shift+Enter 交给浏览器换行
+  ---
+  duration_ms: 3.283417
+  type: 'test'
+  ...
+# Subtest: 面板有匹配时：Enter 执行选中项，↑↓ 移动，Esc 关面板
+ok 2 - 面板有匹配时：Enter 执行选中项，↑↓ 移动，Esc 关面板
+  ---
+  duration_ms: 0.482958
+  type: 'test'
+  ...
+# Subtest: \#132 回归：面板无匹配时 Enter 不吞键，关面板后照常发送
+ok 3 - \#132 回归：面板无匹配时 Enter 不吞键，关面板后照常发送
+  ---
+  duration_ms: 0.430166
+  type: 'test'
+  ...
+# Subtest: 改数字优先：Enter / Esc 先收编辑态，不发送也不关面板
+ok 4 - 改数字优先：Enter / Esc 先收编辑态，不发送也不关面板
+  ---
+  duration_ms: 0.127167
+  type: 'test'
+  ...
+# Subtest: 面板开着时 Shift+Enter 仍然是换行，不发送也不调用
+ok 5 - 面板开着时 Shift+Enter 仍然是换行，不发送也不调用
+  ---
+  duration_ms: 0.466042
+  type: 'test'
+  ...
+# Subtest: 记忆摘要先给来源与入口，完整正文和哈希折叠但不丢失
+ok 6 - 记忆摘要先给来源与入口，完整正文和哈希折叠但不丢失
+  ---
+  duration_ms: 0.890667
+  type: 'test'
+  ...
+# Subtest: 旧对话证据仅在显示时折叠，不改原文、旧引用身份或空态说明
+ok 7 - 旧对话证据仅在显示时折叠，不改原文、旧引用身份或空态说明
+  ---
+  duration_ms: 0.351833
+  type: 'test'
+  ...
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# (node:56836) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 普通知识具体修订改变也释放缓存会话，不只比较活跃指针
+ok 8 - 普通知识具体修订改变也释放缓存会话，不只比较活跃指针
+  ---
+  duration_ms: 24.450042
+  type: 'test'
+  ...
+# Subtest: 补入历史时替换已失配的来源回答说明，保留原会话全文与普通消息
+ok 9 - 补入历史时替换已失配的来源回答说明，保留原会话全文与普通消息
+  ---
+  duration_ms: 9.838833
+  type: 'test'
+  ...
+# Subtest: 相同具体来源顺序或命中理由改变不重建，移出来源和状态摘要改变会重建身份
+ok 10 - 相同具体来源顺序或命中理由改变不重建，移出来源和状态摘要改变会重建身份
+  ---
+  duration_ms: 0.394291
+  type: 'test'
+  ...
+# Subtest: 历史依据核对绑定已保存轮次、会话、项目、完整引用集合及具体版本摘要
+ok 11 - 历史依据核对绑定已保存轮次、会话、项目、完整引用集合及具体版本摘要
+  ---
+  duration_ms: 10.961583
+  type: 'test'
+  ...
+# Subtest: 同一引用完整保留历史回答，缺少已落库身份的旧引用则保留为历史说明
+ok 12 - 同一引用完整保留历史回答，缺少已落库身份的旧引用则保留为历史说明
+  ---
+  duration_ms: 9.93825
+  type: 'test'
+  ...
+# Subtest: 来源核对异常也不重新发送旧结论，不影响用户原问题或会话原文
+ok 13 - 来源核对异常也不重新发送旧结论，不影响用户原问题或会话原文
+  ---
+  duration_ms: 9.328541
+  type: 'test'
+  ...
+# Subtest: 长回答按原有分条保存后，首段文本也绑定同次提问的后续引用，不能绕过核对
+ok 14 - 长回答按原有分条保存后，首段文本也绑定同次提问的后续引用，不能绕过核对
+  ---
+  duration_ms: 18.555166
+  type: 'test'
+  ...
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# (node:56840) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 长灵感提升后，正式候选仍包含完整边界与证据来源
+ok 15 - 长灵感提升后，正式候选仍包含完整边界与证据来源
+  ---
+  duration_ms: 11.842917
+  type: 'test'
+  ...
+# Subtest: 普通提问的提示包含本轮实际召回条目、修订与不可执行的数据边界
+ok 16 - 普通提问的提示包含本轮实际召回条目、修订与不可执行的数据边界
+  ---
+  duration_ms: 0.479875
+  type: 'test'
+  ...
+# Subtest: 同项目与共享领域命中同一正式知识，隔离其他项目、归档与已取代记录
+ok 17 - 同项目与共享领域命中同一正式知识，隔离其他项目、归档与已取代记录
+  ---
+  duration_ms: 23.621333
+  type: 'test'
+  ...
+# Subtest: 显式关联返回真实正文且不改变写入落点，不相信传入目录或不存在的项目
+ok 18 - 显式关联返回真实正文且不改变写入落点，不相信传入目录或不存在的项目
+  ---
+  duration_ms: 3.448291
+  type: 'test'
+  ...
+# Subtest: 先预览与补全，第一次确认存经验，第二次确认正文和领域范围；重复确认不增条目
+ok 19 - 先预览与补全，第一次确认存经验，第二次确认正文和领域范围；重复确认不增条目
+  ---
+  duration_ms: 10.757625
+  type: 'test'
+  ...
+# Subtest: 审阅固定尾段支持多行条件，读取固定修订且不从任意正文猜边界
+ok 20 - 审阅固定尾段支持多行条件，读取固定修订且不从任意正文猜边界
+  ---
+  duration_ms: 4.679375
+  type: 'test'
+  ...
+# Subtest: 来源在预览后变化、候选在展示后变化都拒绝旧确认，保持原记录
+ok 21 - 来源在预览后变化、候选在展示后变化都拒绝旧确认，保持原记录
+  ---
+  duration_ms: 6.076917
+  type: 'test'
+  ...
+# Subtest: 审阅草稿按会话和审阅版本隔离，关闭连接后完整恢复，清除与正式知识无关
+ok 22 - 审阅草稿按会话和审阅版本隔离，关闭连接后完整恢复，清除与正式知识无关
+  ---
+  duration_ms: 34.556
+  type: 'test'
+  ...
+# Subtest: 归档、已取代与争议不会被静默当成正常推荐，领域知识去重掉已升级的经验
+ok 23 - 归档、已取代与争议不会被静默当成正常推荐，领域知识去重掉已升级的经验
+  ---
+  duration_ms: 11.356708
+  type: 'test'
+  ...
+# Subtest: 提炼候选接受后保留事实、推断与未知，召回不丢原版本的未验证边界
+ok 24 - 提炼候选接受后保留事实、推断与未知，召回不丢原版本的未验证边界
+  ---
+  duration_ms: 7.462792
+  type: 'test'
+  ...
+# Subtest: 完整工作台直接接受同一提炼候选也保留来源未知，不依赖流内编辑表单
+ok 25 - 完整工作台直接接受同一提炼候选也保留来源未知，不依赖流内编辑表单
+  ---
+  duration_ms: 4.479125
+  type: 'test'
+  ...
+# Subtest: 跨项目引用同时提供已登记项目名称与 ID，不采信关联胶囊自报名称
+ok 26 - 跨项目引用同时提供已登记项目名称与 ID，不采信关联胶囊自报名称
+  ---
+  duration_ms: 3.191792
+  type: 'test'
+  ...
+# Subtest: 记忆回答要求区分原文与建议，逐字核对比较式，不强迫读取跨项目文件
+ok 27 - 记忆回答要求区分原文与建议，逐字核对比较式，不强迫读取跨项目文件
+  ---
+  duration_ms: 0.222459
+  type: 'test'
+  ...
+# Subtest: 默认活跃集合不再把 r0 混入知识引用修订
+ok 28 - 默认活跃集合不再把 r0 混入知识引用修订
+  ---
+  duration_ms: 0.104916
+  type: 'test'
+  ...
+# Subtest: 保存新模型不会中断正在回答的旧模型，旧会话在回答结束后释放
+ok 29 - 保存新模型不会中断正在回答的旧模型，旧会话在回答结束后释放
+  ---
+  duration_ms: 4.490292
+  type: 'test'
+  ...
+# Subtest: 对话提示词包含项目边界、只读约束与路径引用格式
+ok 30 - 对话提示词包含项目边界、只读约束与路径引用格式
+  ---
+  duration_ms: 0.31025
+  type: 'test'
+  ...
+# Subtest: 路径引用核验：只认项目内真实存在的相对路径
+ok 31 - 路径引用核验：只认项目内真实存在的相对路径
+  ---
+  duration_ms: 2.593958
+  type: 'test'
+  ...
+# Subtest: 回答拼装：未找到的路径必须显式提醒
+ok 32 - 回答拼装：未找到的路径必须显式提醒
+  ---
+  duration_ms: 0.10775
+  type: 'test'
+  ...
+# Subtest: 代码成员表达式不冒充文件，也不能截取长扩展名或耗尽引用名额
+ok 33 - 代码成员表达式不冒充文件，也不能截取长扩展名或耗尽引用名额
+  ---
+  duration_ms: 4.123459
+  type: 'test'
+  ...
+# Subtest: 会话工厂只注册只读工具并做二次核对
+ok 34 - 会话工厂只注册只读工具并做二次核对
+  ---
+  duration_ms: 4.633417
+  type: 'test'
+  ...
+# Subtest: 工具面越权或无法枚举时直接中止并释放会话
+ok 35 - 工具面越权或无法枚举时直接中止并释放会话
+  ---
+  duration_ms: 2.218791
+  type: 'test'
+  ...
+# Subtest: 没有模型时不创建会话，返回明确提示
+ok 36 - 没有模型时不创建会话，返回明确提示
+  ---
+  duration_ms: 1.085541
+  type: 'test'
+  ...
+# Subtest: 提问读文件后返回结论，并只把存在的路径列为引用
+ok 37 - 提问读文件后返回结论，并只把存在的路径列为引用
+  ---
+  duration_ms: 2.039125
+  type: 'test'
+  ...
+# Subtest: 服务层再次核对工具面：注入的会话越权也会中止
+ok 38 - 服务层再次核对工具面：注入的会话越权也会中止
+  ---
+  duration_ms: 1.672334
+  type: 'test'
+  ...
+# Subtest: 上游错误与空回答都映射成受控分类
+ok 39 - 上游错误与空回答都映射成受控分类
+  ---
+  duration_ms: 2.004209
+  type: 'test'
+  ...
+# Subtest: 超时后中止并释放会话，不把挂起会话留在内存
+ok 40 - 超时后中止并释放会话，不把挂起会话留在内存
+  ---
+  duration_ms: 33.893584
+  type: 'test'
+  ...
+# Subtest: 没有项目或问题为空时给出可执行提示
+ok 41 - 没有项目或问题为空时给出可执行提示
+  ---
+  duration_ms: 1.324375
+  type: 'test'
+  ...
+# Subtest: 历史只作为续聊上下文进入提示词，不伪装成新问题
+ok 42 - 历史只作为续聊上下文进入提示词，不伪装成新问题
+  ---
+  duration_ms: 0.38925
+  type: 'test'
+  ...
+# Subtest: 不同会话各自持有进程内 Pi 会话，同一会话继续复用
+ok 43 - 不同会话各自持有进程内 Pi 会话，同一会话继续复用
+  ---
+  duration_ms: 2.432209
+  type: 'test'
+  ...
+# Subtest: 只有新建的 Pi 会话才注入落库历史，活会话不重复带上下文
+ok 44 - 只有新建的 Pi 会话才注入落库历史，活会话不重复带上下文
+  ---
+  duration_ms: 1.36675
+  type: 'test'
+  ...
+# Subtest: 技能索引：隐式集合详写，其余一律只能显式调用（不分来源）
+ok 45 - 技能索引：隐式集合详写，其余一律只能显式调用（不分来源）
+  ---
+  duration_ms: 0.276875
+  type: 'test'
+  ...
+# Subtest: 隐式集合可配置：只详写配置里的那几个
+ok 46 - 隐式集合可配置：只详写配置里的那几个
+  ---
+  duration_ms: 0.140708
+  type: 'test'
+  ...
+# Subtest: /skill:id 解析：命中注入正文，写错报错并列出可用 id
+ok 47 - /skill:id 解析：命中注入正文，写错报错并列出可用 id
+  ---
+  duration_ms: 1.111
+  type: 'test'
+  ...
+# Subtest: 只有 how 与 why 留在默认隐式集合里
+ok 48 - 只有 how 与 why 留在默认隐式集合里
+  ---
+  duration_ms: 0.05525
+  type: 'test'
+  ...
+# Subtest: skill 工具：按 id 读正文、去 front-matter、拒绝未知 id
+ok 49 - skill 工具：按 id 读正文、去 front-matter、拒绝未知 id
+  ---
+  duration_ms: 4.444583
+  type: 'test'
+  ...
+# Subtest: skill 工具不接受路径：只认索引里的 id
+ok 50 - skill 工具不接受路径：只认索引里的 id
+  ---
+  duration_ms: 0.18
+  type: 'test'
+  ...
+# Subtest: 停止信号到达时底层 prompt 同步正常结束，仍须返回取消而非成功
+ok 51 - 停止信号到达时底层 prompt 同步正常结束，仍须返回取消而非成功
+  ---
+  duration_ms: 2.315083
+  type: 'test'
+  ...
+# Subtest: 准备阶段已经停止的轮次不再创建模型会话或发出 prompt
+ok 52 - 准备阶段已经停止的轮次不再创建模型会话或发出 prompt
+  ---
+  duration_ms: 1.574875
+  type: 'test'
+  ...
+# Subtest: 停止时 SDK 尚未提交最终消息，也要保留本轮已流出的正文
+ok 53 - 停止时 SDK 尚未提交最终消息，也要保留本轮已流出的正文
+  ---
+  duration_ms: 1.804459
+  type: 'test'
+  ...
+# Subtest: forwardChatEvent 只转正文 / 思考 / 工具三类事件
+ok 54 - forwardChatEvent 只转正文 / 思考 / 工具三类事件
+  ---
+  duration_ms: 0.172458
+  type: 'test'
+  ...
+# Subtest: parseSkillCommand：允许带斜杠的技能 id（matt:分类/技能），问题不能为空
+ok 55 - parseSkillCommand：允许带斜杠的技能 id（matt:分类/技能），问题不能为空
+  ---
+  duration_ms: 0.068208
+  type: 'test'
+  ...
+# Subtest: askStream：turn-start → delta* → turn-done，done 的正文是权威全文
+ok 56 - askStream：turn-start → delta* → turn-done，done 的正文是权威全文
+  ---
+  duration_ms: 1.247459
+  type: 'test'
+  ...
+# Subtest: askStream：中止时保留已产出的部分，事件是 turn-aborted
+ok 57 - askStream：中止时保留已产出的部分，事件是 turn-aborted
+  ---
+  duration_ms: 1.07175
+  type: 'test'
+  ...
+# Subtest: steer：插进正在跑的那一轮，不中止；空闲会话如实拒绝
+ok 58 - steer：插进正在跑的那一轮，不中止；空闲会话如实拒绝
+  ---
+  duration_ms: 23.071125
+  type: 'test'
+  ...
+# Subtest: askStream：空闲超时是 turn-error，分类为 timeout
+ok 59 - askStream：空闲超时是 turn-error，分类为 timeout
+  ---
+  duration_ms: 33.964458
+  type: 'test'
+  ...
+# Subtest: 真实回答链路将记忆路径标成历史来源，不用主项目路径缺失推断来源不存在
+ok 60 - 真实回答链路将记忆路径标成历史来源，不用主项目路径缺失推断来源不存在
+  ---
+  duration_ms: 3.002
+  type: 'test'
+  ...
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# [personal-store] 知识表已补 decision_status 列（\#87），0 行保持为空。
+# (node:56848) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: 已提供的旧引用定位当前可编辑知识，保留引用修订与实际当前修订
+ok 61 - 已提供的旧引用定位当前可编辑知识，保留引用修订与实际当前修订
+  ---
+  duration_ms: 30.09425
+  type: 'test'
+  ...
+# Subtest: 伪造会话、项目、引用轮次、版本或摘要，在读知识正文前拒绝
+ok 62 - 伪造会话、项目、引用轮次、版本或摘要，在读知识正文前拒绝
+  ---
+  duration_ms: 7.747375
+  type: 'test'
+  ...
+# Subtest: 归档、缺少旧修订或原始修订摘要损坏时不打开其它条目
+ok 63 - 归档、缺少旧修订或原始修订摘要损坏时不打开其它条目
+  ---
+  duration_ms: 11.415458
+  type: 'test'
+  ...
+# Subtest: 未保存完整摘要的旧引用不冒充已核对的定位
+ok 64 - 未保存完整摘要的旧引用不冒充已核对的定位
+  ---
+  duration_ms: 3.708125
+  type: 'test'
+  ...
+# Subtest: 经验引用不能作为知识编辑目标
+ok 65 - 经验引用不能作为知识编辑目标
+  ---
+  duration_ms: 3.881625
+  type: 'test'
+  ...
+# Subtest: 多引用选择保留当轮身份，过滤经验且不把选择当作反馈或内容确认
+ok 66 - 多引用选择保留当轮身份，过滤经验且不把选择当作反馈或内容确认
+  ---
+  duration_ms: 0.330541
+  type: 'test'
+  ...
+# Subtest: 键值详情是可选披露，正文和完整版本仍保留在块模型中
+ok 67 - 键值详情是可选披露，正文和完整版本仍保留在块模型中
+  ---
+  duration_ms: 2.709875
+  type: 'test'
+  ...
+# Subtest: 回复形状：只有文字、只有块、两者都有都合法；非数组的块按没有块处理
+ok 68 - 回复形状：只有文字、只有块、两者都有都合法；非数组的块按没有块处理
+  ---
+  duration_ms: 2.025417
+  type: 'test'
+  ...
+# Subtest: 未知类型降级成纯文本：保留原类型与标题，块数不变
+ok 69 - 未知类型降级成纯文本：保留原类型与标题，块数不变
+  ---
+  duration_ms: 0.288666
+  type: 'test'
+  ...
+# Subtest: 不是对象、缺类型、类型大小写：都落到可读的降级文字
+ok 70 - 不是对象、缺类型、类型大小写：都落到可读的降级文字
+  ---
+  duration_ms: 0.283167
+  type: 'test'
+  ...
+# Subtest: 审核卡：kind 认 lesson / candidate / decision，行与动作都有上限且不吞空动作
+ok 71 - 审核卡：kind 认 lesson / candidate / decision，行与动作都有上限且不吞空动作
+  ---
+  duration_ms: 0.523792
+  type: 'test'
+  ...
+# Subtest: 缺字段的默认值：卡片没有分组、表格没有行、键值没有字段都不会报错
+ok 72 - 缺字段的默认值：卡片没有分组、表格没有行、键值没有字段都不会报错
+  ---
+  duration_ms: 1.095084
+  type: 'test'
+  ...
+# Subtest: 表格：短行补齐到头行长度，格子写成对象时取 text
+ok 73 - 表格：短行补齐到头行长度，格子写成对象时取 text
+  ---
+  duration_ms: 0.408917
+  type: 'test'
+  ...
+# Subtest: 指标卡：涨跌方向由 delta 决定，缺 delta 时不硬编一个 0
+ok 74 - 指标卡：涨跌方向由 delta 决定，缺 delta 时不硬编一个 0
+  ---
+  duration_ms: 0.364834
+  type: 'test'
+  ...
+# Subtest: 折线几何：点都能落到 viewBox 里，末值取最后一个点
+ok 75 - 折线几何：点都能落到 viewBox 里，末值取最后一个点
+  ---
+  duration_ms: 0.996458
+  type: 'test'
+  ...
+# Subtest: 折线退化：少于两个点、非数字混进来时只留有效点
+ok 76 - 折线退化：少于两个点、非数字混进来时只留有效点
+  ---
+  duration_ms: 1.086292
+  type: 'test'
+  ...
+# Subtest: 环形几何：百分比加起来是 100，偏移按顺序累加
+ok 77 - 环形几何：百分比加起来是 100，偏移按顺序累加
+  ---
+  duration_ms: 0.557375
+  type: 'test'
+  ...
+# Subtest: 提问块：选项最多四个，缺问题与缺文案都有默认值
+ok 78 - 提问块：选项最多四个，缺问题与缺文案都有默认值
+  ---
+  duration_ms: 0.256666
+  type: 'test'
+  ...
+# Subtest: 提问块的下一轮：选项、自由回答、跳过都有明确的用户话与脚本化回复
+ok 79 - 提问块的下一轮：选项、自由回答、跳过都有明确的用户话与脚本化回复
+  ---
+  duration_ms: 0.256709
+  type: 'test'
+  ...
+# Subtest: 回答过的提问块：answerBlock 记在消息上，重新归一化时按钮能认出来
+ok 80 - 回答过的提问块：answerBlock 记在消息上，重新归一化时按钮能认出来
+  ---
+  duration_ms: 1.233417
+  type: 'test'
+  ...
+# Subtest: 回复装配：只有文字、只有块、两者都有都追加；两样都没有不产生空气泡
+ok 81 - 回复装配：只有文字、只有块、两者都有都追加；两样都没有不产生空气泡
+  ---
+  duration_ms: 0.214
+  type: 'test'
+  ...
+# Subtest: 样本回复：十二种块各一条，顺序与清单一致，全部认得出来
+ok 82 - 样本回复：十二种块各一条，顺序与清单一致，全部认得出来
+  ---
+  duration_ms: 0.623958
+  type: 'test'
+  ...
+# Subtest: 块全览的入口只认 /blocks 一条命令
+ok 83 - 块全览的入口只认 /blocks 一条命令
+  ---
+  duration_ms: 1.042625
+  type: 'test'
+  ...
+1..83
+# tests 83
+# suites 0
+# pass 83
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 544.1175

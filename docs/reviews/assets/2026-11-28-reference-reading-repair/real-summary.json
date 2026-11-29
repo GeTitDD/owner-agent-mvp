@@ -1,0 +1,91 @@
+{
+  "actor": "agent",
+  "codeBase": "d723ea0",
+  "providerAttempts": 6,
+  "successfulAppAnswers": 6,
+  "provider": "owner-deepseek",
+  "model": "deepseek-flash",
+  "sourceDatabasesUnchanged": true,
+  "rawMaterialsPublished": false,
+  "memoryOnlyHarness": true,
+  "defaultToolEnvironmentEvaluated": false,
+  "cases": [
+    {
+      "round": "initial-repair",
+      "case": "unlinked",
+      "providedProjects": [
+        "P1"
+      ],
+      "durationMs": 8562,
+      "answerCharacters": 889,
+      "independentHumanVerdict": null
+    },
+    {
+      "round": "initial-repair",
+      "case": "linked",
+      "providedProjects": [
+        "P1",
+        "P2"
+      ],
+      "durationMs": 8957,
+      "answerCharacters": 1946,
+      "independentHumanVerdict": null
+    },
+    {
+      "round": "initial-repair",
+      "case": "changed-conditions",
+      "providedProjects": [
+        "P1",
+        "P2"
+      ],
+      "durationMs": 12223,
+      "answerCharacters": 1832,
+      "independentHumanVerdict": null
+    },
+    {
+      "round": "initial-repair",
+      "case": "removed",
+      "providedProjects": [
+        "P1"
+      ],
+      "durationMs": 7789,
+      "answerCharacters": 1204,
+      "independentHumanVerdict": null
+    },
+    {
+      "round": "final-prompt",
+      "case": "linked",
+      "providedProjects": [
+        "P1",
+        "P2"
+      ],
+      "durationMs": 8529,
+      "answerCharacters": 1158,
+      "independentHumanVerdict": null
+    },
+    {
+      "round": "final-prompt",
+      "case": "changed-conditions",
+      "providedProjects": [
+        "P1",
+        "P2"
+      ],
+      "durationMs": 12540,
+      "answerCharacters": 1231,
+      "independentHumanVerdict": null
+    }
+  ],
+  "finalRealReferenceNavigationChecks": 8,
+  "realNavigationSourceProject": "P2",
+  "extraNavigationProviderCalls": 0,
+  "humanVerdict": null,
+  "adoption": null,
+  "benefit": null,
+  "semanticGate": "not-passed",
+  "agentObservations": [
+    "final two responses identify source project name and have no source-path missing note",
+    "default collection r0 no longer described as knowledge revision in final two responses",
+    "responses remain longer than the requested approximate 400-character default",
+    "final changed-conditions response still asserts server pushes have no local request sequence; actual protocol was not inspected"
+  ]
+}

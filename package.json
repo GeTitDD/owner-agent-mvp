@@ -115,6 +115,7 @@
     "e2e:desktop:active-memory": "node scripts/e2e/desktop-active-memory.mjs",
     "e2e:desktop:memory-activation": "node scripts/e2e/desktop-active-memory.mjs --flow",
     "e2e:desktop:memory-context": "node scripts/e2e/desktop-memory-context.mjs",
+    "e2e:desktop:memory-references": "node scripts/e2e/desktop-memory-references.mjs",
     "e2e:desktop:knowledge-edit": "node scripts/e2e/desktop-knowledge-edit.mjs",
     "e2e:desktop:markdown-tables": "node scripts/e2e/desktop-markdown-tables.mjs",
     "e2e:desktop:legacy-source": "node scripts/e2e/desktop-reference-feedback.mjs --closed-loop --legacy-source"

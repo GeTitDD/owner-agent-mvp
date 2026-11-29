@@ -36,10 +36,10 @@ export function referenceFeedbackReceipt(result, { title = '' } = {}) {
 
 
 /** 多条知识时让人选择当轮具体引用；这里只定位工作台，不作内容确认或反馈决定。 */
-export function referenceKnowledgeSelectionReply({ views, titles = new Map() }) {
+export function referenceKnowledgeSelectionReply({ views, titles = new Map(), items = new Map() }) {
   return { text: '选择要在本机工作台核对的知识；打开不保存修改，旧会话引用保留。',
     blocks: views.filter(view => view.reference.kind === 'knowledge').map(view => ({ type: 'kv',
       title: titles.get(`knowledge:${view.reference.id}`) || view.reference.id,
-      rows: [['会话引用', `[knowledge:${view.reference.id}@${view.reference.revision}]`], ['说明', '将显示当前可编辑版本，并标明它与会话引用修订的关系。']],
+      rows: [['来源项目', items.get(`knowledge:${view.reference.id}`)?.projectName || items.get(`knowledge:${view.reference.id}`)?.projectId || '旧记录未保存来源项目名称'], ['引用版本', `r${view.reference.revision} · ${items.get(`knowledge:${view.reference.id}`)?.statusLabel || '状态以原引用为准'}`], ['说明', '将显示当前可编辑版本，并标明它与会话引用修订的关系。']],
       actions: [{ id: 'open-knowledge-workbench', label: '打开这条知识' }], feedbackIdentity: view.reference })) };
 }

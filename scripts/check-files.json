@@ -394,5 +394,6 @@
   "tests/source-evidence.test.mjs",
   "scripts/e2e/desktop-markdown-tables.mjs",
   "src/knowledge-loop/idea-source.mjs",
-  "tests/legacy-source-evidence.test.mjs"
+  "tests/legacy-source-evidence.test.mjs",
+  "scripts/e2e/desktop-memory-references.mjs"
 ]

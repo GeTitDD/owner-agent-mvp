@@ -602,3 +602,15 @@ test('askStream：空闲超时是 turn-error，分类为 timeout', async () => {
   assert.equal(failed?.category, 'timeout');
   assert.equal(failed?.retryable, true);
 });
+
+test('真实回答链路将记忆路径标成历史来源，不用主项目路径缺失推断来源不存在',async t=>{
+ const project=makeProject();t.after(()=>fs.rmSync(project.root,{recursive:true,force:true}));
+ const raw='来源 [knowledge:source@1] 记载 `tests/source-only.py`，尚未重新读取；另一个新猜测是 `docs/invented.md`。';
+ const {service}=fakeService(makeAdapter({answer:raw}));t.after(()=>service.disposeAll());
+ const memory={text:'来源项目：来源工程 [source-project]\n[knowledge:source@1] tests/source-only.py',items:[{id:'source',kind:'knowledge',ref:'knowledge:source@1',revision:1,projectId:'source-project',projectName:'来源工程',content:'只读证据记载 tests/source-only.py',evidenceRefs:[]}]};
+ const result=await service.ask({project,question:'核对经验来源',memory,model:'fixture/model'});
+ assert.equal(result.ok,true);assert.deepEqual(result.missingCitations,['docs/invented.md']);
+ assert.equal(result.memoryCitations[0].path,'tests/source-only.py');assert.equal(result.memoryCitations[0].sources[0].projectId,'source-project');
+ assert.equal(result.memoryCitations[0].verified,false);
+ assert.doesNotMatch(result.answer,/没有找到[^）]*source-only/u);
+});
