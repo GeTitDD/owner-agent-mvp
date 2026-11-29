@@ -149,15 +149,23 @@ export const startApp = async ({ userData, ownerDb, knowledgeDb, env = {}, showP
     panel,
     port,
     log,
-    stop: async () => {
+    stop: async ({ graceful = false } = {}) => {
+      const exited = child.exitCode !== null ? Promise.resolve(true)
+        : new Promise(resolve => child.once('exit', () => resolve(true)));
+      let gracefulExited = false;
+      if (graceful && child.exitCode === null) {
+        // Windows 的 child.kill 会强制结束进程；正常重启验收必须经过应用自己的退出与租约释放。
+        await Promise.race([panel.evaluate('window.companion.quit()').catch(() => {}), exited]);
+        gracefulExited = await Promise.race([exited, sleep(10000).then(() => false)]);
+      }
       try { panel.close(); } catch { /* ignore */ }
-      try { child.kill(); } catch { /* ignore */ }
-      await Promise.race([
-        new Promise((resolve) => child.once('exit', resolve)),
-        sleep(10000)
-      ]);
+      if (child.exitCode === null) {
+        try { child.kill(); } catch { /* ignore */ }
+        await Promise.race([exited, sleep(10000)]);
+      }
       // 10 秒还没退：补一刀，避免残留 Electron 进程占着 userData。
       if (child.exitCode === null) { try { child.kill('SIGKILL'); } catch { /* ignore */ } }
+      return { gracefulExited: gracefulExited && child.exitCode === 0, exitCode: child.exitCode };
     }
   };
 };

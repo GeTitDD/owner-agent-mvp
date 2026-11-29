@@ -215,9 +215,15 @@ try {
     } finally { watchDb.exec('DROP TRIGGER IF EXISTS reject_pause'); watchDb.close(); }
   }
   check('渲染控制台无异常', consoleErrors(p).length === 0);
-  await app.stop(); app = await startApp(options); p = app.panel;
+  const restartAt=new Date().toISOString();
+  const stopped=await app.stop({graceful:true});
+  check('正常重启确实走应用退出而非强杀',stopped.gracefulExited);
+  const restartDb=new DatabaseSync(path.join(root,'watch/watch.sqlite'));
+  try{check('正常退出保留授权并释放本进程采集租约',restartDb.prepare("SELECT enabled,lease FROM watch_project_observations WHERE project_id='alpha'").get().enabled===1&&restartDb.prepare("SELECT lease FROM watch_project_observations WHERE project_id='alpha'").get().lease==='');}finally{restartDb.close();}
+  app = await startApp(options); p = app.panel;
   await p.send('Emulation.setFocusEmulationEnabled', { enabled: true });
-  check('重启保留授权和成功简报，未授权项目仍关闭', await state('alpha', 'ready') && await state('beta', 'off'));
+  check('重启保留授权和成功简报，未授权项目仍关闭',await waitFor(p,`(async()=>{const r=await window.companion.observation.status();const a=r.projects.find(x=>x.projectId==='alpha'),b=r.projects.find(x=>x.projectId==='beta');return a?.enabled&&a.snapshot?.commits.length>0&&!b?.enabled&&document.querySelector('${area('alpha')}').textContent.includes('最近提交原文');})()`)&&await state('beta','off'));
+  check('重启后产生新的启动采集，而非只展示旧快照',await waitFor(p,`(async()=>{const r=await window.companion.observation.status();return r.projects.find(x=>x.projectId==='alpha').history.some(h=>h.trigger==='startup'&&h.outcome==='success'&&h.at>${JSON.stringify(restartAt)});})()`));
   check('重启与观察没有改变全局草稿', await waitFor(p, "document.querySelector('#input').value==='全局未发送草稿，不能因自动采集丢失'"));
   await shot('10-restart');
   check('项目目录没有应用新增文件，Git 状态保持干净', ['alpha', 'beta', 'gamma'].every((id) => git(id, ['status', '--porcelain']) === ''));
