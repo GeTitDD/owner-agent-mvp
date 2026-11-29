@@ -2859,7 +2859,10 @@ const openKnowledgeWorkbench = async (target = null) => {
   }
   // 定位失败不等于页面加载失败；保留已加载窗口及其草稿，重试不能触发刷新。
   const result = target ? await window.webContents.executeJavaScript(`window.openReferencedKnowledge(${JSON.stringify(target)})`) : { opened: true };
-  if (!e2eOffscreen) { window.show(); window.focus(); }
+  if (e2eOffscreen) {
+    // 验收子窗口也需实际渲染；保持透明且不接收系统鼠标，不抢用户焦点。
+    window.setOpacity(0); window.setIgnoreMouseEvents(true); window.showInactive();
+  } else { window.show(); window.focus(); }
   return result;
 };
 
