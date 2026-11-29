@@ -63,24 +63,26 @@ const evaluate = (code) => p.evaluate(code);
 const area = (id) => `[data-observation-project="${id}"]`;
 const state = (id, expected) => waitFor(p, `document.querySelector('${area(id)}')?.dataset.state===${JSON.stringify(expected)}`, 20000);
 const click = async (selector) => {
-  // Windows 切回全局时，输入框可能先于定位屏就绪；不能把隐藏元素的零矩形当作点击坐标。
-  let point;
-  const ready = await waitFor(p, `(async()=>{
-    const selector=${JSON.stringify(selector)},e=document.querySelector(selector);
-    if(!e||e.disabled||!e.getClientRects().length||getComputedStyle(e).visibility==='hidden')return false;
-    e.scrollIntoView({block:'center'});
-    await new Promise(resolve=>requestAnimationFrame(resolve));
-    const current=document.querySelector(selector);if(current!==e||current.disabled)return false;
-    const r=current.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
-    return r.width>0&&r.height>0&&document.elementFromPoint(x,y)?.closest(selector)===current;
-  })()`, 20000);
-  assert.ok(ready, '按钮已可见且可命中：'+selector);
-  point = await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
   const refreshDuringPress = selector === `${area('gamma')} [data-observe-action="enable"]`;
   if(refreshDuringPress)await evaluate(`(()=>{
     window.__observationPressedTarget=null;
     document.addEventListener('pointerdown',event=>{window.__observationPressedTarget=event.target.closest(${JSON.stringify(selector)});window.__observationPointerDown={tag:event.target.tagName,html:event.target.outerHTML.slice(0,800),x:event.clientX,y:event.clientY,trusted:event.isTrusted};},{once:true,capture:true});
   })()`);
+  // 检查命中与读取坐标必须在同一次求值中完成，不能在两次往返之间使用重画后的视口外坐标。
+  let point; const deadline=Date.now()+20000;
+  while(!point&&Date.now()<deadline){
+    point=await evaluate(`(async()=>{
+      const selector=${JSON.stringify(selector)},e=document.querySelector(selector);
+      if(!e||e.disabled||!e.getClientRects().length||getComputedStyle(e).visibility==='hidden')return null;
+      e.scrollIntoView({block:'center'});await new Promise(resolve=>requestAnimationFrame(resolve));
+      if(document.querySelector(selector)!==e||e.disabled)return null;
+      const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;
+      if(r.width<=0||r.height<=0||x<0||y<0||x>=innerWidth||y>=innerHeight||document.elementFromPoint(x,y)?.closest(selector)!==e)return null;
+      window.__observationRequestedPoint={x,y,width:innerWidth,height:innerHeight};return{x,y};
+    })()`);
+    if(!point)await sleep(50);
+  }
+  assert.ok(point,'按钮可见、命中与坐标在同一帧核对：'+selector);
   await p.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 });
   if(refreshDuringPress){
     check('真实 pointerdown 命中待开启项目按钮',await evaluate('!!window.__observationPressedTarget'));
@@ -221,7 +223,7 @@ try {
   check('项目目录没有应用新增文件，Git 状态保持干净', ['alpha', 'beta', 'gamma'].every((id) => git(id, ['status', '--porcelain']) === ''));
   passed = true;
 } catch (error) {
-  if (p) { fs.writeFileSync(path.join(shots, 'failure-state.json'),JSON.stringify(await evaluate("(async()=>({observations:await window.companion.observation.status(),focus:document.activeElement?.outerHTML,pointerDown:window.__observationPointerDown,viewport:{width:innerWidth,height:innerHeight}}))()").catch(()=>null),null,2)); await capture(p, path.join(shots, 'failure.png')).catch(() => {}); console.error((await evaluate('document.body.innerText').catch(() => '')).slice(-4000)); }
+  if (p) { fs.writeFileSync(path.join(shots, 'failure-state.json'),JSON.stringify(await evaluate("(async()=>({observations:await window.companion.observation.status(),focus:document.activeElement?.outerHTML,pointerDown:window.__observationPointerDown,requestedPoint:window.__observationRequestedPoint,viewport:{width:innerWidth,height:innerHeight}}))()").catch(()=>null),null,2)); await capture(p, path.join(shots, 'failure.png')).catch(() => {}); console.error((await evaluate('document.body.innerText').catch(() => '')).slice(-4000)); }
   throw error;
 } finally {
   if (app) { fs.writeFileSync(path.join(shots, 'electron.log'), app.log.join('')); await app.stop(); }
