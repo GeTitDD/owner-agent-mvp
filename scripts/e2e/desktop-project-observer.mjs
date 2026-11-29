@@ -138,8 +138,11 @@ try {
   await click(`${area('gamma')} [data-observe-action="retry"]`);
   check('修复后重试，空仓库显示独立空态', await state('gamma', 'ready') && await evaluate(`document.querySelector('${area('gamma')}').textContent.includes('Git 中尚无提交')`));
   await shot('05-empty-recovered', 'gamma');
-  fs.writeFileSync(delay, 'delay');
-  await click(`${area('alpha')} [data-observe-action="retry"]`); await refreshStatus();
+  // 自动检查可能先消费延迟夹具，等待真实查询开始，避免与已禁用的手动重试竞赛。
+  fs.rmSync(delayProof, { force: true }); fs.writeFileSync(delay, 'delay');
+  for (let attempt = 0; attempt < 400 && !fs.existsSync(delayProof); attempt++) await sleep(50);
+  check('暂停前已核实真实延迟查询开始', fs.existsSync(delayProof));
+  await refreshStatus();
   check('在途采集有运行状态', await state('alpha', 'running'));
   await shot('06-running');
   // 在途检查不能挡住暂停；按钮需要在异步请求期间继续可用。
