@@ -1,4 +1,4 @@
-// 真实 Electron / Git / IPC / SQLite 旅程；仅调度时间压缩，延迟夹具不替代 Git 结果。
+// 真实 Electron / Git / IPC / SQLite 旅程；压缩调度并在按下时触发一次刷新，延迟夹具不替代 Git 结果。
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -76,8 +76,16 @@ const click = async (selector) => {
   })()`, 20000);
   assert.ok(ready, '按钮已可见且可命中：'+selector);
   point = await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});const r=e.getBoundingClientRect();return {x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+  const refreshDuringPress = selector === `${area('gamma')} [data-observe-action="enable"]`;
+  if(refreshDuringPress)await evaluate(`window.__observationPressedTarget=document.querySelector(${JSON.stringify(selector)})`);
   await p.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 });
+  if(refreshDuringPress){
+    // 强制进入后台刷新共用的重画路径，确定性覆盖 pointerdown / pointerup 之间的竞态。
+    await evaluate("document.querySelector('#locateRefresh').click()");
+    check('刷新不移除正在按下的观察按钮',await evaluate('window.__observationPressedTarget.isConnected'));
+  }
   await p.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 });
+  if(refreshDuringPress)await evaluate('delete window.__observationPressedTarget');
 };
 const shot = async (name, id = 'alpha') => {
   await evaluate(`document.querySelector('${area(id)}')?.scrollIntoView({block:'center'})`);
@@ -184,6 +192,8 @@ try {
     check('唤醒后立即补查并产生新成功结果', await waitFor(p, `(async()=>{const r=await window.companion.observation.status();const p=r.projects.find(p=>p.projectId==='alpha');return p.state==='ready'&&p.lastSuccessAt>${JSON.stringify(beforeSuspend.at)}&&p.history.some(h=>h.trigger==='resume'&&h.outcome==='success');})()`, 20000));
     await refreshStatus(); await shot('15-resumed');
     const watchDb = new DatabaseSync(path.join(root, 'watch/watch.sqlite'));
+    // 后台进程可能正提交取消审计；读取断言等待写锁释放，不把默认零等待误判为产品失败。
+    watchDb.exec('PRAGMA busy_timeout=5000');
     try {
       watchDb.exec(`CREATE TRIGGER reject_pause BEFORE UPDATE OF enabled ON watch_project_observations WHEN NEW.enabled=0
         BEGIN SELECT RAISE(ABORT,'fixture persistence failure'); END`);

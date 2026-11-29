@@ -33,3 +33,13 @@
 本记录固化初始远端失败与本地修复证据；Windows 仍须在新提交上重新执行，通过后才可在合并结果中宣告。独立人工语义、真实采用收益、跨日与长期门槛保持不变。
 
 本地最终[全量 1721 项](assets/2026-11-29-windows-merge/full-tests.txt)：1716 通过、5 跳过、0 失败；[语法检查](assets/2026-11-29-windows-merge/syntax.txt) 397 文件通过。远端复验仍以新头的 GitHub 检查为准。
+
+## 第二轮远端与实际手势竞态
+
+`86d9cbb` 的远端运行 `46252171863` 中，Linux、Windows 全量及演示、插件和真实沙箱均通过；Windows 桌面仍在观察开启请求上失败。[第二轮快照](assets/2026-11-29-windows-merge/second-ci-summary.json)证明宿主端 gamma 从未开启。可见性与命中等待只改善了验收助手，未解决按钮按下之后被重画移除的实际问题。
+
+在本机鼠标按下后、松开前强制进入定位刷新共用重画路径，确定性得到[节点已断开负例](assets/2026-11-29-windows-merge/pressed-refresh-red.txt)。修复在定位屏的指针/键盘手势期间保留 DOM，缓存最新重画意图，在 click 派发完成后的任务中更新；指针取消和窗口失焦也结束等待。不重复派发用户动作，不更改观察授权或 Git 采集语义。
+
+正式观察验收保留这个刷新竞态注入，继续使用真实鼠标释放触发动作，并核对宿主授权与坏仓库错误。本地完整旅程 [57 项通过](assets/2026-11-29-windows-merge/pressed-refresh-result.json)，[宿主收到请求后的错误/重试状态](assets/2026-11-29-windows-merge/gesture-request-reached-host.png)及[深色窄窗口](assets/2026-11-29-windows-merge/gesture-narrow-dark.png)保留；已实际打开检查深色窄窗口。读取隔离 watch 数据库的夹具连接配置 5 秒 busy timeout，避免背景进程提交审计时默认零等待造成的读取争用；触发器与授权落盘断言不变。
+
+本地修复后再次[全量 1721 项](assets/2026-11-29-windows-merge/full-tests-gesture.txt)：1716 通过、5 跳过、0 失败；语法 397 文件通过；卡片壳 60、项目切换 54 项通过。正式 Windows 桌面旅程仍须在后续提交上重新运行，不提前宣布通过。

@@ -378,8 +378,32 @@
       return item;
     };
 
+    // 按下到点击完成之间保留定位屏节点，避免异步刷新移除目标而吞掉用户动作。
+    let locateGesture = false, locateRenderPending = false, locateReleaseTimer = null;
+    const beginLocateGesture = event => {
+      if (!event.target.closest?.('button,summary,a,input')) return;
+      if (locateReleaseTimer) clearTimeout(locateReleaseTimer);
+      locateReleaseTimer = null; locateGesture = true;
+    };
+    const endLocateGesture = () => {
+      if (!locateGesture) return;
+      if (locateReleaseTimer) clearTimeout(locateReleaseTimer);
+      // click 在 pointerup / keyup 之后派发；下一任务再重画，不能在松开事件里先移除按钮。
+      locateReleaseTimer = setTimeout(() => {
+        locateReleaseTimer = null; locateGesture = false;
+        if (locateRenderPending) { locateRenderPending = false; renderLocate(); }
+      }, 0);
+    };
+    locateList.addEventListener('pointerdown', beginLocateGesture, true);
+    document.addEventListener('pointerup', endLocateGesture, true);
+    document.addEventListener('pointercancel', endLocateGesture, true);
+    locateList.addEventListener('keydown', event => { if (!event.isComposing && ['Enter',' '].includes(event.key)) beginLocateGesture(event); }, true);
+    document.addEventListener('keyup', event => { if (['Enter',' '].includes(event.key)) endLocateGesture(); }, true);
+    window.addEventListener('blur', endLocateGesture);
+
     const observationTime = (at) => at ? new Date(at).toLocaleString('zh-CN', { hour12: false }) : '尚未成功采集';
     const renderObservation = () => {
+      if (locateGesture) { locateRenderPending = true; return; }
       if (!observationApi || !observationData) return;
       const states = { off: '自动观察未开启', paused: '已暂停观察', waiting: '等待首次采集', running: '正在只读采集…',
         ready: '自动观察中', error: '本次采集失败', unavailable: '观察位置不可用', stale: '资料已过期，等待更新',
@@ -508,6 +532,7 @@
      * 数据由主进程算好（src/memory/locate-screen.mjs），这里不自己拼计数、不排序。
      */
     const renderLocate = () => {
+      if (locateGesture) { locateRenderPending = true; return; }
       const global = !viewProjectId;
       locateView.hidden = !global;
       if (!global) return;
