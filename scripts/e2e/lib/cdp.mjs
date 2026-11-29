@@ -70,6 +70,8 @@ export const connectCdp = async (url) => {
     }
     return result.result.value;
   };
+  // 验收窗口透明且不抢系统焦点，仍需保持页面活跃以产生截图帧；知识子窗口同样适用。
+  await send('Emulation.setFocusEmulationEnabled', { enabled: true });
   return { send, evaluate, events, close: () => socket.close() };
 };
 
@@ -114,10 +116,10 @@ export const waitFor = async (panel, expression, timeoutMs = 30000) => {
  * @param {string} options.ownerDb 临时 owner 库
  * @param {string} options.knowledgeDb 临时知识库
  * @param {Record<string,string>} [options.env] 额外环境变量（如 OWNER_TRIAGE_TIMEOUT_MS）
- * @param {boolean} [options.showPanel] 启动后是否调用 companion.showPanel()
+ * @param {boolean} [options.showPanel] 启动后是否调用 companion.showPanel()（默认显示透明验收窗口）
  * @param {string} [options.page] 要连的页面文件，默认 shell.html（#111 之后唯一渲染器）
  */
-export const startApp = async ({ userData, ownerDb, knowledgeDb, env = {}, showPanel = false, page = 'shell.html', entry = path.join(repoRoot, 'desktop', 'main.cjs'), executable = '' }) => {
+export const startApp = async ({ userData, ownerDb, knowledgeDb, env = {}, showPanel = true, page = 'shell.html', entry = path.join(repoRoot, 'desktop', 'main.cjs'), executable = '' }) => {
   const port = await freePort();
   const child = spawn(executable || electronPath, [
     ...(executable ? [] : [entry]),
