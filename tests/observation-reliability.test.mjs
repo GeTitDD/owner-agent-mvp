@@ -61,6 +61,55 @@ test('真实 Git status 不执行仓库配置的 clean 过滤器', async (t) => 
   assert.equal((await readProjectObservation(project)).dirty, true);
 });
 
+test('配置在安全检查后变化也不能执行新的过滤器', async (t) => {
+  const { root, owner } = fixture(t), project = owner.getProject('alpha');
+  const git = (args) => execFileSync('git', ['-C', project.root, ...args], { encoding: 'utf8' });
+  git(['init', '--quiet']);
+  fs.writeFileSync(path.join(project.root, '.gitattributes'), '*.txt filter=late\n');
+  fs.writeFileSync(path.join(project.root, 'tracked.txt'), 'before\n');
+  git(['add', '.']); git(['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--quiet', '-m', 'baseline']);
+  const marker = path.join(root, 'late-executed'), program = path.join(root, 'late.cjs');
+  fs.writeFileSync(program, `require('node:fs').writeFileSync(${JSON.stringify(marker)},'executed');process.stdin.pipe(process.stdout);`);
+  fs.writeFileSync(path.join(project.root, 'tracked.txt'), 'after!\n');
+  const quote = process.platform === 'win32' ? (text) => JSON.stringify(text.replaceAll('\\', '/')) : shellQuote;
+  for (const run of [runReadOnlyGit, runReadOnlyGitSync]) {
+    try { git(['config', '--remove-section', 'filter.late']); } catch { /* 首轮尚无过滤器。 */ }
+    let limited = false;
+    await run({ root: project.root, args: ['status', '--porcelain=v1'], onPolicy: policy => {
+      limited = policy.workingTreeLimited;
+      git(['config', 'filter.late.clean', `${quote(process.execPath)} ${quote(program)}`]);
+    } });
+    assert.equal(fs.existsSync(marker), false, '来源配置变化不能越过只读边界');
+    assert.equal(limited, true, '已使用命名过滤器的属性保持未知，不依赖可变配置的读取时机');
+  }
+});
+
+test('私有状态视图保留暂存、忽略与工作副本语义且不写来源索引', async (t) => {
+  const { root, owner } = fixture(t), project = owner.getProject('alpha');
+  const git = (args, cwd = project.root) => execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf8' });
+  git(['init', '--quiet']);
+  fs.writeFileSync(path.join(project.root, 'tracked.txt'), 'before\n');
+  fs.writeFileSync(path.join(project.root, '.gitignore'), 'ignored.txt\n');
+  git(['add', '.']); git(['-c', 'user.name=Fixture', '-c', 'user.email=fixture@example.invalid', 'commit', '--quiet', '-m', 'baseline']);
+  const linked = path.join(root, 'linked'); git(['worktree', 'add', '--quiet', '-b', 'linked', linked]);
+  for (const cwd of [project.root, linked]) {
+    fs.writeFileSync(path.join(cwd, 'tracked.txt'), 'after!\n');
+    fs.writeFileSync(path.join(cwd, 'staged.txt'), 'staged\n'); git(['add', 'staged.txt'], cwd);
+    fs.writeFileSync(path.join(cwd, 'ignored.txt'), 'ignored\n');
+    fs.writeFileSync(path.join(cwd, 'untracked.txt'), 'new\n');
+    const args = ['status', '--porcelain=v1', '--untracked-files=all', '--ignore-submodules=all'];
+    const expected = git(['--no-optional-locks', ...args], cwd);
+    const index = git(['rev-parse', '--path-format=absolute', '--git-path', 'index'], cwd).trim();
+    const before = fs.readFileSync(index);
+    assert.match(expected, /A  staged.txt/u); assert.match(expected, / M tracked.txt/u);
+    assert.match(expected, /\?\? untracked.txt/u); assert.doesNotMatch(expected, /ignored.txt/u);
+    for (const run of [runReadOnlyGit, runReadOnlyGitSync]) {
+      assert.equal(await run({ root: cwd, args }), expected);
+      assert.deepEqual(fs.readFileSync(index), before);
+    }
+  }
+});
+
 test('带签名头的真实提交也不触发仓库指定的签名验证程序', { skip: process.platform === 'win32' }, async (t) => {
   const { root, owner } = fixture(t), project = owner.getProject('alpha');
   const git = (args, options = {}) => execFileSync('git', ['-C', project.root, ...args], { encoding: 'utf8', ...options });
