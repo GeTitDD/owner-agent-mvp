@@ -24,7 +24,7 @@ export function localLinkTargets(markdown) {
 export function checkRepository({root, files}) {
   const errors = [];
   const exists = file => fs.existsSync(path.join(root, file));
-  for (const file of ['README.md','README.zh-CN.md','CONTRIBUTING.md','SECURITY.md','CODE_OF_CONDUCT.md','LICENSE','NOTICE','docs/README.md','docs/THIRD_PARTY_NOTICES.md','resources/licenses/Cindy-APACHE-2.0.txt']) {
+  for (const file of ['README.md','README.en.md','CONTRIBUTING.md','SECURITY.md','CODE_OF_CONDUCT.md','LICENSE','NOTICE','docs/README.md','docs/THIRD_PARTY_NOTICES.md','resources/licenses/Cindy-APACHE-2.0.txt']) {
     if (!exists(file)) errors.push(`缺少必要文件：${file}`);
   }
   for (const file of files) if (isPrivatePath(file)) errors.push(`不应公开跟踪：${file}`);

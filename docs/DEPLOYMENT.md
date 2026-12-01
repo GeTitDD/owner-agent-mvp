@@ -5,8 +5,8 @@
 需要 Node.js ≥ 22.13、npm 和 Git。推荐 Node.js 22（`.nvmrc`）；Electron 安装会下载平台运行时，首次安装需要网络。
 
 ```sh
-git clone https://github.com/GeTitDD/owner-agent-mvp.git
-cd owner-agent-mvp
+git clone https://github.com/GeTitDD/owner_Pi.git
+cd owner_Pi
 npm ci
 npm start
 ```
