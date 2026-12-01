@@ -26,6 +26,14 @@ flowchart TD
 - `src/write-gate.mjs` 按目的地判定写入：自有、项目、外发及删除有不同确认要求。模型推理请求与分享、导出、同步分开描述，见 [安全策略](../SECURITY.md)。
 - 数据按项目和作用域隔离；同步不自动裁决冲突；失效来源和并行旧表单不能静默覆盖新决定。
 
+## 对话轮次 Module
+
+`src/chat-turns.mjs` 提供 `send / cancel / steer / rewind` Interface，集中解析会话范围、读取本轮记忆、过滤失效历史、管理准备期停止与流式合并，并记录完成引用。主进程只保留窗口来源核对与事件传输；模型通过已有 Pi Adapter 接入，测试在同一 Seam 替换为本机模型或确定性回复。
+
+界面通过 `ChatSessionStore` 保存问题和展示文本，再将已保存问题的 `sourceSeq` 交给轮次 Module；重试沿用该身份，不重复保存问题。两个 SQLite 库仍各自持有事实与审计，不声称一次跨库原子提交。轮次关闭后忽略迟到事件，已完成回答不会因引用回执失败被改为模型失败。
+
+记忆桌面 Adapter 通过 `MemoryVersions.inspect / prepareRollback / rollback` 核对固定修订与回退；项目归属、摘要和预览身份由该 Module 内部检查。整理列表与运行/候选读取通过 `DreamingStore` 的项目作用域 Interface，桌面不再自行查询记忆表补足权限条件。
+
 ## 记忆链路
 
 `src/knowledge-loop/` 处理提炼与复用，`src/knowledge/` 处理审阅、引用、修订及 Dreaming。来源节选、人工确认与验证状态分别保存。回答绑定引用版本，后续更正不改写旧回答。

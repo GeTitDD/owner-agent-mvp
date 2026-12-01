@@ -1,6 +1,6 @@
 // 整理运行与拟议转换属于审计，不通过接受候选立即写入或启用知识。
 import { randomUUID } from 'node:crypto';
-import { canonical, sha256 } from '../utils.mjs';
+import { canonical, sha256, requireId } from '../utils.mjs';
 import { rejectObviousSecrets } from '../evolution.mjs';
 import { assertDreamingSources, parseDreamingResult } from './dreaming-contract.mjs';
 
@@ -100,6 +100,29 @@ export class DreamingStore {
       this.#event(id, 'queued', { inputHash: material.inputHash, model, maxCalls: 1 });
       return this.getRun(id);
     });
+  }
+  #projectPrefix(projectId){requireId(projectId,'project id');return`${projectId}:`;}
+  runForProject({projectId,id}={}){
+    const prefix=this.#projectPrefix(projectId);
+    check(this.db.prepare(`SELECT id FROM knowledge_dreaming_runs WHERE id=? AND substr(json_extract(request_json,'$.contextKey'),1,?)=?`).get(String(id??''),prefix.length,prefix),'整理运行不属于当前项目或不存在');
+    return this.getRun(id);
+  }
+  candidateForProject({projectId,id}={}){
+    const prefix=this.#projectPrefix(projectId);
+    check(this.db.prepare(`SELECT c.candidate_id FROM knowledge_dreaming_run_candidates c JOIN knowledge_dreaming_runs r ON r.id=c.run_id
+      WHERE c.candidate_id=? AND substr(json_extract(r.request_json,'$.contextKey'),1,?)=? LIMIT 1`).get(String(id??''),prefix.length,prefix),'整理候选不属于当前项目或不存在');
+    return this.candidate(id);
+  }
+  projectOverview({projectId,includeDecided=false}={}){
+    const prefix=this.#projectPrefix(projectId);
+    const runIds=this.db.prepare(`SELECT id FROM knowledge_dreaming_runs WHERE substr(json_extract(request_json,'$.contextKey'),1,?)=? ORDER BY created_at DESC,id DESC LIMIT 3`).all(prefix.length,prefix);
+    const condition=`EXISTS(SELECT 1 FROM knowledge_dreaming_run_candidates links JOIN knowledge_dreaming_runs runs ON runs.id=links.run_id
+      WHERE links.candidate_id=c.id AND substr(json_extract(runs.request_json,'$.contextKey'),1,?)=?)
+      ${includeDecided?'':`AND NOT EXISTS(SELECT 1 FROM knowledge_dreaming_decisions d WHERE d.candidate_id=c.id AND d.revision=(SELECT MAX(h.revision) FROM knowledge_dreaming_decisions h WHERE h.candidate_id=c.id)
+        AND json_extract(d.payload_json,'$.decision') IN ('accepted','rejected'))`}`;
+    const total=this.db.prepare(`SELECT COUNT(*) n FROM knowledge_dreaming_candidates c WHERE ${condition}`).get(prefix.length,prefix).n;
+    const ids=this.db.prepare(`SELECT c.id FROM knowledge_dreaming_candidates c WHERE ${condition} ORDER BY c.created_at DESC,c.id LIMIT ?`).all(prefix.length,prefix,includeDecided?20:5);
+    return{total,runs:runIds.map(row=>this.getRun(row.id)),candidates:ids.map(row=>this.candidate(row.id))};
   }
   getRun(id) {
     const row = this.db.prepare('SELECT * FROM knowledge_dreaming_runs WHERE id=?').get(id);

@@ -57,7 +57,7 @@ test('回退预览给出固定原文；旧版本身份及跨项目读取都不�
 });
 test('完整版本审计可分页，只读打开历史不会切换当前版本',async t=>{
  const f=setup(t);await f.activate(activationForm(await f.preview()));
- for(let i=0;i<12;i++){const head=f.service.versions.head('a');f.service.versions.rollback({projectId:'a',expectedVersionId:head.versionId,expectedHeadRevision:head.revision,reason:`合成审计 ${i}`});}
+ for(let i=0;i<12;i++){const head=f.service.versions.head('a');f.service.versions.rollback({projectId:'a',expectedVersionId:head.versionId,expectedHeadRevision:head.revision,expectedHash:f.service.versions.prepareRollback({projectId:'a',expectedVersionId:head.versionId,expectedHeadRevision:head.revision}).expectedHash,reason:`合成审计 ${i}`});}
  const head=f.service.versions.head('a'),first=await f.call('memory-history'),second=await f.call('memory-history',{offset:10});assert.match(first.reply.text,/共 13 次/u);assert.match(second.reply.text,/本页 3 次/u);
  await f.call('memory-version',{versionId:f.service.versions.history('a').at(-1).versionId});assert.equal(f.service.versions.head('a').versionId,head.versionId);
 });

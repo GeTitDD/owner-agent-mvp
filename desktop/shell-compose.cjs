@@ -1837,8 +1837,11 @@
       setStreamingUi(true);
       let result;
       try {
-        // 先把请求发出去，再处理「准备阶段点过停止」——顺序反了会找不到这一轮。
+        // 准备期停止作为本轮输入提交，调用方不再依赖两次跨进程消息的到达顺序。
+        const startCancelled=pendingAbort;
+        pendingAbort=false;
         const request = bridge.ask({
+          startCancelled,
           turnId,
           sessionId: context.id,
           projectId: context.projectId,
@@ -1846,10 +1849,6 @@
           linkedProjects: context.linkedProjects ?? [],
           question: String(questionForModel ?? '')
         });
-        if (pendingAbort) {
-          pendingAbort = false;
-          activeTurn.stop();
-        }
         result = await request;
         // 停止：保留已产出的部分，标「已停止」，不伪装成完整回答。
         if (result?.status === 'aborted') {

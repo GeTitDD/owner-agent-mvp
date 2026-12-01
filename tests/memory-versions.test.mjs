@@ -35,8 +35,10 @@ function setup(t,{onDisk=false,kind='duplicate',refKind='knowledge',accepted=tru
  const exists=new Set(['a','b']),versions=new MemoryVersions({personalStore:f.personal,dreamingStore:dreaming,clock:now,projectExists:id=>exists.has(id),resolveEvidence});
  const prepare=()=>versions.prepare({projectId:'a',candidateId:card.id});
  const activate=(plan=prepare(),extra={})=>versions.activate({projectId:'a',candidateId:card.id,expectedHash:plan.previewHash,attestation:reviewed,...extra});
- const rollback=(head=versions.head('a'),extra={})=>versions.rollback({projectId:'a',expectedVersionId:head.versionId,expectedHeadRevision:head.revision,reason:'恢复启用前的具体修订',...extra});
- return{...f,anchor,evidenceRef,card,dreaming,versions,prepare,activate,rollback,exists};
+ const rollbackProofs=new Map();
+ const rollbackProof=(head)=>{if(!rollbackProofs.has(head.versionId))rollbackProofs.set(head.versionId,versions.prepareRollback({projectId:'a',expectedVersionId:head.versionId,expectedHeadRevision:head.revision}).expectedHash);return rollbackProofs.get(head.versionId);};
+ const rollback=(head=versions.head('a'),extra={})=>versions.rollback({projectId:'a',expectedVersionId:head.versionId,expectedHeadRevision:head.revision,expectedHash:rollbackProof(head),reason:'恢复启用前的具体修订',...extra});
+ return{...f,anchor,evidenceRef,card,dreaming,versions,prepare,activate,rollback,rollbackProof,exists};
 }
 test('启用前检查只读，不创建派生知识、版本或当前指针',t=>{
  const f=setup(t),plan=f.prepare();assert.equal(plan.ready,true);assert.equal(plan.payload.verificationStatus,'unverified');
@@ -110,7 +112,7 @@ test('另一连接先启用，旧的不同人工决定不能覆盖；回退同�
  const f=setup(t,{onDisk:true}),peer=new PersonalKnowledgeStore(f.filename);f.cleanups.push(()=>peer.close());
  const other=new MemoryVersions({personalStore:peer,projectExists:id=>f.exists.has(id)}),old=f.prepare();f.activate(old);
  assert.throws(()=>other.activate({projectId:'a',candidateId:f.card.id,expectedHash:old.previewHash,attestation:{...reviewed,reason:'另一窗口不同的人工决定'}}),/检查已变化/u);
- const head=f.versions.head('a');f.rollback(head);assert.throws(()=>other.rollback({projectId:'a',expectedVersionId:head.versionId,expectedHeadRevision:head.revision,reason:'旧窗口回退'}),/另一处改变/u);
+ const head=f.versions.head('a');f.rollback(head);assert.throws(()=>other.rollback({projectId:'a',expectedVersionId:head.versionId,expectedHeadRevision:head.revision,expectedHash:f.rollbackProof(head),reason:'旧窗口回退'}),/另一处改变/u);
  assert.equal(f.versions.head('a').revision,2);
 });
 test('版本或事件写入失败，原生新知识、派生登记和指针一并回滚，可原样重试',t=>{
@@ -172,7 +174,7 @@ function raceWorker(t,filename,request){
 }
 for(const operation of ['activate','rollback'])test(`双独立进程竞争 ${operation} 只能发布一个新指针`,{timeout:20000},async t=>{
  const f=setup(t,{onDisk:true}),plan=f.prepare();if(operation==='rollback')f.activate(plan);
- const head=f.versions.head('a'),request=operation==='activate'?{projectId:'a',candidateId:f.card.id,expectedHash:plan.previewHash,attestation:reviewed}:{projectId:'a',expectedVersionId:head.versionId,expectedHeadRevision:head.revision,reason:'竞争回退'};
+ const head=f.versions.head('a'),request=operation==='activate'?{projectId:'a',candidateId:f.card.id,expectedHash:plan.previewHash,attestation:reviewed}:{projectId:'a',expectedVersionId:head.versionId,expectedHeadRevision:head.revision,expectedHash:f.rollbackProof(head),reason:'竞争回退'};
  const a=raceWorker(t,f.filename,{operation,...request,actor:'window-a'}),b=raceWorker(t,f.filename,{operation,...request,actor:'window-b'});
  const [ra,rb]=await Promise.all([a.ready,b.ready]);assert.notEqual(ra.pid,rb.pid);a.child.send('start');b.child.send('start');
  const results=await Promise.all([a.done,b.done]);await Promise.all([a.closed,b.closed]);
@@ -261,7 +263,7 @@ test('同一模型会话在启用和回退后重建，稳定版本续用，历�
  await ask();assert.equal(sessions.length,3);
 });
 test('宿主精确解析真实灵感版本及片段，原文变更、伪造片段和跨项目读取均拒绝',t=>{
- const f=setup(t,{onDisk:true}),owner=attachOwner(f),idea=owner.addIdeaItem({projectId:'a',title:'原文核对',rawText:'读取失败先核对幂等性，这是人工记录不是独立实验。'});
+ let resolver;const f=setup(t,{onDisk:true,resolveEvidence:(...args)=>resolver(...args)}),owner=attachOwner(f),idea=owner.addIdeaItem({projectId:'a',title:'原文核对',rawText:'读取失败先核对幂等性，这是人工记录不是独立实验。'});
  const material=readIdeaExtractionSource({ownerStore:owner,projectId:'a',ideaId:idea.id}),resolve=createMemoryEvidenceResolver({ownerStore:owner}),ctx={source:{projectId:'a'},projectIds:['a']};
  const proof=resolve(material.evidence[0].ref,ctx);assert.equal(proof.kind,'idea');assert.equal(proof.independentExecution,false);
  assert.throws(()=>resolve(material.evidence[0].ref,{source:{projectId:'b'},projectIds:['b']}),/另一项目/u);
@@ -286,18 +288,18 @@ test('真实终态审计解析无分页限制；生成任务和假运行不能�
 });
 
 test('宿主真实原文解析直接参与启用预检，原文修改后旧许可失效',t=>{
- const f=setup(t,{onDisk:true}),owner=attachOwner(f),idea=owner.addIdeaItem({projectId:'a',title:'整理来源',rawText:'人工资料：读取先核对幂等性，写入必须另外确认。'});
+ let resolver;const f=setup(t,{onDisk:true,resolveEvidence:(...args)=>resolver(...args)}),owner=attachOwner(f),idea=owner.addIdeaItem({projectId:'a',title:'整理来源',rawText:'人工资料：读取先核对幂等性，写入必须另外确认。'});
  const source=readIdeaExtractionSource({ownerStore:owner,projectId:'a',ideaId:idea.id}),refs=source.evidence.map(row=>row.ref);
  for(const id of [f.first.id,f.second.id]){const row=f.personal.get(id);f.personal.update(id,{...row,evidenceRefs:refs},{expectedRevision:row.revision});}
  const material=f.snapshot(),run=f.dreaming.enqueue({material,model:'fixture-local/check',contextKey:'a:host-proof'}),claim=f.dreaming.claim(run.id);f.dreaming.beginPrompt(run.id,claim.token);
  const done=f.dreaming.complete(run.id,claim.token,dreamingReply(material,{evidenceRefs:refs}));let card=f.dreaming.candidate(done.candidateIds[0]);card=f.dreaming.decide({id:card.id,decision:'accepted',expectedHash:card.expectedHash,expectedRevision:0});
- f.versions.resolveEvidence=createMemoryEvidenceResolver({ownerStore:owner});const plan=f.versions.prepare({projectId:'a',candidateId:card.id});assert.equal(plan.ready,true);assert.ok(plan.proofs.every(row=>row.kind==='idea'&&!row.independentExecution));
+ resolver=createMemoryEvidenceResolver({ownerStore:owner});const plan=f.versions.prepare({projectId:'a',candidateId:card.id});assert.equal(plan.ready,true);assert.ok(plan.proofs.every(row=>row.kind==='idea'&&!row.independentExecution));
  owner.updateIdeaItem(idea.id,{rawText:'修改后的人工资料'});
  assert.throws(()=>f.versions.activate({projectId:'a',candidateId:card.id,expectedHash:plan.previewHash,attestation:reviewed}),/检查已变化/u);assert.equal(f.versions.head('a').revision,0);
 });
 test('跨项目指南通过宿主审计重核对，不把知识上自带的执行标签当成实际运行',t=>{
- const f=setup(t,{onDisk:true,kind:'cross_project_guide',refKind:'execution'}),owner=attachOwner(f),baseSha='a'.repeat(40);
- f.versions.resolveEvidence=createMemoryEvidenceResolver({ownerStore:owner});assert.equal(f.prepare().ready,false);
+ let resolver;const f=setup(t,{onDisk:true,kind:'cross_project_guide',refKind:'execution',resolveEvidence:(...args)=>resolver(...args)}),owner=attachOwner(f),baseSha='a'.repeat(40);
+ resolver=createMemoryEvidenceResolver({ownerStore:owner});assert.equal(f.prepare().ready,false);
  for(const id of ['a','b']){
   const task=owner.createTask({projectId:id,title:'合成运行审计，不代表真实质量验收'});
   insertJob(owner,{id:`job-${id}`,projectId:id,taskId:task.id,title:'隔离夹具',baseSha});insertWorkspace(owner,{id:`ws-${id}`,projectId:id,jobId:`job-${id}`,baseSha,root:f.root});
@@ -324,4 +326,24 @@ test('启用创建正文后进程硬退出，重开 SQLite 保留旧活跃版本
  const reopened=new PersonalKnowledgeStore(f.filename);f.cleanups.push(()=>reopened.close());const versions=new MemoryVersions({personalStore:reopened,projectExists:id=>['a','b'].includes(id)});
  assert.equal(versions.head('a').revision,0);assert.equal(reopened.list().length,4);assert.equal(versions.history('a').length,0);
  assert.equal(reopened.db.prepare('SELECT COUNT(*) n FROM knowledge_memory_generated').get().n,0);assert.equal(f.activate(plan).headRevision,1);
+});
+
+test('读取 Interface 在查询正文前拒绝其它项目版本，不让桌面补写 SQL 防护',t=>{
+ const f=setup(t);f.activate();const head=f.versions.head('a'),original=f.personal.db.prepare.bind(f.personal.db);let contentReads=0;
+ f.personal.db.prepare=sql=>{if(/SELECT \* FROM knowledge_memory_versions/u.test(sql))contentReads++;return original(sql);};
+ assert.throws(()=>f.versions.inspect({projectId:'b',versionId:head.versionId}),/未读取正文/u);assert.equal(contentReads,0);
+ assert.equal(f.versions.inspect({projectId:'a',versionId:head.versionId}).records.length,1);
+});
+test('固定修订读取失败返回明确警告，不用最新知识代替也不保留部分原文',t=>{
+ const f=setup(t);f.activate();const derived=f.versions.inspect({projectId:'a'}).records[0];
+ f.personal.update(derived.id,{...derived,content:'工作台新版，不能替代固定修订'},{expectedRevision:derived.revision});
+ assert.notEqual(f.versions.inspect({projectId:'a'}).records[0].content,'工作台新版，不能替代固定修订');
+ f.personal.db.prepare('UPDATE personal_revisions SET payload_hash=? WHERE unit_id=? AND revision=?').run('bad',derived.id,derived.revision);
+ const view=f.versions.inspect({projectId:'a'});assert.match(view.warning,/摘要不匹配/u);assert.deepEqual(view.records,[]);
+});
+test('回退 Module 自身校验预览身份，缺失或伪造摘要不能绕过桌面表单',t=>{
+ const f=setup(t);f.activate();const head=f.versions.head('a');
+ for(const expectedHash of [undefined,'f'.repeat(64)])assert.throws(()=>f.versions.rollback({projectId:'a',expectedVersionId:head.versionId,expectedHeadRevision:head.revision,expectedHash,reason:'不得跳过预览'}),/预览身份无效/u);
+ assert.equal(f.versions.head('a').revision,1);const plan=f.versions.prepareRollback({projectId:'a',expectedVersionId:head.versionId,expectedHeadRevision:head.revision});
+ assert.ok(plan.records.some(row=>row.id===f.first.id));assert.equal(f.versions.rollback({projectId:'a',expectedVersionId:head.versionId,expectedHeadRevision:head.revision,expectedHash:plan.expectedHash,reason:'已核对固定原文'}).operation,'rollback');
 });

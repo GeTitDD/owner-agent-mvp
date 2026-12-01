@@ -131,6 +131,9 @@ let threadExternalSources = null;
 // 对话的模型后端（只读 Pi 会话）：按需创建，换模型时释放，退出时释放。
 let chatModule = null;
 let chatService = null;
+let chatTurnsModule = null;
+let chatTurnsStarting = null;
+let chatTurns = null;
 // 模型目录：读 Pi 的 provider/model 清单，给配置箱做「已装模型」下拉。
 let modelCatalogModule = null;
 // #89：项目库视图与快照存储。视图复用 src/project-library.mjs，快照落 owner 库的同一连接。
@@ -3327,6 +3330,32 @@ const getChatService = async () => {
   return chatService;
 };
 
+// 验收只替代模型 Adapter；范围、记忆、取消和引用回执与生产共用同一轮次 Module。
+const fakeChatBackend = {
+  async askStream({question,onEvent}) {
+    const answer=`（假回答）收到：${question.slice(0,40)}`;
+    onEvent({type:'turn-start',model:'fake',startedAt:Date.now()});
+    for(const text of [answer.slice(0,6),answer.slice(6)])if(text)onEvent({type:'delta',text});
+    onEvent({type:'turn-done',text:answer,citations:[],missingCitations:[],durationMs:1});
+    return{status:'ok',ok:true,answer,citations:[],missingCitations:[]};
+  },
+  async steer(){return{steered:false,reason:'no-active-turn'};},
+  async rewindLast(){return{rewound:false,reason:'no-session'};}
+};
+const getChatTurns = async () => {
+  if(quitting)throw Error('应用正在退出，本轮未发送');
+  if(chatTurns)return chatTurns;
+  if(!chatTurnsStarting)chatTurnsStarting=(async()=>{
+    chatTurnsModule??=await importEsm('../src/chat-turns.mjs');
+    if(quitting)throw Error('应用正在退出，本轮未发送');
+    chatTurns=new chatTurnsModule.ChatTurns({ownerStore:store,personalStore,chats:requireChatSessions(),
+      getBackend:()=>process.env.OWNER_AGENT_CHAT_FAKE==='1'?fakeChatBackend:getChatService(),
+      getModel:()=>config.model||'',globalRoot:path.join(app.getPath('userData'),'global-chat')});
+    return chatTurns;
+  })().catch(error=>{chatTurnsStarting=null;throw error;});
+  return chatTurnsStarting;
+};
+
 /** 按 id 找已登记项目；找不到返回 null。主进程与渲染进程各留一份（不强行共用浏览器模块）。 */
 const findProjectById = (projects, projectId) => {
   const id = String(projectId ?? '').trim();
@@ -3510,183 +3539,23 @@ const registerIpc = () => {
     return { ...catalog, current: config.model || '', diagram: config.diagramModel || '' };
   });
 
-  // 对话：只读 Pi 会话。会话消息由壳自己落库（见 companion:card-session-append），
-  // 这里只回答，不重复写一遍——否则同一条提问会在流里出现两次。
-  //
-  // 全局会话不是「没有项目所以不能问」，而是**它自己的一条 Pi 会话**：
-  // cwd 用 <userData>/global-chat 这个自有工作目录，读不到任何项目文件，
-  // 但能回答通用问题、也能用 prompt 里带进来的关联项目/会话线索。写能力本来就不给。
-  const GLOBAL_CHAT_ID = 'global';
-  const globalChatRoot = () => path.join(app.getPath('userData'), 'global-chat');
-
-  // 进行中的轮次：turnId → AbortController。停止时按 id 找，不猜「当前那一轮」。
-  const chatTurns = new Map();
-
+  // Electron Adapter 只核对调用来源和转送事件；执行顺序由对话轮次 Module 统一负责。
   ipcMain.handle('companion:chat-ask', async (event, input) => {
     if (!fromCompanion(event)) throw new Error('Unauthorized');
-    const question = String(input?.question ?? '');
-    const turnId = String(input?.turnId ?? '');
-    const sender = event.sender;
-    const send = (payload) => {
-      if (!turnId || sender.isDestroyed?.()) return;
-      sender.send('companion:chat-event', { turnId, ...payload });
-    };
-
-    // 验收注入：假流也走同一套事件，界面与失败分支都能在 e2e 里被测到。
-    if (process.env.OWNER_AGENT_CHAT_FAKE === '1') {
-      const answer = `（假回答）收到：${question.slice(0, 40)}`;
-      send({ type: 'turn-start', model: 'fake', startedAt: Date.now() });
-      for (const chunk of [answer.slice(0, 6), answer.slice(6)]) {
-        if (chunk) send({ type: 'delta', text: chunk });
-      }
-      send({ type: 'turn-done', text: answer, citations: [], missingCitations: [], durationMs: 1 });
-      return {
-        status: 'ok',
-        ok: true,
-        answer,
-        citations: [],
-        missingCitations: []
-      };
-    }
-
-    let service = null;
-    const projectId = String(input?.projectId ?? '').trim();
-    const project = projectId
-      ? (store?.listProjects() ?? []).find((item) => item.id === projectId) ?? null
-      : null;
-    let target = project
-      ? { id: project.id, root: project.root ?? '', domain: project.domain ?? '' }
-      : null;
-    if (!target && !projectId) {
-      const root = globalChatRoot();
-      try { fs.mkdirSync(root, { recursive: true }); } catch { /* 建不出来就交给 service 报错 */ }
-      target = { id: GLOBAL_CHAT_ID, root, domain: '' };
-    }
-
-    const controller = new AbortController();
-    const model = config.model || '';
-    const sessionId = String(input?.sessionId ?? '').trim();
-    if (turnId) {
-      chatTurns.set(turnId, { controller, service, project: target, model, sessionId, send });
-    }
-
-    // 增量在 main 侧合并：50ms 或累计 80 字发一次，避免 token 级 IPC 洪泛。
-    let pending = '';
-    let flushTimer = null;
-    const flush = () => {
-      if (flushTimer) { clearTimeout(flushTimer); flushTimer = null; }
-      if (!pending) return;
-      send({ type: 'delta', text: pending });
-      pending = '';
-    };
-    const onEvent = (payload) => {
-      if (payload?.type === 'delta') {
-        pending += String(payload.text ?? '');
-        if (pending.length >= 80) flush();
-        else if (!flushTimer) flushTimer = setTimeout(flush, 50);
-        return;
-      }
-      flush();
-      send(payload);
-    };
-
-    try {
-      // 先登记可取消的轮次，再等待模型服务初始化；准备阶段点停止也必须能找到这一轮。
-      service = await getChatService();
-      const active = chatTurns.get(turnId);
-      if (active?.controller === controller) active.service = service;
-      const { recallQueryOf } = await importEsm('../src/knowledge/recall-query.mjs');
-      let memory;
-      try{memory=await recallFor({projectId,query:recallQueryOf(question),linkedProjects:input?.linkedProjects});}
-      catch(error){return{ok:false,status:'error',category:'memory-unavailable',projectId,
-        answer:`本轮活跃记忆无法读取：${String(error?.message||'固定来源不可用').slice(0,600)}。尚未向模型发送本轮问题。请从 /整理记忆 核对当前版本或回退，处理后可重试原问题。`};}
-      const { recordCompletedChatReferences, chatReferenceTurnIsCurrent } = await importEsm('../src/knowledge/chat-references.mjs');
-      const history = sessionId ? requireChatSessions().historyForPrompt(sessionId, { beforeSeq: Number(input?.sourceSeq),
-        isReferenceCurrent: referencedTurn => chatReferenceTurnIsCurrent({ personalStore, memory, turnId: referencedTurn, sessionId, projectId }) }) : [];
-      const result = await service.askStream({
-        memory,
-        project: target,
-        question,
-        model,
-        sessionId,
-        history,
-        signal: controller.signal,
-        onEvent
-      });
-      const referenceTracking = recordCompletedChatReferences({ personalStore, memory,
-        result: controller.signal.aborted ? { ok:false, status:'aborted' } : result, turnId, sessionId, projectId });
-      if (result.memory) result.memory.referenceTracking = referenceTracking;
-      return result;
-    } finally {
-      flush();
-      if (turnId) chatTurns.delete(turnId);
-    }
+    const turns=await getChatTurns(),sender=event.sender;
+    return turns.send(input,payload=>{if(!sender.isDestroyed?.())sender.send('companion:chat-event',payload);});
   });
-
-  // 停止：只中止指定的那一轮；找不到就如实返回 false，不误伤别的会话。
   ipcMain.handle('companion:chat-abort', async (event, input) => {
     if (!fromCompanion(event)) throw new Error('Unauthorized');
-    const turnId = String(input?.turnId ?? '');
-    const entry = chatTurns.get(turnId);
-    if (!entry) return { aborted: false };
-    entry.controller.abort();
-    return { aborted: true };
+    return (await getChatTurns()).cancel(input?.turnId);
   });
-
-  // 引导（steer）：把一句话插进正在跑的那一轮，不中止它。
-  // 会话找不到、或这一轮已经结束，都如实返回 steered:false，让界面提示而不是假装成功。
   ipcMain.handle('companion:chat-steer', async (event, input) => {
     if (!fromCompanion(event)) throw new Error('Unauthorized');
-    const turnId = String(input?.turnId ?? '');
-    const entry = chatTurns.get(turnId);
-    const text = String(input?.text ?? '').trim();
-    if (!entry?.service || !text) return { steered: false, reason: !text ? 'empty' : entry ? 'starting' : 'no-active-turn' };
-    // 引导会被插进当前回答：先把已经流出来的旧文字清掉，避免两段答案粘在一起。
-    entry.send?.({ type: 'turn-reset' });
-    return entry.service.steer({
-      project: entry.project,
-      question: text,
-      model: entry.model,
-      sessionId: entry.sessionId
-    });
+    return (await getChatTurns()).steer(input?.turnId,input?.text);
   });
-
-  // 撤回上一轮：Pi 会话树导航 + 本机会话表删掉这一问一答。
-  // Pi 侧失败（会话已经丢弃 / 重启过）不阻塞本地撤回：至少把界面上的这一轮拿掉。
   ipcMain.handle('companion:chat-rewind', async (event, input) => {
     if (!fromCompanion(event)) throw new Error('Unauthorized');
-    const sessionId = String(input?.sessionId ?? '').trim();
-    const projectId = String(input?.projectId ?? '').trim();
-    const project = projectId
-      ? (store?.listProjects() ?? []).find((item) => item.id === projectId) ?? null
-      : null;
-    let target = project
-      ? { id: project.id, root: project.root ?? '', domain: project.domain ?? '' }
-      : null;
-    if (!target && !projectId) {
-      const root = globalChatRoot();
-      try { fs.mkdirSync(root, { recursive: true }); } catch { /* 建不出来就交给 service */ }
-      target = { id: GLOBAL_CHAT_ID, root, domain: '' };
-    }
-    let fromPi = { rewound: false, reason: '' };
-    try {
-      const service = await getChatService();
-      fromPi = await service.rewindLast({ project: target, sessionId, model: config.model || '' });
-    } catch {
-      fromPi = { rewound: false, reason: 'error' };
-    }
-    let local = null;
-    try {
-      local = requireChatSessions().removeLastTurn({ sessionId });
-    } catch {
-      local = null;
-    }
-    return {
-      rewound: Boolean(fromPi?.rewound || local),
-      text: String(local?.text ?? fromPi?.text ?? ''),
-      pi: Boolean(fromPi?.rewound),
-      reason: String(fromPi?.reason ?? '')
-    };
+    return (await getChatTurns()).rewind(input);
   });
 
   // 回答提问块：只写那一条消息的 answers（哪一块被答成了什么）。
@@ -5830,6 +5699,7 @@ app.on('before-quit', (event) => {
     return;
   }
   quitting = true;
+  chatTurns?.dispose();
   try { dreamingDesktop?.dispose(); } catch { /* 继续关闭；未提交结果不进入当前知识。 */ }
   if (observationSuspendHandler) powerMonitor.removeListener('suspend', observationSuspendHandler);
   if (observationResumeHandler) powerMonitor.removeListener('resume', observationResumeHandler);

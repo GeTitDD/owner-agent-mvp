@@ -46,19 +46,8 @@ export class DreamingDesktop {
     for (const id of ids) { requireId(id, 'project id'); check(this.owner.getProject(id), '所选项目已不存在，请重新选择'); }
     return ids;
   }
-  #run(id, context) {
-    const prefix = `${context.projectId}:`;
-    const row = this.personal.db.prepare(`SELECT id FROM knowledge_dreaming_runs WHERE id=?
-      AND substr(json_extract(request_json,'$.contextKey'),1,?)=?`).get(String(id ?? ''), prefix.length, prefix);
-    check(row, '整理运行不属于当前项目或不存在'); return this.store.getRun(row.id);
-  }
-  #candidate(id, context) {
-    const prefix = `${context.projectId}:`;
-    const row = this.personal.db.prepare(`SELECT c.candidate_id FROM knowledge_dreaming_run_candidates c
-      JOIN knowledge_dreaming_runs r ON r.id=c.run_id WHERE c.candidate_id=?
-      AND substr(json_extract(r.request_json,'$.contextKey'),1,?)=? LIMIT 1`).get(String(id ?? ''), prefix.length, prefix);
-    check(row, '整理候选不属于当前项目或不存在'); return this.store.candidate(row.candidate_id);
-  }
+  #run(id,context){return this.store.runForProject({projectId:context.projectId,id});}
+  #candidate(id,context){return this.store.candidateForProject({projectId:context.projectId,id});}
   #names(ids) { return ids.map(id => { const name=this.owner.getProject(id)?.name; return name && name!==id ? `${name} [${id}]` : id; }).join('、'); }
   #runView(run, context) {
     const state = `${states[run.status]}${['failed','interrupted'].includes(run.status)&&run.reason ? `：${run.reason}` : ''}`;
@@ -115,20 +104,13 @@ export class DreamingDesktop {
     }] };
   }
   #overview(context, includeDecided = false) {
-    const prefix = `${context.projectId}:`;
-    const runIds = this.personal.db.prepare(`SELECT id FROM knowledge_dreaming_runs WHERE substr(json_extract(request_json,'$.contextKey'),1,?)=? ORDER BY created_at DESC,id DESC LIMIT 3`).all(prefix.length, prefix);
-    const condition = `EXISTS(SELECT 1 FROM knowledge_dreaming_run_candidates links JOIN knowledge_dreaming_runs runs ON runs.id=links.run_id
-      WHERE links.candidate_id=c.id AND substr(json_extract(runs.request_json,'$.contextKey'),1,?)=?)
-      ${includeDecided ? '' : `AND NOT EXISTS(SELECT 1 FROM knowledge_dreaming_decisions d WHERE d.candidate_id=c.id AND d.revision=(SELECT MAX(h.revision) FROM knowledge_dreaming_decisions h WHERE h.candidate_id=c.id)
-        AND json_extract(d.payload_json,'$.decision') IN ('accepted','rejected'))`}`;
-    const total = this.personal.db.prepare(`SELECT COUNT(*) n FROM knowledge_dreaming_candidates c WHERE ${condition}`).get(prefix.length, prefix).n;
-    const ids = this.personal.db.prepare(`SELECT c.id FROM knowledge_dreaming_candidates c WHERE ${condition} ORDER BY c.created_at DESC,c.id LIMIT ?`).all(prefix.length, prefix, includeDecided ? 20 : 5);
+    const {runs,candidates,total}=this.store.projectOverview({projectId:context.projectId,includeDecided});
     return { text: includeDecided ? '本机整理决定历史；接受与启用分别记录，请核对当前活跃版本。' : '整理只产生待人工比较的建议。默认最多显示五条，不需要每日清空；历史决定可随时核对。', blocks: [
-      { type: 'kv', title: '整理记忆', projectId: context.projectId, rows: [['项目', this.#names([context.projectId])], ['建议', `${total} 条${includeDecided ? '（含已处理）' : '待比较'}；本次显示 ${ids.length} 条`]],
+      { type: 'kv', title: '整理记忆', projectId: context.projectId, rows: [['项目', this.#names([context.projectId])], ['建议', `${total} 条${includeDecided ? '（含已处理）' : '待比较'}；本次显示 ${candidates.length} 条`]],
         actions: [{ id: 'dreaming-setup', label: '选择材料开始整理' }, { id: 'dreaming-history', label: includeDecided ? '查看待比较建议' : '查看决定历史' }], dreaming: { includeDecided } },
       this.memory.entry(context),
-      ...runIds.map(row => this.#runView(this.store.getRun(row.id), context).block),
-      ...ids.map(row => { const card = this.store.candidate(row.id); return { type: 'kv', title: card.draft.title, projectId: context.projectId,
+      ...runs.map(run => this.#runView(run, context).block),
+      ...candidates.map(card => { return { type: 'kv', title: card.draft.title, projectId: context.projectId,
         dreaming: { candidateId: card.id }, rows: [['类型', kinds[card.draft.kind]], ['决定', decisions[card.decision]], ['建议', card.draft.reason]],
         actions: [{ id: 'dreaming-compare', label: '比较原文 / 核对决定' },...(card.decision==='accepted'?[{id:'dreaming-memory-preview',label:'启用前检查'}]:[])] }; })
     ] };

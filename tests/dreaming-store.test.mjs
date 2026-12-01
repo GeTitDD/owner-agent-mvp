@@ -190,3 +190,15 @@ test('实际子进程领取后退出，重开连接确认进程已退出才记�
   assert.equal(recovered.getRun(run.id).status, 'interrupted'); assert.equal(recovered.getRun(run.id).promptCount, 0);
   assert.deepEqual(recovered.queuedRunIds(), []);
 });
+
+test('作用域 Interface 统一限制运行、候选和列表，拒绝前不读取跨项目内容',t=>{
+ const f=setup(t),run=f.finish({contextKey:'a:scoped-session'}),candidateId=run.candidateIds[0];
+ assert.equal(f.dreams.runForProject({projectId:'a',id:run.id}).id,run.id);
+ assert.equal(f.dreams.candidateForProject({projectId:'a',id:candidateId}).id,candidateId);
+ assert.throws(()=>f.dreams.runForProject({projectId:'b',id:run.id}),/不属于当前项目/u);
+ assert.throws(()=>f.dreams.candidateForProject({projectId:'b',id:candidateId}),/不属于当前项目/u);
+ assert.equal(f.dreams.projectOverview({projectId:'b',includeDecided:true}).total,0);
+ assert.equal(f.dreams.projectOverview({projectId:'a'}).candidates.length,1);
+ save(f.dreams,f.dreams.candidate(candidateId));
+ assert.equal(f.dreams.projectOverview({projectId:'a'}).total,0);assert.equal(f.dreams.projectOverview({projectId:'a',includeDecided:true}).total,1);
+});

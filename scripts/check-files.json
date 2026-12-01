@@ -377,5 +377,8 @@
   "scripts/e2e/desktop-memory-references.mjs",
   "scripts/check-repository.mjs",
   "tests/repository-hygiene.test.mjs",
-  "tests/mascot-distribution.test.mjs"
+  "tests/mascot-distribution.test.mjs",
+  "src/chat-turns.mjs",
+  "tests/chat-turns.test.mjs",
+  "scripts/e2e/desktop-chat-turns.mjs"
 ]

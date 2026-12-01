@@ -94,7 +94,8 @@
     "e2e:desktop:markdown-tables": "node scripts/e2e/desktop-markdown-tables.mjs",
     "e2e:desktop:legacy-source": "node scripts/e2e/desktop-reference-feedback.mjs --closed-loop --legacy-source",
     "start": "electron desktop/main.cjs",
-    "check:repo": "node scripts/check-repository.mjs"
+    "check:repo": "node scripts/check-repository.mjs",
+    "e2e:desktop:chat-turns": "node scripts/e2e/desktop-chat-turns.mjs"
   },
   "main": "desktop/main.cjs",
   "build": {
