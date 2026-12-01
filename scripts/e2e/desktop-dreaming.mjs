@@ -25,7 +25,7 @@ model.setResponder(async({body,event,isClosed})=>{
  event({},'stop');
 });
 const options={executable:process.env.OWNER_AGENT_PACKAGED_EXECUTABLE||'',userData,ownerDb,knowledgeDb,env:{OWNER_AGENT_CHAT_FAKE:'0',OWNER_AGENT_PI_HOME:piHome,OWNER_AGENT_WATCH_DIR:path.join(root,'watch')}};
-let app,p,passed=false;const checks=[],screenshots=[];const check=(name,value)=>{assert.ok(value,name);checks.push(name);console.log('OK '+name);};const ev=code=>p.evaluate(code);
+let app,p,passed=false,cancellationProbe=null;const checks=[],screenshots=[];const check=(name,value)=>{assert.ok(value,name);checks.push(name);console.log('OK '+name);};const ev=code=>p.evaluate(code);
 const click=async(selector,last=false)=>{const probe=`(()=>{const all=[...document.querySelectorAll(${JSON.stringify(selector)})],e=${last?'all.at(-1)':'all[0]'};if(!e||e.disabled||!e.getClientRects().length)return null;e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect(),x=r.x+r.width/2,y=r.y+r.height/2;return{x,y,ready:e.contains(document.elementFromPoint(x,y))};})()`;if(!await waitFor(p,`${probe}?.ready`,7000))throw Error('控件不可点击 '+selector);const point=await ev(probe);for(const type of ['mousePressed','mouseReleased'])await p.send('Input.dispatchMouseEvent',{type,x:point.x,y:point.y,button:'left',clickCount:1});};
 const field=name=>`[data-experience-field="${name}"]`;const fill=async(selector,value)=>{await click(selector,true);await ev(`(()=>{const e=[...document.querySelectorAll(${JSON.stringify(selector)})].at(-1);e.focus();e.select();})()`);await p.send('Input.insertText',{text:value});};
 const command=async text=>{await fill('#input',text);await click('#send');check('本机命令完成',await waitFor(p,"!document.querySelector('#input').disabled&&document.querySelector('#send').textContent==='发送'"));};
@@ -86,8 +86,17 @@ try{
  await p.send('Emulation.setDeviceMetricsOverride',{width:880,height:1280,deviceScaleFactor:1,mobile:false});
  extraGate=new Promise(resolve=>{releaseExtra=resolve;});await openSetup();await preview();await click('[data-review-action=dreaming-confirm]',true);
  check('第二批在途可见且没有自动重复调用',await waitFor(p,"[...document.querySelectorAll('[data-dreaming-live]')].some(node=>node.textContent.includes('后台整理中'))",20000)&&model.requests.length===4);
- const cancelledId=runFromLatest().id;await fill('#input','停止后台时仍应保留的草稿');await click('[data-receipt-action=dreaming-status]',true);await click('[data-receipt-action=dreaming-cancel-run]',true);
- check('实际界面停止在途 SDK 且保留输入',await waitFor(p,"document.querySelector('#messages .msg:last-child').innerText.includes('已停止')")&&dreams.getRun(cancelledId).status==='cancelled'&&await ev("document.querySelector('#input').value==='停止后台时仍应保留的草稿'"));
+ const cancelledId=runFromLatest().id;
+ check('停止目标确为已发送的本批运行',dreams.getRun(cancelledId).status==='running'&&dreams.getRun(cancelledId).promptCount===1);
+ await fill('#input','停止后台时仍应保留的草稿');
+ // 模拟状态回执稍晚返回，不能让旧运行的停止按钮代替本批目标。
+ await ev(`(()=>{const receipt=window.OwnerShellDreaming.receipt;window.OwnerShellDreaming.receipt=async input=>{const result=await receipt(input);if(input.action==='dreaming-status'&&input.card.dreaming?.runId===${JSON.stringify(cancelledId)})await new Promise(resolve=>setTimeout(resolve,600));return result;};})()`);
+ await click(`[data-dreaming-run-id="${cancelledId}"] [data-receipt-action=dreaming-status]`,true);
+ cancellationProbe={expectedRunId:cancelledId,before:await ev(`({draft:document.querySelector('#input').value,buttons:[...document.querySelectorAll('[data-receipt-action=dreaming-cancel-run]')].map(e=>e.outerHTML)})`)};
+ await click(`[data-dreaming-run-id="${cancelledId}"] [data-receipt-action=dreaming-cancel-run]`,true);
+ cancellationProbe.after={draft:await ev("document.querySelector('#input').value"),runs:personal.db.prepare('SELECT id,status,created_at FROM knowledge_dreaming_runs ORDER BY created_at DESC,id DESC').all()};
+ fs.writeFileSync(path.join(shots,'cancellation-state.json'),JSON.stringify(cancellationProbe,null,2));
+ check('实际界面停止在途 SDK 且保留输入',await waitFor(p,`[...document.querySelectorAll('[data-dreaming-run-id="${cancelledId}"] [data-dreaming-live]')].some(node=>node.textContent.includes('已停止'))`)&&dreams.getRun(cancelledId).status==='cancelled'&&await ev("document.querySelector('#input').value==='停止后台时仍应保留的草稿'"));
  releaseExtra();await new Promise(resolve=>setImmediate(resolve));check('迟到响应不保存任何候选',extraLate&&dreams.getRun(cancelledId).candidateIds.length===0&&personal.db.prepare('SELECT COUNT(*) n FROM knowledge_dreaming_candidates').get().n===5);await shot('17-running-cancelled');
  const configuration=JSON.parse(fs.readFileSync(path.join(userData,'companion.json'),'utf8'));await app.stop();fs.writeFileSync(path.join(userData,'companion.json'),JSON.stringify({...configuration,model:''}));await start();
  await openSetup();await fill('#input','未配置模型时仍需保留的草稿');await click('[data-review-action=dreaming-preview]',true);
