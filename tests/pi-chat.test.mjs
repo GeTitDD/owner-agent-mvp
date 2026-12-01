@@ -614,3 +614,27 @@ test('真实回答链路将记忆路径标成历史来源，不用主项目路�
  assert.equal(result.memoryCitations[0].verified,false);
  assert.doesNotMatch(result.answer,/没有找到[^）]*source-only/u);
 });
+
+test('显式技能优先自己的步骤与结构，缺少工具须诚实降级，历史调用事实可追溯',()=>{
+ const prompt=buildChatPrompt({project:{id:'demo',root:'/fixture'},question:'你为什么没有用/how技能',
+  history:[{role:'user',text:'/how 这项目是干嘛的',skillContext:{selected:['pstack:how'],provided:[]}},
+   {role:'assistant',text:'回答',skillContext:{selected:[],provided:['pstack:how']}}],
+  forcedSkill:{id:'pstack:how',body:'使用 Overview / How It Works；调用 subagent'}});
+ assert.match(prompt,/宿主已将.*显式选择/u);
+ assert.match(prompt,/技能要求的步骤与输出结构优先于默认/u);
+ assert.match(prompt,/没有 subagent.*不能声称/u);
+ assert.match(prompt,/历史技能选择：pstack:how/u);
+ assert.match(prompt,/历史已提供正文：pstack:how/u);
+ assert.match(prompt,/不代表已正确执行.*不授予本轮/u);
+});
+
+
+test('普通追问不要求内部命令，也不承诺选择技能可解锁子智能体',()=>{
+ const prompt=buildChatPrompt({project:{id:'demo',root:'/fixture'},question:'你为什么没有用/how技能',
+  skills:[{id:'pstack:how',name:'how',description:'解释代码',explicitOnly:true}]});
+ assert.match(prompt,/菜单和显示别名都是有效的显式选择/u);
+ assert.match(prompt,/不能要求用户改输内部/u);
+ assert.match(prompt,/重新选择技能也不会增加这些工具/u);
+ assert.match(prompt,/不把部分执行统称为完全未使用/u);
+ assert.doesNotMatch(prompt,/Owner 用 \/skill:id 点名时才用/u);
+});

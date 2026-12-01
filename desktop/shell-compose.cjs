@@ -23,7 +23,9 @@
     const value = String(text).trim();
     if (!skillId) return value;
     const body = prefix && value.startsWith(prefix) ? value.slice(prefix.length) : value;
-    return `/skill:${skillId} ${body}`;
+    // 没有补充问题也代表明确启动；保留关联资料，避免伪造用户输入。
+    const request = body.trim() && !/^## (?:关联项目|会话)/u.test(body.trim()) ? body : `按本轮指定技能的方法开始处理当前项目或会话上下文；如果缺少必要信息，请先提问澄清，不猜测目标，也不执行未经授权的操作。${body.trim()?'\n\n'+body:''}`;
+    return `/skill:${skillId} ${request}`;
   };
   const skillUsageBlocks = result => {
     const groups = new Map();
@@ -1275,12 +1277,12 @@
       // 提示里说清落点为空，要写项目先选项目。
       const previousPlaceholder = input.placeholder;
       input.placeholder = pickedSkill
-        ? '问这个技能要做什么…'
+        ? '可直接发送启动技能，也可补充要求…'
         : (otherTurn ? '另一会话正在回复，可以先写好草稿…' : composerPlaceholder({ open, viewProjectId: ctx.ui.header.viewProjectId() }));
       if (input.placeholder !== previousPlaceholder) resizeInput();
       // 流式中按钮是「停止」：输入框已经清空，但按钮必须可点。
       sendButton.textContent = otherTurn ? '等待' : ((activeTurn || starting) ? '停止' : '发送');
-      sendButton.disabled = otherTurn ? true : ((activeTurn || starting) ? false : (!open || !threadApi.canSend(input.value)));
+      sendButton.disabled = otherTurn ? true : ((activeTurn || starting) ? false : (!open || (!pickedSkill && !threadApi.canSend(input.value))));
       if (insertButton) insertButton.hidden = !activeTurn || activeTurn.kind === 'distill' || Boolean(otherTurn);
     };
 
@@ -1761,7 +1763,7 @@
         insertButton.hidden = !on;
         if (on) renderInsertMode();
       }
-      if (!on) sendButton.disabled = !threadApi.canSend(input.value);
+      if (!on) syncComposer();
     };
 
     /** 插入方式的按钮文案：只显示当前会用哪一种，点一下切换。 */
@@ -1990,19 +1992,12 @@
         return;
       }
       // 技能行：`/matt:xxx/yyy 问题` 交给模型时转成 /skill:<id> <问题>，
-      // 让 pi-chat 把技能正文强制带进这一轮；没有问题时把光标留在技能后面。
+      // 让 pi-chat 把技能正文强制带进这一轮；空问题由 modelQuestionOf 提供启动语义。
       const skillCall = pickedSkill
         ? { id: skillRows.find(row=>row.id===pickedSkill)?.callId||pickedSkill, question: draftText.trim(),callable:true }
         : skillCommandOf(raw);
       if(skillCall?.ambiguous){ctx.notify?.('有多个同名技能，请从 / 面板按来源选择具体一项；问题已保留。','warn');return;}
       if(skillCall?.callable===false){ctx.notify?.(skillCall.reason,'error');return;}
-      if (skillCall && !skillCall.question) {
-        if (!pickedSkill) composeSkill(skillRows.find(row => (row.callId || row.id) === skillCall.id)?.id);
-        ctx.notify?.('给这个技能写一句要它做什么，再发送', 'warn');
-        renderSkillChip();
-        input.focus();
-        return;
-      }
       // /记决策：手动写一条决策，卡片与候选改写共用同一张表单（不扫描、不调模型）。
       const composeDecision = !skillCall&&/^\/记决策$/u.exec(raw.trim());
       if (composeDecision) {

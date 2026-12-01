@@ -63,6 +63,10 @@ UI changes also require operating the real app and inspecting screenshots. Evide
 
 ### 2026-12-01
 
+- A selected skill can be sent with an empty input using Send or Enter; additional instructions are optional.
+
+- Explicit skills retain their method and output structure; follow-ups preserve host records of selection and supplied instructions. Missing tools are explained without claiming full execution or requiring internal command syntax.
+
 - Added `npm run setup` with environment checks, visible runtime download progress, retries and an explicit mirror option. The welcome screen links to model setup, with an explicit fixed-request connection test and cancellation.
 
 - Quick start uses a shallow clone, documents provider setup and Electron download recovery, and patches a known Windows command-injection issue in a runtime dependency.

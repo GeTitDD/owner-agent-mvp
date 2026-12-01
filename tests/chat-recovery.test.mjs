@@ -40,3 +40,14 @@ test('活跃记忆读取失败给出本地恢复路径，不误导人修改模�
  const card=recovery.normalize({category:'memory-unavailable',sourceSeq:8,projectId:'alpha'});
  assert.equal(card.title,'当前活跃记忆不可用');assert.deepEqual(card.actions.map(row=>row.id),['retry','restore']);assert.equal(card.actions[0].label,'处理记忆后重试');
 });
+
+
+test('只选技能即可启动，重试保留启动语义与关联资料，普通空消息不变',()=>{
+ const expected='按本轮指定技能的方法开始处理当前项目或会话上下文';
+ assert.ok(compose.modelQuestionOf('/how','pstack:how','/how').includes(expected));
+ assert.ok(compose.modelQuestionOf('/how  ','pstack:how','/how').includes(expected));
+ const linked=compose.modelQuestionOf('/how\n\n## 关联项目\n- Beta','pstack:how','/how');
+ assert.ok(linked.includes(expected)&&linked.includes('## 关联项目\n- Beta'));
+ assert.equal(compose.modelQuestionOf(''), '');
+ assert.equal(compose.modelQuestionOf('/how 解释入口','pstack:how','/how'),'/skill:pstack:how  解释入口');
+});

@@ -677,7 +677,17 @@ export class ChatSessionStore {
         if (!current) return { role: row.role, memoryOmitted: true,
           text: '这条历史回答的经验依据已变化或本轮未能核对；原回答保留在会话中，本轮未重新提供。' };
       }
-      return { role: row.role,
+      // 只投影已保存的宿主技能身份，不带正文、路径或重新授权；模型不能凭显示别名否认显式选择。
+      let skillContext;
+      try {
+        const blocks=JSON.parse(row.blocks||'[]');
+        const ids=title=>[...new Set(blocks.filter(block=>block.title===title).flatMap(block=>
+          (block.rows||[]).filter(pair=>Array.isArray(pair)&&pair[0]==='技能').map(pair=>String(pair[1]||'')))
+          .filter(id=>id.length<=200&&!/[\x00-\x1f]/u.test(id)))];
+        const selected=ids('本轮指定技能'),provided=ids('本轮提供的技能');
+        if(selected.length||provided.length)skillContext={selected,provided};
+      }catch{/* 损坏的展示块不能变成调用事实。 */}
+      return { role: row.role, ...(skillContext?{skillContext}:{}),
         // 本机记录许可不等于模型外发许可；预览/原文块也不进入这条仅文本投影。
         text: row.role === 'user' && parseOwnWriteCommand(row.text)
           ? '/记灵感（原文仅本机记录；未纳入对话上下文）'

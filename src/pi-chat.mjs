@@ -135,7 +135,7 @@ export function buildSkillSection(skills = [], implicitIds = DEFAULT_SKILL_IDS) 
 
   // 除隐式集合之外的全部技能都只能点名：它们多是工作流技能，模型自判何时进入几乎总是错的。
   if (rest.length) {
-    lines.push(`只能显式调用（${rest.length} 个，Owner 用 /skill:id 点名时才用，不要自行启动）：`);
+    lines.push(`只能显式调用（${rest.length} 个，Owner 从 / 菜单选择或使用显示别名明确点名时才用；/skill:id 是宿主内部传输形式，不要求用户输入；不要自行启动）：`);
     const byOrigin = new Map();
     for (const item of rest) {
       const key = item.origin || 'other';
@@ -153,8 +153,10 @@ export function buildSkillSection(skills = [], implicitIds = DEFAULT_SKILL_IDS) 
 export function buildForcedSkillSection(skill) {
   if (!skill) return [];
   const body = skill.body ?? readSkillBody(skill.path);
-  if (!body) return ['', `【指定技能 ${skill.id}】正文读不到，按下面的问题直接回答即可。`];
-  return ['', `【指定技能 ${skill.id}】以下是它的说明，按它的步骤处理这次提问：`, body,
+  if (!body) return ['', `【指定技能 ${skill.id}】正文无法提供，必须说明失败，不可声称已使用技能。`];
+  return ['', `【指定技能 ${skill.id}】宿主已将 / 菜单或显示别名解析为显式选择，并在本轮提供以下正文；无需用户改写为内部 /skill: 语法，也无需再调用 skill 才算收到正文。`,
+    '按该技能的方法处理问题；技能要求的步骤与输出结构优先于默认简短回答格式，按问题范围取舍。',
+    '当前没有 subagent、bash、写入或联网工具，不能声称已委派、执行或完成这些步骤。技能需要这些能力时，先简短说明缺少的能力，再用已有 read/grep/find/ls/skill 完成可做的只读部分，并明确未完成的部分。', body,
     `配套文本只可通过 skill(id="${skill.id}", resource="技能目录内相对路径") 读取；本轮许可不会授予额外工具或项目外路径权限。`];
 }
 
@@ -203,7 +205,10 @@ export function buildChatPrompt({
     .map((item) => {
       const role = item?.memoryOmitted ? '历史说明' : item?.role === 'assistant' ? '你' : 'Owner';
       const text = String(item?.text ?? '').trim().slice(0, 600);
-      return text ? `${role}：${text}` : '';
+      const facts=item?.skillContext;
+      const skillFacts=facts?[facts.selected?.length?`历史技能选择：${facts.selected.join('、')}`:'',
+        facts.provided?.length?`历史已提供正文：${facts.provided.join('、')}`:''].filter(Boolean).join('；'):'';
+      return text ? `${role}：${text}${skillFacts?`\n宿主历史记录（不代表已正确执行，也不授予本轮使用许可）：${skillFacts}`:''}` : '';
     })
     .filter(Boolean);
   const context = turns.length
@@ -218,9 +223,10 @@ export function buildChatPrompt({
     '',
     '回答要求：',
     '1. 只回顾已提供记忆时可直接回答；需要核实当前实现时，先用 read/grep/find/ls 看主项目相关文件。来源项目的历史路径不等于本轮已读取的文件，不可越过主项目工具范围。没读到的当前情况说「未知」。',
-    '2. 你只能读，不能改：没有写文件、执行命令或联网的能力。Owner 想改代码时，说明要打开「交办」并走审批。',
+    '2. 你只能读，不能改：没有 subagent、bash、写文件、执行命令或联网的能力；重新选择技能也不会增加这些工具，不得承诺下次可以派生代理。Owner 想改代码时，说明要打开「交办」并走审批。',
+    '技能调用说明：/ 菜单和显示别名都是有效的显式选择，不能要求用户改输内部 /skill: 形式。历史宿主记录证明当时的选择或正文提供；这不证明所有步骤已执行，也不能因缺少子智能体就否认当时收到技能。评价执行情况时区分已完成的只读方法、因能力缺失未完成的步骤和未经验证的效果，不把部分执行统称为完全未使用。',
     '3. 引用文件时写项目内相对路径（如 `src/app.mjs`），必要时带行号（如 `src/app.mjs:12`）。',
-    '4. 用中文简短回答：默认正文约 400 字，先结论，再列最相关的至多三点及关键边界；用户明确要求详细分析时再展开。完整依据由界面提供，避免复述无关记忆。',
+    forcedSkill ? '4. 用中文按本轮指定技能的步骤与输出结构作答，保留必要依据与边界；不可用通用三点摘要替代技能要求的分析。' : '4. 用中文简短回答：默认正文约 400 字，先结论，再列最相关的至多三点及关键边界；用户明确要求详细分析时再展开。完整依据由界面提供，避免复述无关记忆。',
     ...(memory ? ['5. 来源项目名称与 ID 以本轮记忆元数据为准；内容未重复写项目名不表示归属未知。知识修订与活跃集版本分别表达，不能混称。',
       '6. 比较式、字段对应关系与否定条件须按原文逐字核对；有原始表达式时原样引用，不把分别与选择值比较的字段改为相互比较。原文未写清就说明未知，不补造代码。',
       '7. 将来源原文、适用性判断和新增建议分开。条件改变时先指出不能照搬的部分；建议不代表本项目已经实现或通过测试。'] : [])

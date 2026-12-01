@@ -218,3 +218,14 @@ test('本地记灵感不因后续普通提问进入模型历史；原始记录�
     assert.match(JSON.stringify(store.getSession(session.id).messages), /私有原文-CN|私有原文-EN|私有原文-BLOCK/u);
   } finally { db.close(); }
 });
+
+test('续聊保留 slash 显式选择与正文提供事实，不把历史技能重新授权',()=>{
+ const db=makeDb(),store=new ChatSessionStore({db,now}),session=store.createSession({});
+ store.appendMessage({sessionId:session.id,role:'user',text:'/how 这项目是干嘛的',blocks:[{type:'kv',title:'本轮指定技能',rows:[['技能','pstack:how'],['名称','/how'],['来源','pstack']]}]});
+ store.appendMessage({sessionId:session.id,role:'assistant',text:'回答',blocks:[{type:'kv',title:'本轮提供的技能',rows:[['技能','pstack:how'],['调用方式','显式选择 · 仅限本轮'],['版本 SHA-256','a'.repeat(64)],['来源文件','PRIVATE-PATH']]}]});
+ const history=store.historyForPrompt(session.id);
+ assert.deepEqual(history[0].skillContext,{selected:['pstack:how'],provided:[]});
+ assert.deepEqual(history[1].skillContext,{selected:[],provided:['pstack:how']});
+ assert.ok(!JSON.stringify(history).includes('PRIVATE-PATH'));
+ db.close();
+});

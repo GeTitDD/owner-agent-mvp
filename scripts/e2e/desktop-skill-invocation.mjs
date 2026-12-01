@@ -100,11 +100,17 @@ try {
   check('技能标记持久化到用户消息', chats.getSession(a).messages.find(m=>m.role==='user').blocks.some(block=>block.title==='本轮指定技能'));
   check('消息中技能与普通正文分离显示', await evaluate("document.querySelector('.msg.user .bubble').textContent.includes('第一行中文问题')&&!document.querySelector('.msg.user .bubble').textContent.includes('/domain-modeling')"));
   await shot('03-sent-skill');
+  await fill('你为什么没有使用刚才的技能？');
+  const followupCount=model.requests.length;await click('#send');
+  check('追问经真实 SDK 完成',await waitFor(p,`document.querySelector('#send').textContent==='发送'`,15000)&&model.requests.length===followupCount+1);
+  check('追问携带历史显式选择与正文提供事实',latestRequest().includes('历史技能选择：'+id)&&latestRequest().includes('历史已提供正文：'+id));
+  check('历史记录不重新提供技能正文或授予许可',!latestRequest().includes('LOCAL-DOMAIN-SENTINEL')&&latestRequest().includes('不授予本轮使用许可'));
+
 
   await fill('/domain-modeling');
   check('菜单列出本机可用技能', await waitFor(p, `!!document.querySelector('[data-skill-row="${id}"]')`));
   await key('Enter');
-  check('回车选择只显示标签，不发空问题', await chip() === id && await text() === '' && model.requests.length === 1);
+  check('回车选择只显示标签，不发空问题', await chip() === id && await text() === '' && model.requests.length === 2);
   await fill('取消技能后应作为普通文字保留\n第二行');
   await click('#skillChipClear');
   check('取消技能只移除标签，保留问题', await chip() === '' && (await text()).includes('第二行'));
@@ -156,11 +162,28 @@ try {
   check('小窗口取消保留多行原文', (await text()).includes('第二行不能被技能标签遮住'));
   await p.send('Emulation.clearDeviceMetricsOverride');
   await selectSession(b); await fill('');
-  await p.send('Page.reload'); await ready();
+  const loads=p.events.filter(e=>e.method==='Page.loadEventFired').length;
+  await p.send('Page.reload');
+  const deadline=Date.now()+15000;while(p.events.filter(e=>e.method==='Page.loadEventFired').length<=loads&&Date.now()<deadline)await new Promise(resolve=>setTimeout(resolve,50));
+  await ready();
   fs.writeFileSync(delayFile, '2000');
   await fill('/domain-modeling 刚输入后立即发送，不应误判草稿变化');
   await send(id);
   check('冷目录下立即发送仍携带指定正文', latestRequest().includes('LOCAL-DOMAIN-SENTINEL')&&latestRequest().includes('刚输入后立即发送'));
+  const beforeSkillOnly=model.requests.length;await fill('/domain-modeling');await key('Enter');
+  check('选技能后空输入也能发送',await chip()===id&&await text()===''&&await evaluate("!document.querySelector('#send').disabled"));
+  const skillOnlyCount=beforeSkillOnly;
+  check('仅选择技能不自动发起请求',skillOnlyCount===model.requests.length);
+  await shot('06-skill-only-ready');
+  await send(id);
+  check('技能单独发送注入开始指令',latestRequest().includes('按本轮指定技能的方法开始处理当前项目或会话上下文'));
+  check('技能单独发送只展示真实选择，不伪造用户补充问题',chats.getSession(b).messages.filter(m=>m.role==='user').at(-1).text.trim()==='/domain-modeling');
+  await shot('07-skill-only-sent');
+  await fill('/domain-modeling');await key('Enter');
+  const beforeKeyboard=model.requests.length;await key('Enter');
+  check('选技能后空输入也能回车发送',await waitFor(p,"document.querySelector('#send').textContent==='发送'",15000)&&model.requests.length===beforeKeyboard+1);
+  await fill('/domain-modeling');await key('Enter');await click('#skillChipClear');
+  check('清除技能后空输入恢复不可发送',await evaluate("document.querySelector('#send').disabled"));
   check('无渲染异常', consoleErrors(p).length === 0);
   passed = true;
 } catch(error) {
