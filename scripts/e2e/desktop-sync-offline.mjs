@@ -19,7 +19,7 @@ import {
 
 const repoRoot = path.resolve(import.meta.dirname, '..', '..');
 const shotsDir = process.env.SHOTS_DIR
-  ?? path.resolve(repoRoot, '..', '..', 'mm-notes', 'shots-131');
+  ?? path.resolve(repoRoot, '.verify', 'shots-131');
 const tempBase = process.env.TMP_131 ?? path.resolve(shotsDir, '..', 'tmp-131');
 const { check, failures } = createChecker('[SYNC-OFFLINE-#131]');
 

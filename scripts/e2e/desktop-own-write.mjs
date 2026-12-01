@@ -9,7 +9,7 @@
 //   ④ 点回执块上的复制能拿到回执的 Markdown（复用 #110 的复制能力）；
 //   ⑤ 注入一次写失败：回执里带原因，不静默，也不出现确认卡。
 // 纯函数规则在 tests/own-write.test.mjs；这里只断言界面上看得见的东西。
-// 截图写到 SHOTS_DIR（缺省 mm-notes/shots-114）。
+// 截图写到 SHOTS_DIR（缺省 .verify/shots-114）。
 import fs from 'node:fs';
 import path from 'node:path';
 import { OwnerStore } from '../../src/owner-store.mjs';
@@ -17,7 +17,7 @@ import { capture, consoleErrors, createChecker, sleep, startApp, waitFor } from 
 
 const repoRoot = path.resolve(import.meta.dirname, '..', '..');
 const shotsDir = process.env.SHOTS_DIR
-  ?? path.resolve(repoRoot, '..', '..', 'mm-notes', 'shots-114');
+  ?? path.resolve(repoRoot, '.verify', 'shots-114');
 const tempBase = process.env.TMP_114 ?? path.resolve(shotsDir, '..', 'tmp-114');
 const { check, failures } = createChecker('[OWN-WRITE-#114]');
 

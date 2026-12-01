@@ -21,9 +21,8 @@ test('动漫图标包含完整 PNG、Windows ICO、macOS ICNS 和源文件许可
  assert.equal(pkg.build.win.icon,'desktop/assets/branding/app-icon.ico');assert.equal(pkg.build.mac.icon,'desktop/assets/branding/app-icon.icns');
 });
 
-test('默认使用 Petdex 首位动画，同时保留十个 Cindy 模板',()=>{
+test('公开版本不预装桌宠，空目录没有默认素材或失效路径',()=>{
  const builtinDir=path.join(root,'desktop/assets/mascots');const catalog=listMascots({builtinDir});
- assert.equal(DEFAULT_MASCOT_SKIN,'petdex-01-boba');assert.equal(catalog.skins.length,60);
- const current=resolveMascot({builtinDir});assert.equal(current.skin,'petdex-01-boba');assert.equal(current.kind,'sprite');
- assert.equal(catalog.skins.every(item=>item.builtin),true);assert.equal(catalog.skins.find(item=>item.id==='erika').label,'Erika');
+ assert.equal(DEFAULT_MASCOT_SKIN,'');assert.equal(catalog.skins.length,0);
+ const current=resolveMascot({builtinDir});assert.equal(current.skin,'');assert.equal(current.file,'');
 });

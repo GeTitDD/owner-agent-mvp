@@ -15,7 +15,7 @@ import {
 
 const repoRoot = path.resolve(import.meta.dirname, '..', '..');
 const shotsDir = process.env.SHOTS_DIR
-  ?? path.resolve(repoRoot, '..', '..', 'mm-notes', 'shots-124');
+  ?? path.resolve(repoRoot, '.verify', 'shots-124');
 const tempBase = process.env.TMP_124 ?? path.resolve(shotsDir, '..', 'tmp-124');
 const { check, failures } = createChecker('[AT-PROJECT-#124]');
 

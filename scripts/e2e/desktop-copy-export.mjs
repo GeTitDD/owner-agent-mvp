@@ -8,14 +8,14 @@
 //   ④ 剪贴板写入失败时出现可见的失败提示（用注入的 writer，不碰真实剪贴板）；
 //   ⑤ 导出落到 <userData>/conversations/<sessionId>.md，四个头字段齐全，重复导出正文一致。
 // 纯函数规则在 tests/shell-copy.test.mjs；这里只断言界面上看得见的东西。
-// 截图：悬停态 / 复制成功提示 / 导出路径，写到 SHOTS_DIR（缺省 mm-notes/shots-110）。
+// 截图：悬停态 / 复制成功提示 / 导出路径，写到 SHOTS_DIR（缺省 .verify/shots-110）。
 import fs from 'node:fs';
 import path from 'node:path';
 import { capture, consoleErrors, createChecker, sleep, startApp, waitFor } from './lib/cdp.mjs';
 
 const repoRoot = path.resolve(import.meta.dirname, '..', '..');
 const shotsDir = process.env.SHOTS_DIR
-  ?? path.resolve(repoRoot, '..', '..', 'mm-notes', 'shots-110');
+  ?? path.resolve(repoRoot, '.verify', 'shots-110');
 const tempBase = process.env.TMP_110 ?? path.resolve(shotsDir, '..', 'tmp-110');
 const { check, failures } = createChecker('[COPY-EXPORT-#110]');
 

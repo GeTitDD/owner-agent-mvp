@@ -24,7 +24,7 @@ if (!app.requestSingleInstanceLock()) {
   process.exit(0);
 }
 app.on('second-instance', () => {
-  if (pet) { pet.show(); positionPet(); }
+  void showAvailablePet();
   showPanel();
 });
 // 验收/自动化实例不把桌宠和面板画到用户桌面上（否则会看到测试宠物一闪而过）。
@@ -181,7 +181,7 @@ const defaults = () => ({
   diagramModel: '',
   syncRepo: '',
   syncBranch: 'main',
-  mascotSkin: 'petdex-01-boba',
+  mascotSkin: '',
   sandboxMode: 'auto',
   sandboxByProject: {},
   sandboxProjectDirByProject: {},
@@ -2713,6 +2713,7 @@ const watchWindow = (window, label) => {
 
 const createPet = () => {
   pet = new BrowserWindow({
+    show: false,
     icon: APP_ICON,
     width: PET_SIZE,
     height: PET_SIZE,
@@ -2792,6 +2793,13 @@ const showPanel = () => {
 
 const hidePanel = () => {
   if (panel && !panel.isDestroyed()) panel.hide();
+};
+
+const showAvailablePet = async () => {
+  try {
+    if (!(await mascotView()).url) { showPanel(); return; }
+    if (pet && !pet.isDestroyed()) { pet.showInactive(); positionPet(); }
+  } catch (error) { logError('mascot.show', error); showPanel(); }
 };
 
 const openFull = async () => {
@@ -2906,7 +2914,7 @@ const createTray = () => {
   tray.setToolTip('Owner Companion');
   const rebuild = () => {
     tray.setContextMenu(Menu.buildFromTemplate([
-      { label: '显示桌宠', click: () => { if (pet) { pet.show(); positionPet(); } } },
+      { label: '显示桌宠', click: () => { void showAvailablePet(); } },
       { label: '打开面板', click: showPanel },
       { label: '完整工作台', click: () => { void openFull().catch(() => showPanel()); } },
       { label: '知识工作台', click: () => { void openKnowledgeWorkbench().catch(error => { logError('knowledge.open', error); showPanel(); }); } },
@@ -2923,7 +2931,7 @@ const createTray = () => {
     ]));
   };
   rebuild();
-  tray.on('double-click', () => { if (pet) { pet.show(); positionPet(); } });
+  tray.on('double-click', () => { void showAvailablePet(); });
   tray.on('click', showPanel);
 };
 
@@ -5329,6 +5337,7 @@ const registerIpc = () => {
     if (!mod.isValidMascotSelection({ ...mascotDirs(), skin })) throw new Error('未知的宠物皮肤');
     config.mascotSkin = skin;
     saveConfig();
+    await showAvailablePet();
     return mascotCatalog();
   });
 
@@ -5347,6 +5356,7 @@ const registerIpc = () => {
     });
     config.mascotSkin = imported.skin;
     saveConfig();
+    await showAvailablePet();
     return { canceled: false, ...imported, catalog: await mascotCatalog() };
   });
 
@@ -5643,7 +5653,7 @@ const registerIpc = () => {
   ipcMain.on('companion:hide-panel', (event) => { if (fromCompanion(event)) hidePanel(); });
   ipcMain.on('companion:hide-pet', (event) => { if (fromCompanion(event)) pet?.hide(); });
   ipcMain.on('companion:show-pet', (event) => {
-    if (fromCompanion(event) && pet) { pet.show(); positionPet(); }
+    if (fromCompanion(event)) void showAvailablePet();
   });
   ipcMain.on('companion:quit', (event) => {
     if (fromCompanion(event)) { quitting = true; app.quit(); }
@@ -5704,6 +5714,7 @@ async function boot() {
   await startServices();
   createPet();
   createPanel();
+  await showAvailablePet();
   if (!e2eOffscreen) createTray();
   registerDisplayHandlers();
 

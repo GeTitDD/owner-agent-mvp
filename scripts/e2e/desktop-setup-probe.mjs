@@ -16,7 +16,7 @@ import path from 'node:path';
 import { capture, consoleErrors, createChecker, startApp, waitFor } from './lib/cdp.mjs';
 
 const repoRoot = path.resolve(import.meta.dirname, '..', '..');
-const shotsDir = process.env.SHOTS_DIR ?? path.resolve(repoRoot, '..', '..', 'mm-notes', 'shots-128');
+const shotsDir = process.env.SHOTS_DIR ?? path.resolve(repoRoot, '.verify', 'shots-128');
 const tempBase = process.env.TMP_128 ?? path.resolve(shotsDir, '..', 'tmp-128');
 const { check, failures } = createChecker('[SETUP-PROBE-#128]');
 

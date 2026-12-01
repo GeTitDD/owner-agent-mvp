@@ -719,7 +719,7 @@ export class PiChatService {
 
   /**
    * 流式问答：与 ask 同一套判定与收尾，只是把过程中的事件转给调用方。
-   * 事件形状见 docs/STREAMING_AND_STREAM_STATES.md §3.2。
+   * 事件形状见 docs/reference/STREAMING_AND_STREAM_STATES.md §3.2。
    */
   async askStream(input = {}) {
     return this.run({

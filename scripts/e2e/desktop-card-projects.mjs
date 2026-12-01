@@ -19,7 +19,7 @@ import {
 
 const repoRoot = path.resolve(import.meta.dirname, '..', '..');
 const shotsDir = process.env.SHOTS_DIR
-  ?? path.resolve(repoRoot, '..', '..', 'mm-notes', 'shots-107');
+  ?? path.resolve(repoRoot, '.verify', 'shots-107');
 const tempBase = process.env.TMP_107 ?? path.resolve(shotsDir, '..', 'tmp-107');
 const { check, failures } = createChecker('[CARD-PROJECTS-#107]');
 

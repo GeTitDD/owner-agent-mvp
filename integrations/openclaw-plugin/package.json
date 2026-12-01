@@ -36,5 +36,6 @@
     "build": {
       "openclawVersion": "2026.11.1"
     }
-  }
+  },
+  "license": "MIT"
 }

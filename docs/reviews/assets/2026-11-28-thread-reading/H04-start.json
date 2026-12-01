@@ -1,9 +1,0 @@
-{
-  "startedAt": "2026-11-28T00:01:02.133Z",
-  "caseId": "H04",
-  "preparationActor": "agent",
-  "sourceFile": "docs/reviews/2026-11-28-composer-sizing.md",
-  "sourceSha256": "1e83380872c424ec6c787a8f7be5885675b2d9fdfecfbe10298dca23a4908c4e",
-  "baseline": "b5809f50defe401465e3695cd2df514f0f326029b47a48000c88ad4d5db6d074",
-  "humanTrialStarted": false
-}

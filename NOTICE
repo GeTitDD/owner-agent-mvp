@@ -1,9 +1,6 @@
-Owner Agent MVP
+Owner Companion
 Copyright (c) 2026 GeTitDD (https://github.com/GeTitDD)
 
-Required Notice: Copyright (c) 2026 GeTitDD (https://github.com/GeTitDD)
-
-Licensed under the PolyForm Noncommercial License 1.0.0.
-Full terms: LICENSE, or <https://polyformproject.org/licenses/noncommercial/1.0.0>
-
-Commercial use requires a separate written license from the copyright holder.
+Original code and documentation are licensed under MIT (see LICENSE).
+Third-party code, skills, artwork and their derivatives retain their own licenses.
+See docs/THIRD_PARTY_NOTICES.md and the license files distributed with each asset.

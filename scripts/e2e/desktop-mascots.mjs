@@ -76,6 +76,7 @@ const run = async () => {
   const skinDir = path.join(userData, 'mascots', 'sprite-pet');
   fs.mkdirSync(skinDir, { recursive: true });
   fs.mkdirSync(evidence, { recursive: true });
+  fs.writeFileSync(path.join(userData, 'mascots', 'static-demo.svg'), '<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><circle cx="50" cy="50" r="40" fill="#4588cc"/></svg>');
   fs.writeFileSync(path.join(skinDir, 'spritesheet.png'), makeSpriteSheet());
   fs.writeFileSync(path.join(skinDir, 'pet.json'), JSON.stringify({
     id: 'sprite-pet', displayName: 'Sprite Pet', spriteVersionNumber: 1,
@@ -158,9 +159,9 @@ const run = async () => {
       mascotSrc: document.getElementById('mascot')?.getAttribute('src')
     }));
     check('one-click skin cycle changes the active skin', cycled.skin && cycled.skin !== 'sprite-pet', cycled.skin);
-    // 前五十动画排在前面，循环下一项不再假设是静态图；显式切到 Cindy 检查静态路径。
-    await petPage.evaluate(()=>window.companion.mascots.set({skin:'cindy'}));
-    await waitFor(client,"document.querySelector('#pet').dataset.skin==='cindy'");
+    // 使用合成静态图核对静态回退，不依赖任何第三方美术。
+    await petPage.evaluate(()=>window.companion.mascots.set({skin:'static-demo'}));
+    await waitFor(client,"document.querySelector('#pet').dataset.skin==='static-demo'");
     const staticSkin=await petPage.evaluate(()=>({spriteHidden:document.querySelector('#sprite').hidden,mascotHidden:document.querySelector('#mascot').hidden,mascotSrc:document.querySelector('#mascot').getAttribute('src')}));
     check('static skin falls back to mascot image', staticSkin.spriteHidden===true&&staticSkin.mascotHidden===false&&Boolean(staticSkin.mascotSrc),JSON.stringify(staticSkin));
 

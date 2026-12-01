@@ -9,14 +9,14 @@
 //   ④ 改判：点「我的判断不同」→ 填等级与理由 → 生成新卡；原卡收起动作并留下记录，
 //      新卡保留原判据、并列追加人工记录，且两条消息都进了会话库。
 // 截图：高风险卡（判据展开）/ 低风险卡 / 改判后的新卡，写到 SHOTS_DIR
-// （缺省 mm-notes/shots-113）。纯函数规则在 tests/risk-card.test.mjs。
+// （缺省 .verify/shots-113）。纯函数规则在 tests/risk-card.test.mjs。
 import fs from 'node:fs';
 import path from 'node:path';
 import { capture, consoleErrors, createChecker, sleep, startApp, waitFor } from './lib/cdp.mjs';
 
 const repoRoot = path.resolve(import.meta.dirname, '..', '..');
 const shotsDir = process.env.SHOTS_DIR
-  ?? path.resolve(repoRoot, '..', '..', 'mm-notes', 'shots-113');
+  ?? path.resolve(repoRoot, '.verify', 'shots-113');
 const tempBase = process.env.TMP_113 ?? path.resolve(shotsDir, '..', 'tmp-113');
 const { check, failures } = createChecker('[RISK-#113]');
 

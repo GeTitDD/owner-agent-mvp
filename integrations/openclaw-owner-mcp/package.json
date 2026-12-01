@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "version": "0.2.0",
-  "description": "Owner Companion 的 OpenClaw MCP 服务与 Telegram 面板",
+  "description": "Owner Companion \u7684 OpenClaw MCP \u670d\u52a1\u4e0e Telegram \u9762\u677f",
   "scripts": {
     "test": "node --test panel-core.test.mjs",
     "check": "node --check server.mjs && node --check panel.mjs && node --check panel-core.mjs"
@@ -11,5 +11,6 @@
   "dependencies": {
     "@mermaid-js/mermaid-cli": "^12.2.0",
     "@resvg/resvg-js": "^2.6.2"
-  }
+  },
+  "license": "MIT"
 }

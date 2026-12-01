@@ -163,7 +163,16 @@
   };
 
   const applyMascot = (info) => {
-    if (!info || (!info.url && !info.sprite?.url)) return;
+    // 未提供快照时保留已有画面；明确没有资源才清空并隐藏，避免失效图片和透明空窗口。
+    if (!info) return;
+    if (!info.url && !info.sprite?.url) {
+      currentMascot = ''; pet.dataset.skin = ''; stopSprite();
+      mascot.hidden = true; mascot.removeAttribute('src');
+      document.querySelector('.stage').hidden = true;
+      window.companion.hidePet();
+      return;
+    }
+    document.querySelector('.stage').hidden = false;
     const key = `${info.skin}:${info.kind ?? 'static'}:${info.sprite?.url ?? info.url}`;
     if (key === currentMascot) return;
     currentMascot = key;

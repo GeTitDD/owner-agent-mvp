@@ -9,14 +9,14 @@
 //   ③ 同一动作既有写入又有外发：两张卡（risk 写入确认在前，confirm 外发在后），
 //      说明先写后发的理由；
 //   ④ 窄宽度下确认卡不把对话流撑出横向滚动；控制台干净。
-// 截图：外发卡 / 删除卡 / 删除回执，写到 SHOTS_DIR（缺省 mm-notes/shots-116）。
+// 截图：外发卡 / 删除卡 / 删除回执，写到 SHOTS_DIR（缺省 .verify/shots-116）。
 import fs from 'node:fs';
 import path from 'node:path';
 import { capture, consoleErrors, createChecker, sleep, startApp, waitFor } from './lib/cdp.mjs';
 
 const repoRoot = path.resolve(import.meta.dirname, '..', '..');
 const shotsDir = process.env.SHOTS_DIR
-  ?? path.resolve(repoRoot, '..', '..', 'mm-notes', 'shots-116');
+  ?? path.resolve(repoRoot, '.verify', 'shots-116');
 const tempBase = process.env.TMP_116 ?? path.resolve(shotsDir, '..', 'tmp-116');
 const { check, failures } = createChecker('[CONFIRM-#116]');
 

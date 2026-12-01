@@ -1,49 +1,37 @@
 # Third-party notices
 
-本项目包含来自以下开源项目的代码或资源。原始许可证与版权归原作者所有。
+The repository's [MIT license](../LICENSE) covers original code and documentation. It does not replace the licenses of third-party skills, assets, derivatives or dependencies. Preserve these notices when distributing the app.
 
-## Cindy (makecindy/cindy)
+## Cindy
 
-- 来源：https://github.com/makecindy/cindy
-- 许可：Apache License 2.0
-- 使用范围：
-  - `desktop/assets/mascots/`：Agent Island 皮肤资源（Cindy 的 `native/agent-island/mascots` 与 `renderer/assets/agent-island-pululu.svg`）。
-  - 会话阶段命名（`running` / `needs-interaction` / `completed` / `error`）与皮肤 id 集合，用于 `src/mascots.mjs`。
-  - `desktop/shell.css`、`desktop/pet.css` 中的部分颜色与圆角取值，取自 Cindy 的语义设计令牌。
-  - `desktop/shell.html` / `shell.js` / `shell-stream.cjs` 的活动流与 Composer 卡片结构参考其
-    `ComposerCard.tsx`、`ListComposerTextarea.tsx` 与 Agent Island 活动行模型。
-- 未使用：Cindy 的 React 渲染栈、macOS 原生灵动岛实现、声音系统与远程会话同步。
+- Source: <https://github.com/makecindy/cindy>
+- Copyright 2025 XD Inc. and Cindy contributors.
+- License: Apache License 2.0; [complete bundled text](../resources/licenses/Cindy-APACHE-2.0.txt).
+- Cindy mascot templates are not distributed. Previously included artwork has been moved out of the public tree.
+- Session-phase naming, selected colors/radii and activity/composer layout references derive from Cindy; their attribution and license are retained even though the mascot templates have been removed. See the corresponding source files under `desktop/` and `src/mascots.mjs`.
+- Cindy's React rendering, native island, audio and remote-session runtime are not bundled as part of the desktop shell.
 
-## Codex Pet / Petdex package convention
+## Bundled skills
 
-- 参考：Codex Pet 社区包格式（`pet.json` + spritesheet，8×9 / 8×11）与 Petdex 的“导入/一键切换”体验。
-- 使用范围：仅借鉴公开的包字段与状态行命名；`src/mascots.mjs`、`desktop/pet.js` 中的解析与动画逻辑为本项目实现。
-- 未包含：Codex Pet / Petdex 的应用代码或运行时。
-- 已按用户要求包含 Petdex 站点安装量快照前 50 的动画美术资源，清单位于 `desktop/assets/mascots/petdex-manifest.json`。每项保留作者、原始下载地址、下载时间、包摘要、原始配置与包内许可文件；未声明许可的项目不推定为 MIT、Apache-2.0 或其他开源许可。
-- 运行时不访问在线图库；使用轻量首帧封面和本地完整图集。
+Pinned upstream skill packages and their supporting resources are distributed under `resources/skills/`. Their manifests record source revisions and file digests; original bytes and upstream MIT copyright notices are preserved:
 
-Apache License 2.0 全文：https://www.apache.org/licenses/LICENSE-2.0
+- [pstack source and license](../resources/skills/pstack/)
+- [Matt Pocock source and license](../resources/skills/matt/)
+- [Skill distribution manifest](../resources/skills/manifest.json)
 
-```
-Copyright 2025 XD Inc. and Cindy contributors
-Licensed under the Apache License, Version 2.0 (the "License");
-you may not use this file except in compliance with the License.
-You may obtain a copy of the License at
+These are method instructions, not permission to expand the application's tool surface. Upstream examples or linked material may have additional terms; do not assume external linked content is relicensed here.
 
-    http://www.apache.org/licenses/LICENSE-2.0
+## Wikipe-tan icon
 
-Unless required by applicable law or agreed to in writing, software
-distributed under the License is distributed on an "AS IS" BASIS,
-WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-See the License for the specific language governing permissions and
-limitations under the License.
-```
+- Original: Kasuga; SVG adaptation: Actam.
+- Source: <https://commons.wikimedia.org/wiki/File:Wikipe-tan_face.svg>
+- License: CC BY-SA 3.0. [Full text](../desktop/assets/branding/LICENSE-CC-BY-SA-3.0.txt), [source and modification record](../desktop/assets/branding/source.json).
+- Modifications: dark/light-blue rounded framing, adjusted composition, PNG/ICO/ICNS exports. Derivative images retain CC BY-SA 3.0 and are not MIT-licensed.
 
+## User mascot packages
 
-## Wikipe-tan 动漫头像与应用图标
+The Codex Pet `pet.json` + spritesheet convention is supported by original parser and playback code. No Codex Pet runtime is included. Previously downloaded Petdex packages without established redistribution licenses are excluded from the public tree and builds. A personal import does not grant copyright or redistribution rights, and is not covered by this repository's MIT license.
 
-- 原作：Kasuga；SVG 矢量化：Actam。
-- 来源：https://commons.wikimedia.org/wiki/File:Wikipe-tan_face.svg
-- 许可：CC BY-SA 3.0（https://creativecommons.org/licenses/by-sa/3.0/）。
-- 修改：加入深蓝/浅蓝圆角边框、调整构图，导出 PNG、ICO 与 ICNS。
-- 原始 SVG、来源摘要和完整许可位于 `desktop/assets/branding/`。此处派生图像继续按 CC BY-SA 3.0 提供；不改变应用代码或其他资源各自的许可。
+## Dependencies
+
+npm dependencies retain their own package licenses and notices. Lockfile license fields are metadata, not substitutes for full upstream terms. Distributions must retain the included dependency license files and generated license notices. Do not strip Electron or native-component notices when repackaging.

@@ -1,7 +1,0 @@
-{
-  "retiredAt": "2026-11-28T04:23:57.005546+00:00",
-  "path": ".verify/reviewed-boundaries/macos",
-  "verifiedAsarSha256": "ef57f5a569cfa5e99675304ba75ffa23fbd0fee318afd6f1c30137277c48f977",
-  "reason": "superseded generated macOS candidate; source-classification candidate retained; raw logs and screenshots preserved",
-  "pinnedHumanAndRecoveryCandidatesUnchanged": true
-}

@@ -24,18 +24,18 @@
           const image=document.createElement('img');image.src=skin.thumb||skin.url;image.alt=skin.label||skin.id;image.draggable=false;preview.append(image);
         }
         const name=document.createElement('b');name.textContent=skin.label||skin.id;
-        const source=document.createElement('span');source.className='appearance-source';source.textContent=(skin.collection==='petdex'?`Petdex · #${String(skin.rank).padStart(2,'0')}`:skin.builtin?'Cindy 内置':'导入模板')+(skin.kind==='sprite'?' · 动画':' · 静态');
+        const source=document.createElement('span');source.className='appearance-source';source.textContent=(skin.collection==='petdex'?`Petdex · #${String(skin.rank).padStart(2,'0')}`:skin.builtin?'内置模板':'本机模板')+(skin.kind==='sprite'?' · 动画':' · 静态');
         const selected=document.createElement('span');selected.className='appearance-selected';selected.textContent=skin.id===catalog.current?'使用中':'选择';
         button.append(preview,name,source,selected);button.disabled=busy;button.addEventListener('click',()=>void select(skin));grid.append(button);
       }
-      if(!shown.length){const empty=document.createElement('p');empty.textContent=query?'没有匹配的模板，换个词试试。':'没有可用模板，请刷新或导入皮肤包。';grid.append(empty);}
+      if(!shown.length){const empty=document.createElement('p');empty.className='appearance-empty';empty.textContent=query?'没有匹配的模板，换个词试试。':'尚未导入桌宠。点击下方「导入动画皮肤包」，或将静态图片放入本机桌宠目录后刷新。';grid.append(empty);}
     };
     const load=async()=>{
       if(busy)return;
       const token=++revision;setBusy(true);report('正在读取皮肤模板…');
       try{
         const next=await api.list();if(token!==revision||!dialog.open)return;
-        catalog=next;render();report(`共 ${next.skins.length} 个模板；点击即可切换，重启后保留。`);
+        catalog=next;render();report(next.skins.length ? `共 ${next.skins.length} 个本机模板；点击即可切换，重启后保留。` : '未导入桌宠时不显示桌宠窗口，不影响使用主面板。');
       }catch(error){if(token===revision&&dialog.open)report(`读取失败：${error?.message||error}。可以点击刷新重试。`,'error');}
       finally{if(token===revision)setBusy(false);}
     };

@@ -13,7 +13,7 @@ import {
 
 const repoRoot = path.resolve(import.meta.dirname, '..', '..');
 const shotsDir = process.env.SHOTS_DIR
-  ?? path.resolve(repoRoot, '..', '..', 'mm-notes', 'shots-125');
+  ?? path.resolve(repoRoot, '.verify', 'shots-125');
 const tempBase = process.env.TMP_125 ?? path.resolve(shotsDir, '..', 'tmp-125');
 const { check, failures } = createChecker('[AT-SESSION-#125]');
 

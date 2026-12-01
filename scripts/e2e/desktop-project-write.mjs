@@ -11,7 +11,7 @@
 //   ⑤ 换一个会话后再次要求确认；取消的卡逐条列出没写的路径，取消前后目录快照完全一致；
 //   ⑥ 控制台干净。
 // 纯函数规则在 tests/project-write.test.mjs；这里只断言界面上与磁盘上看得见的东西。
-// 截图写到 SHOTS_DIR（缺省 mm-notes/shots-115）。
+// 截图写到 SHOTS_DIR（缺省 .verify/shots-115）。
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -21,7 +21,7 @@ import { capture, consoleErrors, createChecker, sleep, startApp, waitFor } from 
 
 const repoRoot = path.resolve(import.meta.dirname, '..', '..');
 const shotsDir = process.env.SHOTS_DIR
-  ?? path.resolve(repoRoot, '..', '..', 'mm-notes', 'shots-115');
+  ?? path.resolve(repoRoot, '.verify', 'shots-115');
 const tempBase = process.env.TMP_115 ?? path.resolve(shotsDir, '..', 'tmp-115');
 const { check, failures } = createChecker('[PROJECT-WRITE-#115]');
 

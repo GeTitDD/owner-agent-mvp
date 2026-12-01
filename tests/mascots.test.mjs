@@ -1,4 +1,4 @@
-// 桌宠皮肤注册表：Cindy 皮肤集、自定义覆盖、回退与 Codex 阶段映射。
+// 桌宠皮肤注册表：本机皮肤集、自定义覆盖、回退与 Codex 阶段映射。
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -16,36 +16,33 @@ const makeDirs = () => {
   const user = path.join(root, 'user');
   fs.mkdirSync(builtin, { recursive: true });
   fs.mkdirSync(user, { recursive: true });
-  for (const id of ['pululu', 'cindy', 'blackcat']) {
+  for (const id of ['gamma', 'alpha', 'beta']) {
     fs.writeFileSync(path.join(builtin, `${id}.png`), `png-${id}`);
   }
-  fs.writeFileSync(path.join(builtin, 'pululu.svg'), '<svg/>');
+  fs.writeFileSync(path.join(builtin, 'gamma.svg'), '<svg/>');
   return { root, builtin, user };
 };
 
-test('内置皮肤顺序与 Cindy 一致，并识别 png/svg', () => {
-  assert.deepEqual(MASCOT_SKINS, [
-    'cindy', 'blackcat', 'pululu', 'tarara', 'boli',
-    'whitesnow', 'annie', 'chaku', 'muffin', 'erika'
-  ]);
+test('无预装皮肤顺序，目录按 id 排序并识别 png/svg', () => {
+  assert.deepEqual(MASCOT_SKINS, []);
   const { builtin, user } = makeDirs();
   const catalog = listMascots({ builtinDir: builtin, userDir: user });
-  assert.deepEqual(catalog.skins.map((item) => item.id), ['cindy', 'blackcat', 'pululu']);
+  assert.deepEqual(catalog.skins.map((item) => item.id), ['alpha', 'beta', 'gamma']);
   assert.equal(catalog.skins.every((item) => item.builtin), true);
 });
 
 test('用户目录同名皮肤覆盖内置，manifest 可改显示名与默认值', () => {
   const { builtin, user } = makeDirs();
-  fs.writeFileSync(path.join(user, 'cindy.png'), 'custom-cindy');
+  fs.writeFileSync(path.join(user, 'alpha.png'), 'custom-alpha');
   fs.writeFileSync(path.join(user, 'my-pet.png'), 'custom-other');
   fs.writeFileSync(path.join(user, 'manifest.json'), JSON.stringify({
-    default: 'my-pet', labels: { 'my-pet': '我的宠物', cindy: 'Cindy 自定义' }
+    default: 'my-pet', labels: { 'my-pet': '我的宠物', alpha: '测试自定义' }
   }));
   const catalog = listMascots({ builtinDir: builtin, userDir: user });
-  const cindy = catalog.skins.find((item) => item.id === 'cindy');
+  const cindy = catalog.skins.find((item) => item.id === 'alpha');
   assert.equal(cindy.source, 'custom');
   assert.equal(cindy.builtin, false);
-  assert.equal(cindy.label, 'Cindy 自定义');
+  assert.equal(cindy.label, '测试自定义');
   assert.equal(catalog.skins.find((item) => item.id === 'my-pet').label, '我的宠物');
   assert.equal(catalog.default, 'my-pet');
 
@@ -57,18 +54,18 @@ test('用户目录同名皮肤覆盖内置，manifest 可改显示名与默认�
 test('无效配置回退到 manifest 默认或首个可用模板，再回退到首个可用皮肤', () => {
   const { builtin, user } = makeDirs();
   const fallback = resolveMascot({ builtinDir: builtin, userDir: user, skin: 'not-exist' });
-  assert.equal(fallback.skin, 'cindy');
+  assert.equal(fallback.skin, 'alpha');
   assert.equal(fallback.fallback, true);
 
   const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'mascot-empty-'));
-  const first = resolveMascot({ builtinDir: empty, userDir: empty, skin: 'cindy' });
+  const first = resolveMascot({ builtinDir: empty, userDir: empty, skin: 'alpha' });
   assert.equal(first.skin, '');
   assert.equal(first.file, '');
 });
 
 test('选择校验拒绝路径穿越与未知 id', () => {
   const { builtin, user } = makeDirs();
-  assert.equal(isValidMascotSelection({ builtinDir: builtin, userDir: user, skin: 'cindy' }), true);
+  assert.equal(isValidMascotSelection({ builtinDir: builtin, userDir: user, skin: 'alpha' }), true);
   assert.equal(isValidMascotSelection({ builtinDir: builtin, userDir: user, skin: '../../evil' }), false);
   assert.equal(isValidMascotSelection({ builtinDir: builtin, userDir: user, skin: 'nope' }), false);
 });

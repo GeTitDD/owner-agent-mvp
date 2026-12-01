@@ -1,13 +1,99 @@
+# Dependencies and generated output
 node_modules/
-.DS_Store
-*.sqlite
-*.sqlite-shm
-*.sqlite-wal
-coverage/
-*.log
-dist-companion/
 dist/
+dist-companion/
+coverage/
+*.tsbuildinfo
+.cache/
+.DS_Store
+*.log
 
+# Credentials, databases and local application state
+.env
+.env.*
+!.env.example
+*.sqlite
+*.sqlite-*
+*.db
+*.db-journal
+companion.json
+auth.json
 .owner-root-identity
+.owner-agent/
 
+# Local acceptance evidence and archives (including a local symlink)
+/.verify
 .verify/
+playwright-report/
+test-results/
+*.trace.zip
+owner-agent-local-*/
+
+# Private artwork: no redistribution license established
+/desktop/assets/mascots/petdex-*/
+/desktop/assets/mascots/petdex-manifest.json
+
+# Historical development material stays in the local archive
+/docs/reviews/
+/docs/acceptance/
+/docs/prototypes/
+/docs/agents/
+/docs/release-notes/
+/docs/assets/companion/
+/docs/assets/card-shell/
+/specs/
+/.cursor/
+/docs/ACCEPTANCE_E2E.md
+/docs/ACCEPTANCE_REPORT_V1.1.md
+/docs/COMPANION_V1_DELIVERY.md
+/docs/COMPANION_V1_PLAN.md
+/docs/DIRECTION.md
+/docs/ENGINEERING_DECISIONS.md
+/docs/ITERATION-ROADMAP.md
+/docs/ITERATION-STATUS.md
+/docs/KNOWLEDGE_LOOP_EVAL_V1.md
+/docs/KNOWLEDGE_LOOP_V1_DELIVERY.md
+/docs/KNOWLEDGE_LOOP_V1_PLAN.md
+/docs/LEGACY_README.md
+/docs/OBSERVER_V0_1_PLAN.md
+/docs/P2_KNOWLEDGE_EVOLUTION.md
+/docs/PSTACK_PLAYBOOKS_V1.md
+/docs/RELEASE_NOTES_V0.5.md
+/docs/RELEASE_NOTES_V1.0.md
+/docs/TECH_DEBT.md
+/docs/UI_GUIDE.md
+/docs/V1.1_OPENCLAW_FIRST.md
+/docs/knowledge-harvest-playbook.md
+
+# Archived legacy tools and automation are not part of the public workflow
+/.github/workflows/
+/scripts/e2e/desktop-companion.mjs
+/scripts/e2e/desktop-composer.mjs
+/scripts/e2e/desktop-decisions.mjs
+/scripts/e2e/desktop-focus-entries.mjs
+/scripts/e2e/desktop-focus-relocate.mjs
+/scripts/e2e/desktop-idea-capture.mjs
+/scripts/e2e/desktop-idea-promote.mjs
+/scripts/e2e/desktop-idea-sort.mjs
+/scripts/e2e/desktop-knowledge.mjs
+/scripts/e2e/desktop-library-export.mjs
+/scripts/e2e/desktop-library-feishu.mjs
+/scripts/e2e/desktop-library-versions.mjs
+/scripts/e2e/desktop-multiproject.mjs
+/scripts/e2e/desktop-ops-proposals.mjs
+/scripts/e2e/desktop-playbooks.mjs
+/scripts/e2e/desktop-project-delete.mjs
+/scripts/e2e/desktop-projects.mjs
+/scripts/e2e/desktop-sandbox-config.mjs
+/scripts/e2e/desktop-shell.mjs
+/scripts/e2e/desktop-since-last-seen.mjs
+/scripts/e2e/desktop-write-scope.mjs
+/scripts/import-petdex.py
+/tests/petdex-assets.test.mjs
+
+# No preinstalled mascot artwork
+/desktop/assets/mascots/*.png
+/desktop/assets/mascots/*.svg
+/desktop/assets/mascots/*.webp
+/desktop/assets/mascots/*.gif
+/desktop/assets/mascots/*/

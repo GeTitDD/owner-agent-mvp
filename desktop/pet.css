@@ -231,3 +231,6 @@ html, body {
 @media (prefers-reduced-motion: reduce) {
   .mascot, .sprite, .pet-tools { animation: none !important; transition: none; }
 }
+
+/* 原生 hidden 语义优先于布局样式，空资源时不残留图片或悬浮按钮。 */
+[hidden] { display: none !important; }

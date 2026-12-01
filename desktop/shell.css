@@ -3978,6 +3978,7 @@ button.session-name { cursor: pointer; }
 .appearance-body h3 { margin: 14px 0 4px; font-size: 13px; }
 .appearance-intro { margin: 0 0 10px; color: var(--muted); font-size: 11px; }
 .appearance-grid { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 9px; }
+.appearance-empty { grid-column: 1 / -1; margin: 8px 0; color: var(--muted); font-size: 11px; line-height: 1.6; }
 .appearance-card { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 8px 4px; border: 1px solid var(--line); border-radius: 12px; background: var(--bg); cursor: pointer; }
 .appearance-card[aria-pressed='true'] { border-color: var(--skill-line); background: var(--skill-bg); }
 .appearance-card b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11px; }

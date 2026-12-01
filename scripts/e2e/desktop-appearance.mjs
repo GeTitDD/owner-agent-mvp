@@ -1,4 +1,4 @@
-// 外观回归：真实模板、原生 IPC、宠物渲染和持久化；只替代文件选择取消与错误注入。
+// 外观回归：无预装资源、真实本机导入、窗口隐藏与恢复；仅替代系统选择器及失败注入。
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -7,13 +7,16 @@ import {startApp,connectCdp,findPanelTarget,waitFor,capture,consoleErrors} from 
 const root=fs.mkdtempSync(path.join(os.tmpdir(),'owner-appearance-'));
 const userData=path.join(root,'data');fs.mkdirSync(userData);
 fs.writeFileSync(path.join(userData,'companion.json'),JSON.stringify({model:'',gatewayUrl:'http://127.0.0.1:1'}));
+const source=path.join(root,'source');fs.mkdirSync(source);
+fs.writeFileSync(path.join(source,'sheet.svg'),'<svg xmlns="http://www.w3.org/2000/svg" width="128" height="144"><path fill="#4588cc" d="M0 0h128v144H0z"/></svg>');
+fs.writeFileSync(path.join(source,'pet.json'),JSON.stringify({id:'demo-motion',displayName:'合成动画',spritesheetPath:'sheet.svg',frameWidth:16,frameHeight:16}));
 const control=path.join(root,'control.json');fs.writeFileSync(control,'{}');
 const entry=path.join(root,'host.cjs');
 const mainEntry=process.env.OWNER_APPEARANCE_APP_ASAR?path.join(process.env.OWNER_APPEARANCE_APP_ASAR,'desktop/main.cjs'):path.resolve(import.meta.dirname,'../../desktop/main.cjs');
-fs.writeFileSync(entry,`const{ipcMain,dialog}=require('electron');const fs=require('node:fs');dialog.showOpenDialog=async()=>({canceled:true,filePaths:[]});const handle=ipcMain.handle.bind(ipcMain);ipcMain.handle=(name,handler)=>handle(name,async(event,input)=>{const f=JSON.parse(fs.readFileSync(${JSON.stringify(control)},'utf8'));if(f[name]){fs.writeFileSync(${JSON.stringify(control)},'{}');throw Error('隔离验收：外观操作暂时失败');}return handler(event,input);});require(${JSON.stringify(mainEntry)});`);
-const options={userData,ownerDb:path.join(root,'owner.sqlite'),knowledgeDb:path.join(root,'knowledge.sqlite'),entry,
+fs.writeFileSync(entry,`const{ipcMain,dialog,BrowserWindow}=require('electron');const fs=require('node:fs');const control=${JSON.stringify(control)};dialog.showOpenDialog=async()=>{const f=JSON.parse(fs.readFileSync(control,'utf8'));fs.writeFileSync(control,'{}');return f.selectedPath?{canceled:false,filePaths:[f.selectedPath]}:{canceled:true,filePaths:[]};};const handle=ipcMain.handle.bind(ipcMain);ipcMain.handle=(name,handler)=>handle(name,async(event,input)=>{const f=JSON.parse(fs.readFileSync(control,'utf8'));if(f[name]){fs.writeFileSync(control,'{}');throw Error('隔离验收：外观操作暂时失败');}const result=await handler(event,input);if(name==='companion:mascots:list')result._testWindows=Object.fromEntries(BrowserWindow.getAllWindows().map(w=>[w.webContents.getURL().includes('pet.html')?'pet':'panel',w.isVisible()]));return result;});require(${JSON.stringify(mainEntry)});`);
+const options={userData,ownerDb:path.join(root,'owner.sqlite'),knowledgeDb:path.join(root,'knowledge.sqlite'),entry,showPanel:false,
  env:{OWNER_AGENT_CHAT_FAKE:'0',OWNER_AGENT_WATCH_DIR:path.join(root,'watch')}};
-const shots=path.resolve(process.env.SHOTS_DIR||'.verify/appearance');fs.mkdirSync(shots,{recursive:true});
+const shots=path.resolve(process.env.SHOTS_DIR||'.verify/appearance-no-bundled');fs.mkdirSync(shots,{recursive:true});
 let app,p,pet;let passed=false;const checks=[];
 const check=(name,value)=>{assert.ok(value,name);checks.push(name);console.log('OK '+name);};
 const evaluate=code=>p.evaluate(code);
@@ -22,53 +25,52 @@ const click=async selector=>{
  await p.send('Input.dispatchMouseEvent',{type:'mousePressed',...point,button:'left',clickCount:1});await p.send('Input.dispatchMouseEvent',{type:'mouseReleased',...point,button:'left',clickCount:1});
 };
 const shot=async name=>{await capture(p,path.join(shots,name+'.png'));check(name+' 无横向溢出且操作区可见',await evaluate("document.documentElement.scrollWidth<=innerWidth+1&&document.querySelector('#appearanceDialog').scrollWidth<=document.querySelector('#appearanceDialog').clientWidth+1&&document.querySelector('#appearanceClose').getBoundingClientRect().bottom<=innerHeight"));};
-const open=async()=>{await evaluate('window.companion.openSkinPicker()');check('桌宠的皮肤选择打开真实模板选择器',await waitFor(p,"document.querySelector('#appearanceDialog')?.open",5000));check('模板读取完成',await waitFor(p,"document.querySelectorAll('[data-mascot-skin]').length>=60&&!document.querySelector('#appearanceRefresh').disabled"));};
+const open=async()=>{await evaluate('window.companion.openSkinPicker()');check('外观选择器打开',await waitFor(p,"document.querySelector('#appearanceDialog')?.open",5000));check('资源读取完成',await waitFor(p,"!document.querySelector('#appearanceRefresh').disabled&&!document.querySelector('#appearanceStatus').textContent.includes('正在')"));};
 try{
  app=await startApp(options);p=app.panel;
- check('输入区就绪',await waitFor(p,"!document.querySelector('#input').disabled"));
+ check('主输入区就绪',await waitFor(p,"!document.querySelector('#input').disabled"));
+ const initial=await evaluate('window.companion.mascots.list()');
+ check('全新配置没有预装资源和默认选择',initial.skins.length===0&&initial.current==='');
+ check('没有资源时自动打开主面板并隐藏桌宠窗口',initial._testWindows.panel===true&&initial._testWindows.pet===false);
+ if(process.env.OWNER_APPEARANCE_APP_ASAR)check('打包版本没有预装美术',initial.skins.length===0);
  await open();
- if(process.env.OWNER_APPEARANCE_APP_ASAR)check('真实打包资源包含完整前50套动画',await evaluate("(async()=>{const c=await window.companion.mascots.list();return c.skins.filter(s=>s.collection==='petdex').length===50&&c.skins.filter(s=>s.collection==='petdex').every(s=>s.url.includes('app.asar'));})()"));
- check('应用图标可解码显示',await evaluate("document.querySelector('#appearanceIcon').complete&&document.querySelector('#appearanceIcon').naturalWidth===1024"));
- check('真实内置模板六十项且默认 Petdex Boba',await evaluate("document.querySelectorAll('[data-mascot-skin]').length===60&&document.querySelector('[data-mascot-skin=petdex-01-boba]').getAttribute('aria-pressed')==='true'"));
- check('模板图片均成功解码',await waitFor(p,"[...document.querySelectorAll('#appearanceGrid img')].every(e=>e.complete&&e.naturalWidth>0)"));
- await shot('01-templates-light');
+ check('空态明确说明本机导入与无桌宠行为',await evaluate("document.querySelector('#appearanceGrid').textContent.includes('尚未导入桌宠')&&document.querySelector('#appearanceStatus').textContent.includes('不影响使用主面板')"));
+ check('应用图标可解码',await waitFor(p,"document.querySelector('#appearanceIcon').complete&&document.querySelector('#appearanceIcon').naturalWidth===1024"));
+ check('空态说明占满内容宽度',await evaluate("document.querySelector('.appearance-empty').getBoundingClientRect().width>=document.querySelector('#appearanceGrid').clientWidth-1"));
+ await shot('01-empty-light');
  pet=await connectCdp(await findPanelTarget(app.port,'pet.html'));
- check('桌宠默认显示下载的 Boba 动画',await waitFor(pet,"document.querySelector('#pet').dataset.skin==='petdex-01-boba'&&!document.querySelector('#sprite').hidden"));
- await capture(pet,path.join(shots,'02a-boba-pet.png'));
- const positions=new Set();for(let i=0;i<4;i+=1){positions.add(await pet.evaluate("getComputedStyle(document.querySelector('#sprite')).backgroundPosition"));await new Promise(r=>setTimeout(r,180));}
- check('下载的 Boba 动画帧实际推进',positions.size>1);
- await evaluate("(()=>{const e=document.querySelector('#appearanceSearch');e.value='#50';e.dispatchEvent(new Event('input',{bubbles:true}));})()");
- check('可按排名精确查到第50项',await evaluate("document.querySelectorAll('[data-mascot-skin]').length===1&&!!document.querySelector('[data-mascot-skin=petdex-50-anya-2]')"));
- await click('[data-mascot-skin=petdex-50-anya-2]');
- check('第50项也是真实可播放动画',await waitFor(pet,"document.querySelector('#pet').dataset.skin==='petdex-50-anya-2'&&!document.querySelector('#sprite').hidden"));
- await shot('02b-rank50-search');await capture(pet,path.join(shots,'02c-anya-pet.png'));
- await evaluate("(()=>{const e=document.querySelector('#appearanceSearch');e.value='';e.dispatchEvent(new Event('input',{bubbles:true}));})()");
-
- await click('[data-mascot-skin=blackcat]');
- check('桌宠实际显示原始黑猫 PNG',await waitFor(pet,"document.querySelector('#pet').dataset.skin==='blackcat'&&document.querySelector('#mascot').src.endsWith('/blackcat.png')"));
- await capture(pet,path.join(shots,'02-blackcat-pet.png'));
- await click('[data-mascot-skin=erika]');
- check('切换即时生效并写入配置',await waitFor(p,"document.querySelector('[data-mascot-skin=erika]').getAttribute('aria-pressed')==='true'&&!document.querySelector('#appearanceRefresh').disabled")&&JSON.parse(fs.readFileSync(path.join(userData,'companion.json'),'utf8')).mascotSkin==='erika');
- check('宠物窗口同步切换 Erika 模板',await waitFor(pet,"document.querySelector('#pet').dataset.skin==='erika'&&document.querySelector('#mascot').src.endsWith('/erika.png')"));
- await capture(pet,path.join(shots,'03-erika-pet.png'));await shot('04-erika-selected');
- fs.writeFileSync(control,JSON.stringify({'companion:mascots:set':true}));await click('[data-mascot-skin=muffin]');
- check('切换失败保留已选模板并给原因',await waitFor(p,"document.querySelector('#appearanceStatus').dataset.tone==='error'&&!document.querySelector('#appearanceRefresh').disabled")&&await evaluate("document.querySelector('[data-mascot-skin=erika]').getAttribute('aria-pressed')==='true'"));
- await shot('05-selection-error');
+ check('空资源不留下失效图片或悬浮按钮',await waitFor(pet,"document.querySelector('#mascot').hidden&&!document.querySelector('#mascot').hasAttribute('src')&&getComputedStyle(document.querySelector('.stage')).display==='none'"));
  await click('#appearanceImport');
- check('取消导入保留原模板',await waitFor(p,"!document.querySelector('#appearanceRefresh').disabled")&&JSON.parse(fs.readFileSync(path.join(userData,'companion.json'),'utf8')).mascotSkin==='erika');
- fs.writeFileSync(control,JSON.stringify({'companion:mascots:list':true}));await click('#appearanceRefresh');
- check('读取失败可原位重试',await waitFor(p,"document.querySelector('#appearanceStatus').dataset.tone==='error'&&!document.querySelector('#appearanceRefresh').disabled"));
- await click('#appearanceRefresh');check('重试恢复模板列表',await waitFor(p,"document.querySelector('#appearanceStatus').dataset.tone!=='error'&&!document.querySelector('#appearanceRefresh').disabled"));
- await p.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});await shot('06-templates-dark');
- await p.send('Emulation.setDeviceMetricsOverride',{width:380,height:560,deviceScaleFactor:1,mobile:false});await shot('07-small-window');
+ check('空态取消导入不创建资源',await waitFor(p,"document.querySelector('#appearanceStatus').textContent.includes('已取消')")&&(await evaluate('window.companion.mascots.list()')).skins.length===0);
+ fs.writeFileSync(control,JSON.stringify({selectedPath:path.join(source,'pet.json')}));await click('#appearanceImport');
+ check('真实导入保存资源并选中动画',await waitFor(p,"document.querySelector('[data-mascot-skin=demo-motion]')?.getAttribute('aria-pressed')==='true'"));
+ check('导入后实际显示动画并打开桌宠窗口',await waitFor(pet,"document.querySelector('#pet').dataset.skin==='demo-motion'&&!document.querySelector('#sprite').hidden")&&(await evaluate('window.companion.mascots.list()'))._testWindows.pet===true);
+ await capture(pet,path.join(shots,'02-imported-pet.png'));
+ for(const [id,color] of [['sample-blue','#4588cc'],['sample-red','#dd6677']])fs.writeFileSync(path.join(userData,'mascots',id+'.svg'),`<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><circle cx="50" cy="50" r="40" fill="${color}"/></svg>`);
+ await click('#appearanceRefresh');check('刷新读取本机静态资源',await waitFor(p,"document.querySelectorAll('[data-mascot-skin]').length===3&&!document.querySelector('#appearanceRefresh').disabled"));
+ await evaluate("(()=>{const e=document.querySelector('#appearanceSearch');e.value='sample-blue';e.dispatchEvent(new Event('input',{bubbles:true}));})()");
+ check('按名称搜索本机资源',await evaluate("document.querySelectorAll('[data-mascot-skin]').length===1"));await click('[data-mascot-skin=sample-blue]');
+ check('静态图即时生效并保存',await waitFor(pet,"document.querySelector('#pet').dataset.skin==='sample-blue'&&!document.querySelector('#mascot').hidden&&document.querySelector('#mascot').src.endsWith('/sample-blue.svg')")&&JSON.parse(fs.readFileSync(path.join(userData,'companion.json'))).mascotSkin==='sample-blue');
+ await evaluate("(()=>{const e=document.querySelector('#appearanceSearch');e.value='';e.dispatchEvent(new Event('input',{bubbles:true}));})()");await shot('03-local-resources');
+ fs.writeFileSync(control,JSON.stringify({'companion:mascots:set':true}));await click('[data-mascot-skin=sample-red]');
+ check('切换失败保留选择并显示原因',await waitFor(p,"document.querySelector('#appearanceStatus').dataset.tone==='error'&&!document.querySelector('#appearanceRefresh').disabled")&&await evaluate("document.querySelector('[data-mascot-skin=sample-blue]').getAttribute('aria-pressed')==='true'"));await shot('04-selection-error');
+ fs.writeFileSync(control,JSON.stringify({'companion:mascots:list':true}));await click('#appearanceRefresh');check('读取失败可重试',await waitFor(p,"document.querySelector('#appearanceStatus').dataset.tone==='error'&&!document.querySelector('#appearanceRefresh').disabled"));
+ await click('#appearanceRefresh');check('重试恢复列表',await waitFor(p,"document.querySelector('#appearanceStatus').dataset.tone!=='error'&&!document.querySelector('#appearanceRefresh').disabled"));
+ await p.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});await shot('05-dark');
+ await p.send('Emulation.setDeviceMetricsOverride',{width:380,height:560,deviceScaleFactor:1,mobile:false});await shot('06-small-window');
  await click('#appearanceClose');
- await evaluate("(()=>{const i=document.querySelector('#input');i.value='外观切换期间的多行草稿\\n不能丢';i.dispatchEvent(new Event('input',{bubbles:true}));})()");
- await click('#configToggle');await click('#appearanceOpen');
- check('配置箱也能打开模板选择',await waitFor(p,"document.querySelector('#appearanceDialog').open"));await click('#appearanceClose');check('关闭外观后底层配置仍保留',await waitFor(p,"!document.querySelector('#configBox').hidden&&!document.querySelector('#configClose').disabled"));await click('#configClose');
- check('打开关闭外观不丢草稿',await evaluate("document.querySelector('#input').value==='外观切换期间的多行草稿\\n不能丢'"));
- await app.stop();pet.close();pet=null;app=await startApp(options);p=app.panel;await open();
- check('重启保留选择与多行草稿',await evaluate("document.querySelector('[data-mascot-skin=erika]').getAttribute('aria-pressed')==='true'&&document.querySelector('#input').value.includes('不能丢')"));
- check('无渲染错误',consoleErrors(p).length===0);passed=true;
+ await evaluate("(()=>{const i=document.querySelector('#input');i.value='外观切换草稿\\n不能丢';i.dispatchEvent(new Event('input',{bubbles:true}));})()");
+ await click('#configToggle');await click('#appearanceOpen');check('配置箱外观入口可用',await waitFor(p,"document.querySelector('#appearanceDialog').open"));await click('#appearanceClose');check('关闭外观仍保留配置箱',await waitFor(p,"!document.querySelector('#configBox').hidden&&!document.querySelector('#configClose').disabled"));await click('#configClose');
+ check('草稿保持',await evaluate("document.querySelector('#input').value.includes('不能丢')"));
+ await app.stop();pet.close();pet=null;app=await startApp(options);p=app.panel;await evaluate('window.companion.showPanel()');await open();
+ check('重启保留选择和草稿',await evaluate("document.querySelector('[data-mascot-skin=sample-blue]').getAttribute('aria-pressed')==='true'&&document.querySelector('#input').value.includes('不能丢')"));
+ fs.rmSync(path.join(userData,'mascots'),{recursive:true});await click('#appearanceRefresh');
+ check('本机资源移走后恢复空态',await waitFor(p,"document.querySelector('#appearanceGrid').textContent.includes('尚未导入桌宠')"));
+ pet=await connectCdp(await findPanelTarget(app.port,'pet.html'));
+ check('资源丢失后清除旧画面',await waitFor(pet,"document.querySelector('#pet').dataset.skin===''&&document.querySelector('#mascot').hidden&&!document.querySelector('#mascot').hasAttribute('src')"));
+ check('资源丢失后隐藏桌宠窗口',!(await evaluate('window.companion.mascots.list()'))._testWindows.pet);
+ await p.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});await p.send('Emulation.setDeviceMetricsOverride',{width:380,height:560,deviceScaleFactor:1,mobile:false});await shot('07-empty-small-dark');
+ check('无渲染异常',consoleErrors(p).length===0);passed=true;
 }finally{
  pet?.close();await app?.stop();fs.writeFileSync(path.join(shots,'acceptance.json'),JSON.stringify({passed,checks,root,modelCalls:0,screenshots:fs.readdirSync(shots).filter(f=>f.endsWith('.png'))},null,2));console.log(`${passed?'PASS':'FAIL'} ${checks.length} checks; ${shots}`);
 }

@@ -1,4 +1,4 @@
-// 桌宠皮肤（mascot）注册表：兼容 Cindy 静态皮肤与 Codex Pet 动画包。
+// 桌宠皮肤（mascot）注册表：兼容本机静态皮肤与 Codex Pet 动画包。
 //
 // 支持两类皮肤：
 //   1. 静态：userDir / builtinDir 下的 png/svg/webp/gif；
@@ -8,13 +8,10 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-/** 与 Cindy AgentIslandMascotSkin 对齐的内置皮肤顺序。 */
-export const MASCOT_SKINS = Object.freeze([
-  'cindy', 'blackcat', 'pululu', 'tarara', 'boli',
-  'whitesnow', 'annie', 'chaku', 'muffin', 'erika'
-]);
-export const DEFAULT_MASCOT_SKIN = 'petdex-01-boba';
-const BUILTIN_LABELS = Object.freeze({cindy:'Cindy',blackcat:'黑猫',pululu:'Pululu（简约）',tarara:'Tarara',boli:'Boli',whitesnow:'白雪',annie:'Annie',chaku:'Chaku',muffin:'Muffin',erika:'Erika'});
+// 公开版本不预装美术，默认从本机用户资源选择；保留空的内置顺序供调用方兼容。
+export const MASCOT_SKINS = Object.freeze([]);
+export const DEFAULT_MASCOT_SKIN = '';
+const BUILTIN_LABELS = Object.freeze({});
 
 /** Codex / Agent Island 会话阶段（用于与外部会话快照对接）。 */
 export const SESSION_PHASES = Object.freeze([

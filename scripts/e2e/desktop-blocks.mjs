@@ -9,14 +9,14 @@
 //   ③ 窄宽度（380px）整条对话流没有横向溢出，块的左右边都在流内；
 //   ④ 控制台无错误。
 // 纯函数规则在 tests/shell-blocks.test.mjs；这里只断言界面上看得见的东西。
-// 截图：块全览 / 提问块 / 窄宽度，写到 SHOTS_DIR（缺省 mm-notes/shots-109）。
+// 截图：块全览 / 提问块 / 窄宽度，写到 SHOTS_DIR（缺省 .verify/shots-109）。
 import fs from 'node:fs';
 import path from 'node:path';
 import { capture, consoleErrors, createChecker, sleep, startApp, waitFor } from './lib/cdp.mjs';
 
 const repoRoot = path.resolve(import.meta.dirname, '..', '..');
 const shotsDir = process.env.SHOTS_DIR
-  ?? path.resolve(repoRoot, '..', '..', 'mm-notes', 'shots-109');
+  ?? path.resolve(repoRoot, '.verify', 'shots-109');
 const tempBase = process.env.TMP_109 ?? path.resolve(shotsDir, '..', 'tmp-109');
 const { check, failures } = createChecker('[BLOCKS-#109]');
 
