@@ -1,6 +1,6 @@
 # 贡献指南
 
-欢迎报告问题、改进文档和提交代码。先阅读 [产品边界](docs/PRODUCT.md)、[领域术语](GLOSSARY.md) 与本页。参与即遵守 [行为准则](CODE_OF_CONDUCT.md)。
+欢迎报告问题、改进文档和提交代码。先阅读 [当前架构与术语](../docs/architecture.md) 与本页。参与即遵守 [行为准则](CODE_OF_CONDUCT.md)。
 
 ## 环境与检查
 
@@ -40,12 +40,20 @@ npm run e2e:desktop:config-box
 - 新增可执行 `.mjs/.cjs/.js` 必须加入 `scripts/check-files.json`。
 - 不增加无必要依赖；保留锁文件，不顺手升级无关依赖。
 - 第三方技能与美术保留原始字节、来源、摘要和许可，不统一格式化。
-- 观察层只读；写入按目的地判定，见 [ADR-0012](docs/adr/0012-write-by-destination.md)。
+- 观察层只读；写入按目的地判定，见 [架构中的写入约束](../docs/architecture.md#边界)。
 - 同一事实一处权威，保留指针；同步冲突交人；不恢复多档位面板。
 - 不提交数据库、凭据、个人配置、真实项目素材、录屏、构建产物或授权不明的资源。删除前核对引用和本机保留需求。
 
 ## Issue 与 PR
 
-使用仓库 issue 模板，描述复现、期望/实际和环境，先脱敏。架构、权限边界和数据范围变化先讨论；小修复可以直接 PR。一个 PR 解决一个问题，说明理由、测试、视觉验收和风险。用户可见改动更新 README 最新日期区块及 `docs/releases/release-notes.md`。
+使用仓库 issue 模板，描述复现、期望/实际和环境，先脱敏。架构、权限边界和数据范围变化先讨论；小修复可以直接 PR。一个 PR 解决一个问题，说明理由、测试、视觉验收和风险。用户可见改动更新 README 最新日期区块及 `CHANGELOG.md`。
 
 新增贡献按仓库 MIT 许可提供；第三方内容只能按其合法授权引入并保留声明，无需签额外 CLA。不要复制无权重新授权的代码。安全问题按 [SECURITY.md](SECURITY.md) 私密报告。
+
+## 构建和目录
+
+现行使用、模型配置和隔离数据示例见 [使用指南](../docs/usage.md)。`npm run` 列出可用开发入口；新增执行脚本登记语法清单，历史验收记录保存在被忽略的 `.verify/` 或仓库外。
+
+`npm run desktop:dir`、`npm run desktop:pack` 面向 Windows x64；其他目标用 electron-builder 显式指定，例如 `npx electron-builder --mac dir`。产物在被忽略的 `dist-companion/`；跨平台构建不等于已在目标平台运行。保留 Monty 原生准备步骤以及 LICENSE、NOTICE、第三方声明和资源许可。
+
+可选集成有自己的 package.json 与锁文件，无需随桌面核心一起安装。技能、领域声明和许可证是运行或分发所需资料；原始字节、来源与摘要保持一致。每项现行说明只维护一份，历史设计与评审留在本机归档，不恢复为公开目录的平行文档。

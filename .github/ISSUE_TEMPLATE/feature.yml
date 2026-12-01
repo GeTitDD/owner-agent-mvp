@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         这个产品有明确的方向性约束：观察层只读、写入按目的地分级、单入口卡片。
-        提方案前请先读 CONTRIBUTING.md 与 `docs/adr/`。
+        提方案前请先读 .github/CONTRIBUTING.md 与 `docs/architecture.md`。
   - type: textarea
     id: problem
     attributes:

@@ -19,7 +19,7 @@ export const PATCH_LIMITS = {
   maxMaterialBytes: 262144
 };
 
-// Minimal deny-list policy (documented in docs/reference/PATCH_CODING_WORKER.md): git internals,
+// 最小拒绝列表（约束见 docs/architecture.md）：Git 内部目录等，
 // Pi runtime files, the owner identity marker, env/secret/credential material and private
 // keys are never patchable, even when an owner accidentally allows a broad directory.
 const DENY_SEGMENTS = new Set(['.git', '.pi', '.owner-root-identity']);

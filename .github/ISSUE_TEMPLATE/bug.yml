@@ -7,7 +7,7 @@ body:
     attributes:
       value: |
         请先删掉密钥、webhook、审批令牌与项目路径中的隐私。
-        安全漏洞不要在这里提，见 SECURITY.md。
+        安全漏洞不要在这里提，见 .github/SECURITY.md。
   - type: textarea
     id: what
     attributes:

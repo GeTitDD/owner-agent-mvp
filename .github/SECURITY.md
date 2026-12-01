@@ -2,7 +2,7 @@
 
 ## 支持和报告
 
-安全修复面向 `main`；历史 beta 不承诺回补。请使用 [GitHub 私密漏洞报告](https://github.com/GeTitDD/owner-agent-mvp/security/advisories/new)。如入口不可用，先联系仓库维护者请求私密渠道，公开 issue 仅写「需要安全联系渠道」，不要贴漏洞细节或秘密。
+安全修复面向 `main`；历史 beta 不承诺回补。请使用 [GitHub 私密漏洞报告](https://github.com/GeTitDD/owner_Pi/security/advisories/new)。如入口不可用，先联系仓库维护者请求私密渠道，公开 issue 仅写「需要安全联系渠道」，不要贴漏洞细节或秘密。
 
 不要公开 API key、webhook、审批令牌、Pi auth.json、完整数据库、真实代码或含隐私的路径。报告应包含脱敏环境、复现、影响范围和预期边界。
 
@@ -27,4 +27,4 @@
 
 绕过只读工具面或确认、确认内容与实际落点不一致、跨项目记忆泄露、密钥出现在 UI/日志/导出、恶意 Markdown 或非本窗口 IPC 调用，均应报告。模型幻觉本身不等于权限漏洞，但因错误引用、越权或静默变更造成的边界失守属于安全问题。
 
-详见 [数据目录](docs/DEPLOYMENT.md)、[架构](docs/ARCHITECTURE.md) 与 [贡献规则](CONTRIBUTING.md)。
+详见 [数据目录](../docs/usage.md#数据位置与隔离试用)、[架构](../docs/architecture.md) 与 [贡献规则](CONTRIBUTING.md)。

@@ -153,4 +153,4 @@ Sandbox 复测 → pass → 结果展示。
 - 不做 job 创建表单（提交走聊天工具）。
 - 不做品牌替换，只在 Control UI 内增加一个页面。
 - 浏览器直连要求 loopback HTTP；HTTPS Gateway 需要额外方案。
-- 非关键的审计/隔离加固记录在 `docs/TECH_DEBT.md`。
+- 当前安全约束见 [架构](../../docs/architecture.md) 和 [安全策略](../../.github/SECURITY.md)；旧设计记录保存在本机归档。

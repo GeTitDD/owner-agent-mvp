@@ -97,3 +97,18 @@ owner-agent-local-*/
 /desktop/assets/mascots/*.webp
 /desktop/assets/mascots/*.gif
 /desktop/assets/mascots/*/
+
+# Historical documentation is kept in the local archive
+/docs/adr/
+/docs/reference/
+/docs/releases/
+/docs/assets/showcase/
+/docs/DEPLOYMENT.md
+/docs/DEVELOPMENT.md
+/docs/MASCOT_PACK.md
+/docs/PRODUCT.md
+/docs/README.md
+/docs/ROADMAP.md
+/docs/THIRD_PARTY_NOTICES.md
+/GLOSSARY.md
+/plugins/*/README.zh-CN.md

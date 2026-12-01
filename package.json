@@ -113,7 +113,7 @@
       "package.json",
       "LICENSE",
       "NOTICE",
-      "docs/THIRD_PARTY_NOTICES.md",
+      "resources/licenses/THIRD_PARTY_NOTICES.md",
       "resources/licenses/**/*"
     ],
     "directories": {
@@ -159,11 +159,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/GeTitDD/owner-agent-mvp.git"
+    "url": "git+https://github.com/GeTitDD/owner_Pi.git"
   },
-  "homepage": "https://github.com/GeTitDD/owner-agent-mvp#readme",
+  "homepage": "https://github.com/GeTitDD/owner_Pi#readme",
   "bugs": {
-    "url": "https://github.com/GeTitDD/owner-agent-mvp/issues"
+    "url": "https://github.com/GeTitDD/owner_Pi/issues"
   },
   "keywords": [
     "electron",

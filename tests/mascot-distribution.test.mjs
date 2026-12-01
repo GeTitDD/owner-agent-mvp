@@ -9,8 +9,8 @@ const builtinDir=path.resolve(import.meta.dirname,'../desktop/assets/mascots');
 
 test('不分发预装美术，旧模板失效时返回明确空结果',()=>{
  assert.deepEqual(listMascots({builtinDir}).skins.map(item=>item.id),[...MASCOT_SKINS]);
- assert.equal(fs.readdirSync(builtinDir).some(name=>name.startsWith('petdex-')),false);
- assert.equal(fs.readdirSync(builtinDir).some(name=>/\.(png|svg|webp|gif)$/u.test(name)),false);
+ assert.equal((fs.existsSync(builtinDir)?fs.readdirSync(builtinDir):[]).some(name=>name.startsWith('petdex-')),false);
+ assert.equal((fs.existsSync(builtinDir)?fs.readdirSync(builtinDir):[]).some(name=>/\.(png|svg|webp|gif)$/u.test(name)),false);
  const missing=resolveMascot({builtinDir,skin:'petdex-01-boba'});
  assert.equal(missing.skin,'');assert.equal(missing.fallback,true);
 });
