@@ -19,7 +19,7 @@
     "knowledge": "node bin/knowledgectl.mjs",
     "knowledge:eval": "node scripts/knowledge-loop/eval-real.mjs",
     "knowledge:eval:hard": "node scripts/knowledge-loop/eval-hard.mjs",
-    "desktop": "electron desktop/main.cjs",
+    "desktop": "node scripts/start.mjs",
     "demo:owner": "node examples/owner-demo.mjs",
     "demo:jobs": "node examples/task-coordinator-demo.mjs",
     "demo:pi": "node examples/pi-worker-demo.mjs",
@@ -93,9 +93,11 @@
     "e2e:desktop:knowledge-edit": "node scripts/e2e/desktop-knowledge-edit.mjs",
     "e2e:desktop:markdown-tables": "node scripts/e2e/desktop-markdown-tables.mjs",
     "e2e:desktop:legacy-source": "node scripts/e2e/desktop-reference-feedback.mjs --closed-loop --legacy-source",
-    "start": "electron desktop/main.cjs",
+    "start": "node scripts/start.mjs",
     "check:repo": "node scripts/check-repository.mjs",
-    "e2e:desktop:chat-turns": "node scripts/e2e/desktop-chat-turns.mjs"
+    "e2e:desktop:chat-turns": "node scripts/e2e/desktop-chat-turns.mjs",
+    "setup": "node scripts/setup.mjs",
+    "e2e:desktop:model-connection": "node scripts/e2e/desktop-model-connection.mjs"
   },
   "main": "desktop/main.cjs",
   "build": {
@@ -172,5 +174,8 @@
     "project-memory",
     "read-only-agent",
     "owner-companion"
-  ]
+  ],
+  "overrides": {
+    "cross-spawn": "7.1.0"
+  }
 }

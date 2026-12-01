@@ -4,7 +4,7 @@
 
 ## 环境与检查
 
-使用 Node.js 22（至少 22.13）、Git 和当前平台的 Electron。`npm ci` 后：
+使用 Node.js 22（至少 22.13）、Git 和当前平台的 Electron。`npm run setup` 后：
 
 ```sh
 npm test

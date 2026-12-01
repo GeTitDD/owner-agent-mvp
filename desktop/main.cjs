@@ -136,6 +136,8 @@ let chatTurnsStarting = null;
 let chatTurns = null;
 // 模型目录：读 Pi 的 provider/model 清单，给配置箱做「已装模型」下拉。
 let modelCatalogModule = null;
+let modelConnection = null;
+let modelConnectionStarting = null;
 // #89：项目库视图与快照存储。视图复用 src/project-library.mjs，快照落 owner 库的同一连接。
 let projectLibraryModule = null;
 // #139：定位屏的计数 / 归因 / 排序（纯函数，只在进入定位屏或点「刷新」时按需加载）。
@@ -3373,6 +3375,17 @@ const registeredProject = async (projectId, missingMessage = '新建会话要选
   return project;
 };
 
+const getModelConnection = async () => {
+  if(quitting)throw Error('应用正在退出');
+  if(modelConnection)return modelConnection;
+  if(!modelConnectionStarting)modelConnectionStarting=(async()=>{
+    const {ModelConnection}=await importEsm('../src/model-connection.mjs');
+    if(quitting)throw Error('应用正在退出');
+    modelConnection=new ModelConnection();return modelConnection;
+  })().catch(error=>{modelConnectionStarting=null;throw error;});
+  return modelConnectionStarting;
+};
+
 const registerIpc = () => {
   const fromCompanion = (event) =>
     [pet?.webContents, panel?.webContents].filter(Boolean).includes(event.sender);
@@ -3536,7 +3549,19 @@ const registerIpc = () => {
     const selection = await importEsm('../src/pi-model-catalog.mjs');
     const runtime = await selection.createPiModelRuntime();
     const catalog = mod.modelCatalogOf(runtime);
-    return { ...catalog, current: config.model || '', diagram: config.diagramModel || '' };
+    return { ...catalog, current: config.model || '', diagram: config.diagramModel || '', configPath: path.join(selection.piAgentDir(), 'models.json') };
+  });
+
+  // 测试只接受模型身份和明确点击，不接受项目材料、提示正文、服务地址或鉴权值。
+  ipcMain.handle('companion:model-test', async (event, input) => {
+    if (!fromCompanion(event)) throw new Error('Unauthorized');
+    const allowed=['requestId','model','confirmed'];
+    if(!input||Object.keys(input).some(key=>!allowed.includes(key)))throw Error('测试参数无效');
+    return (await getModelConnection()).test(input);
+  });
+  ipcMain.handle('companion:model-test-cancel', async (event, input) => {
+    if (!fromCompanion(event)) throw new Error('Unauthorized');
+    return (await getModelConnection()).cancel(String(input?.requestId??''));
   });
 
   // Electron Adapter 只核对调用来源和转送事件；执行顺序由对话轮次 Module 统一负责。
@@ -5700,6 +5725,7 @@ app.on('before-quit', (event) => {
   }
   quitting = true;
   chatTurns?.dispose();
+  modelConnection?.dispose();
   try { dreamingDesktop?.dispose(); } catch { /* 继续关闭；未提交结果不进入当前知识。 */ }
   if (observationSuspendHandler) powerMonitor.removeListener('suspend', observationSuspendHandler);
   if (observationResumeHandler) powerMonitor.removeListener('resume', observationResumeHandler);

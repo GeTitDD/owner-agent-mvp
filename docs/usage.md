@@ -4,13 +4,57 @@
 
 ## 启动与模型
 
-安装 Node.js 22（至少 22.13）、npm 与 Git，在仓库根目录执行 `npm ci`、`npm start`。首次启动 Electron 可能下载平台运行时，需要网络。OpenClaw、Cindy、Docker 和 GitHub 令牌只供相应可选功能使用。
+安装 Node.js 22（至少 22.13）、npm 与 Git，在仓库根目录执行 `npm run setup`、`npm start`。安装步骤会显示依赖和运行组件进度；完成后启动不再暗中下载。OpenClaw、Cindy、Docker 和 GitHub 令牌只供相应可选功能使用。
+
+## 模型配置
+
+Pi SDK 和本地模型目录随应用提供，不需要先安装或登录 Pi 命令行。标准服务商可以使用其环境变量，在同一终端设置后再运行 `npm start`；例如 DeepSeek 使用 `DEEPSEEK_API_KEY`。Windows PowerShell 的设置方式为 `$env:DEEPSEEK_API_KEY='你的服务商密钥'`，macOS/Linux 为 `export DEEPSEEK_API_KEY='你的服务商密钥'`。点击欢迎页「连接一个模型」，或打开齿轮，在目录中选择凭据已就绪的模型。点击「测试连接」明确发送固定短句，成功后保存，再发送问题。
 
 在齿轮菜单选择 `provider/model`。应用经 Pi SDK 使用 `~/.pi/agent/` 的模型目录、凭据或服务商环境变量，例如 `DEEPSEEK_API_KEY`；自定义兼容接口由本机 Pi 模型配置提供。应用不会自动读取仓库 `.env`，进程启动后新增的环境变量需重启才能继承。
 
-主模型留空不连接模型，保存配置不代表连接已验证。无模型时仍可浏览本地资料、核对版本及回退。连接失败可用「模型设置」「重试原问题」或「取回问题」，不会清空正在编辑的下一条草稿。
+主模型留空不连接模型，保存配置不代表连接已验证。测试可能产生少量费用，只发送固定短句，不带项目、历史、技能或记忆；测试本身不保存模型选择，也不创建对话。可取消；15 秒未完成会提示超时，支持重试。测试结果只代表本次收到回复，不代表回答质量；重新打开设置需重新测试。无模型时仍可浏览本地资料、核对版本及回退。连接失败可用「模型设置」「重试原问题」或「取回问题」，不会清空正在编辑的下一条草稿。
 
 模型请求可能包含问题、选定记忆和必要只读工具结果。本地保存不等于离线推理；人工资料提炼和 Dreaming 的发送范围在预览中确认。详见 [安全策略](../.github/SECURITY.md)。
+
+### 自定义兼容接口
+
+只有自定义地址或模型未在目录中时，才需要编辑本机 `~/.pi/agent/models.json`。以下为支持 OpenAI Chat Completions 协议的配置示例；将地址与模型 id 替换为服务商实际提供的值：
+
+```json
+{
+  "providers": {
+    "my-provider": {
+      "baseUrl": "https://your-provider.example/v1",
+      "api": "openai-completions",
+      "apiKey": "$MODEL_API_KEY",
+      "models": [{
+        "id": "your-model-id", "name": "My model", "reasoning": false,
+        "input": ["text"], "contextWindow": 32000, "maxTokens": 1024,
+        "cost": {"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0}
+      }]
+    }
+  }
+}
+```
+
+`apiKey` 中的 `$MODEL_API_KEY` 表示读取环境变量，不是字面密钥。启动前设置该变量，然后在齿轮中刷新目录、选择 `my-provider/your-model-id` 并保存。窗口大小、输出上限和协议类型应按实际模型修改；示例费用为零只表示目录元数据，不代表服务商免费。配置文件保存在个人目录，不能放进公开仓库。
+
+## 安装与启动故障
+
+`npm run setup` 检查 Node.js、平台和 Git，安装锁定依赖，再下载并校验 Electron。默认从 GitHub 官方地址下载；进度会持续输出，失败自动重试一次。Ctrl+C 取消后可重新执行，已完成的依赖阶段不重复安装；未完成的下载可能重新开始，完整下载缓存会复用。不要同时运行安装和应用。
+
+```sh
+npm run setup -- --check          # 只读检查，未就绪返回非零退出码
+npm run setup                    # 重试或完成安装
+npm run setup -- --source=mirror # GitHub 受限时显式使用 npmmirror
+npm start
+```
+
+镜像命令在 macOS、Linux 和 PowerShell 格式相同。npmmirror 是第三方来源，下载仍校验锁定 Electron 包自带的摘要；不会改变 npm 注册表或模型服务地址。`--retries=0|1|2` 可调整本次下载重试次数。安装恢复按阶段进行，不承诺中断字节的断点续传。Windows 原生运行仍需目标平台验收。
+
+`npm start` 检查运行组件，缺失时给出安装命令，避免把漫长下载藏在启动里。开发者仍可使用 `npm ci`，但首次打开前应运行 `npm run setup` 完成组件准备。
+
+浅克隆不带完整历史，日常运行不依赖旧提交；需要历史时运行 `git fetch --unshallow`。部分 npm 镜像不支持审计端点，可用 `npm audit --omit=dev --registry=https://registry.npmjs.org` 单独核对运行依赖，不要直接使用强制修复。
 
 ## 项目与上下文恢复
 

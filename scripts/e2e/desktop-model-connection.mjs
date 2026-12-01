@@ -1,0 +1,63 @@
+// 真实 Electron、IPC 与 SDK 经本机 HTTP 验证首次连接；隔离凭据与项目数据。
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import assert from 'node:assert/strict';
+import {startApp,capture,waitFor,consoleErrors} from './lib/cdp.mjs';
+import {seedModelFixture,startModelFixture} from './lib/model-fixture.mjs';
+const root=fs.mkdtempSync(path.join(os.tmpdir(),'owner-connection-'));
+const shots=path.resolve(process.env.SHOTS_DIR||'.verify/onboarding/connection');fs.mkdirSync(shots,{recursive:true});
+const server=await startModelFixture(),userData=path.join(root,'data'),piHome=path.join(root,'pi');fs.mkdirSync(userData);
+seedModelFixture(path.join(piHome,'agent'),server.baseUrl);
+fs.writeFileSync(path.join(userData,'companion.json'),JSON.stringify({model:'',gatewayUrl:'http://127.0.0.1:1'}));
+const options={userData,ownerDb:path.join(root,'owner.sqlite'),knowledgeDb:path.join(root,'knowledge.sqlite'),env:{OWNER_AGENT_PI_HOME:piHome,OWNER_AGENT_CHAT_FAKE:'0',OWNER_AGENT_WATCH_DIR:path.join(root,'watch')}};
+let app,panel,passed=false;const checks=[];
+const check=(label,value)=>{assert.ok(value,label);checks.push(label);console.log('OK '+label);};
+const evaluate=code=>panel.evaluate(code);
+const click=async selector=>{
+ const point=await evaluate(`(()=>{const e=document.querySelector(${JSON.stringify(selector)});if(!e||e.disabled||!e.getClientRects().length)throw Error('不可点击 '+${JSON.stringify(selector)});e.scrollIntoView({block:'nearest'});const r=e.getBoundingClientRect();return{x:r.x+r.width/2,y:r.y+r.height/2};})()`);
+ await panel.send('Input.dispatchMouseEvent',{type:'mousePressed',...point,button:'left',clickCount:1});
+ await panel.send('Input.dispatchMouseEvent',{type:'mouseReleased',...point,button:'left',clickCount:1});
+};
+const fill=async(selector,value)=>{await click(selector);await evaluate(`document.querySelector(${JSON.stringify(selector)}).select()`);await panel.send('Input.insertText',{text:value});};
+const state=()=>evaluate(`document.querySelector('[data-model-test-status]').dataset.state`);
+const waitState=async value=>check('连接反馈：'+value,await waitFor(panel,`document.querySelector('[data-model-test-status]')?.dataset.state===${JSON.stringify(value)}`));
+const shot=async name=>{await capture(panel,path.join(shots,name+'.png'));check(name+' 无横向溢出',await evaluate(`document.documentElement.scrollWidth<=innerWidth+1&&[...document.querySelectorAll('.cfg-group,.cfg-connect-actions')].filter(e=>e.getClientRects().length).every(e=>e.scrollWidth<=e.clientWidth+1)`));};
+const open=async()=>{await click('#configToggle');check('模型设置加载完成',await waitFor(panel,`!!document.querySelector('[data-cfg=model]')&&!document.querySelector('#configSave').disabled`));};
+try{
+ app=await startApp(options);panel=app.panel;
+ check('首次欢迎提供连接模型入口',await waitFor(panel,`!!document.querySelector('#firstModelConnect')&&!document.querySelector('#input').disabled`));
+ await shot('01-welcome');await fill('#input','私密未发送草稿——连接测试不得读取');await click('#firstModelConnect');
+ check('入口定位模型设置',await waitFor(panel,`!!document.querySelector('[data-cfg=model]')&&!document.querySelector('#configSave').disabled`));
+ check('未选模型不可测试',await evaluate(`document.querySelector('[data-model-test]').disabled`));
+ check('打开设置不请求模型',server.requests.length===0);
+ await fill('[data-cfg=model]','fixture-local/check');
+ check('检测到凭据后按钮可用',await evaluate(`!document.querySelector('[data-model-test]').disabled`));
+ await click('.cfg-model-help summary');await evaluate(`document.querySelector('.cfg-model-help').scrollIntoView({block:'start'})`);await shot('02-guide');
+ await click('[data-model-test]');await waitState('verified');
+ check('测试只发送固定短句',server.requests.length===1&&server.requests[0].body.messages.length===1&&server.requests[0].body.messages[0].content==='Reply with OK only.'&&!server.requests[0].body.tools);
+ check('连接成功不保存选择',JSON.parse(fs.readFileSync(path.join(userData,'companion.json'),'utf8')).model==='');
+ check('草稿未丢失',await evaluate(`document.querySelector('#input').value.includes('私密未发送草稿')`));
+ await shot('03-success');
+ server.setMode('auth');await click('[data-model-test]');await waitState('auth');await shot('04-auth-error');
+ server.setMode('slow');await click('[data-model-test]');await waitState('testing');await click('[data-model-test-cancel]');await waitState('cancelled');
+ await click('[data-model-test]');await waitState('testing');await fill('[data-cfg=model]','fixture-local/missing');
+ check('更换模型撤下旧测试状态',await state()==='idle');
+ await fill('[data-cfg=model]','fixture-local/check');await click('[data-model-test]');await waitState('testing');await click('#configClose');await open();
+ check('关闭后重开不接收旧结果',await state()==='idle');
+ server.setMode('ok');await fill('[data-cfg=model]','fixture-local/check');await click('[data-model-test]');await waitState('verified');
+ await panel.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'dark'}]});await evaluate(`document.querySelector('[data-model-test-status]').scrollIntoView({block:'center'})`);await shot('05-dark');
+ await panel.send('Emulation.setDeviceMetricsOverride',{width:380,height:620,deviceScaleFactor:1,mobile:false});await evaluate(`document.querySelector('[data-model-test-status]').scrollIntoView({block:'center'})`);await shot('06-narrow');
+ await panel.send('Emulation.clearDeviceMetricsOverride');await panel.send('Emulation.setEmulatedMedia',{features:[{name:'prefers-color-scheme',value:'light'}]});
+ await click('#configSave');check('配置保存完成',await waitFor(panel,`document.querySelector('#configStatus').textContent.includes('已保存')&&!document.querySelector('#configSave').disabled`));
+ await click('#configClose');await fill('#input','请介绍首次连接后的使用方法');await click('#send');
+ check('测试后对话经真实 SDK 成功',await waitFor(panel,`document.querySelector('#messages').textContent.includes('这是一条本机协议验收回复')&&document.querySelector('#send').textContent==='发送'`));
+ await shot('07-chat');await app.stop({graceful:true});app=await startApp(options);panel=app.panel;
+ check('重启后保留回复',await waitFor(panel,`document.querySelector('#messages').textContent.includes('这是一条本机协议验收回复')`));
+ await open();check('重启保留模型选择，重新标记连接未测试',await evaluate(`document.querySelector('[data-cfg=model]').value==='fixture-local/check'&&document.querySelector('[data-model-test-status]').dataset.state==='idle'`));
+ check('凭据未出现在界面',!await evaluate(`document.body.innerText.includes('FIXTURE-NOT-A-REAL-CREDENTIAL')`));
+ check('无渲染异常',consoleErrors(panel).length===0);
+ fs.writeFileSync(path.join(shots,'acceptance.json'),JSON.stringify({platform:process.platform,checks,model:'real SDK + local HTTP fixture',limitations:['Windows 未原生验收','不代表真实提供商回答质量']},null,2));
+ passed=true;console.log('PASS '+checks.length+' assertions');
+}catch(error){if(panel){await capture(panel,path.join(shots,'FAILED.png')).catch(()=>{});console.error(await evaluate('document.body.innerText').catch(()=>''));}console.error(app?.log.join('').slice(-2000));throw error;}
+finally{await app?.stop();await server.close();if(passed)fs.rmSync(root,{recursive:true,force:true});}

@@ -1137,6 +1137,7 @@
     projectToggle.addEventListener('click', () => setProjectPopover(projectPopover.hidden));
     projectAdd?.addEventListener('click', () => void addProject());
     firstProjectAdd?.addEventListener('click', () => void addProject());
+    $('firstModelConnect')?.addEventListener('click',()=>ctx.ui.config?.openSection('model'));
 
     projectList.addEventListener('click', (event) => {
       const button = event.target.closest?.('button[data-project]');

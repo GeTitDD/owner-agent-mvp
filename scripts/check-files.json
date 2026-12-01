@@ -380,5 +380,14 @@
   "tests/mascot-distribution.test.mjs",
   "src/chat-turns.mjs",
   "tests/chat-turns.test.mjs",
-  "scripts/e2e/desktop-chat-turns.mjs"
+  "scripts/e2e/desktop-chat-turns.mjs",
+  "scripts/lib/setup-runtime.mjs",
+  "scripts/setup.mjs",
+  "scripts/install-electron.mjs",
+  "scripts/start.mjs",
+  "tests/setup-runtime.test.mjs",
+  "src/model-connection.mjs",
+  "src/model-setup-guide.mjs",
+  "tests/model-connection.test.mjs",
+  "scripts/e2e/desktop-model-connection.mjs"
 ]

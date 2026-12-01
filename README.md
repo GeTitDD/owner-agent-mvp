@@ -23,13 +23,33 @@
 安装 Node.js 22（至少 22.13）与 Git：
 
 ```sh
-git clone https://github.com/GeTitDD/owner_Pi.git
+git clone --depth 1 https://github.com/GeTitDD/owner_Pi.git
 cd owner_Pi
-npm ci
+npm run setup
 npm start
 ```
 
-首次启动在齿轮配置中选择 `provider/model`；凭据使用 Pi 配置或服务商环境变量。未配置模型时明确提示，仍可本地浏览与回退。数据路径、隔离启动及构建方法见 [部署指南](docs/usage.md)。
+浅克隆只下载当前版本，适合快速试用；需要完整提交历史时去掉 `--depth 1`。`setup` 会检查环境、安装锁定依赖并显示 Electron 下载进度；中断后可重跑继续。默认从 GitHub 下载，受限时明确选择 `npm run setup -- --source=mirror`；详细恢复方法见 [使用指南](docs/usage.md#安装与启动故障)。
+
+### 首次连接模型
+
+不需要另行安装 Pi 命令行。应用自带 Pi SDK 和模型目录；以 DeepSeek 为例，在启动应用的终端中提供服务商密钥：
+
+```sh
+# macOS / Linux
+export DEEPSEEK_API_KEY='你的服务商密钥'
+npm start
+```
+
+```powershell
+# Windows PowerShell
+$env:DEEPSEEK_API_KEY='你的服务商密钥'
+npm start
+```
+
+点击首次欢迎中的「连接一个模型」，或在齿轮菜单选择对应的 `deepseek/…` 模型。点击「测试连接」确认发送固定短请求，成功后保存，再发送问题。测试可能产生少量服务费用，不发送项目、会话或记忆，也不替你保存选择。其他服务商或自定义兼容地址见 [模型配置](docs/usage.md#模型配置)。未配置模型时明确提示，仍可本地浏览与回退；密钥不要写入仓库文件。
+
+数据位置与隔离试用见 [使用指南](docs/usage.md#数据位置与隔离试用)，打包方法见 [贡献指南](.github/CONTRIBUTING.md#构建和目录)。
 
 源码应用在 macOS 与 Windows 使用，已有 Windows 打包配置。macOS 验收不代表 Windows 已验收；当前按 beta 使用，不承诺全平台发布包。
 
@@ -64,6 +84,8 @@ npm run check:repo
 
 ### 2026-12-01
 
+- 新增 `npm run setup`：环境检查、下载进度、重试恢复和可选镜像；首次欢迎直达模型设置，支持固定短请求测试连接、取消和失败恢复。
+- 快速启动默认浅克隆，补齐首次模型配置、运行组件下载失败后的恢复说明，并修复运行依赖的已知 Windows 命令注入风险。
 - 使用步骤与架构说明各维护一份，历史设计退出当前文档，开发和社区入口集中整理。
 - GitHub 项目首页默认展示中文介绍，英文说明可从顶部切换。
 - 自有代码与文档改为 MIT，补齐第三方许可与分发说明；第三方技能及美术继续使用原许可证。

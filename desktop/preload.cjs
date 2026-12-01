@@ -139,7 +139,9 @@ contextBridge.exposeInMainWorld('companion', Object.freeze({
   }),
   // 模型目录：配置箱用来列「已装模型」，只返回 provider/model 与有无凭据。
   models: Object.freeze({
-    catalog: () => invoke('companion:model-catalog')
+    catalog: () => invoke('companion:model-catalog'),
+    test: input => invoke('companion:model-test', input),
+    cancelTest: requestId => invoke('companion:model-test-cancel', {requestId})
   }),
   diagrams: Object.freeze({
     dependency: (input) => invoke('companion:diagram-dependency', input),

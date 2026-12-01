@@ -46,7 +46,7 @@ try{
   check('默认收起中文命令，优先看到真实技能',await evaluate("!document.querySelector('.slash-item[data-kind=builtin]')&&document.querySelector('[data-builtin-toggle]').getAttribute('aria-expanded')==='false'"));
   await shot('01-commands-and-skills');
   await click('[data-builtin-toggle]');
-  check('可展开应用命令，类型标注明确',await evaluate("document.querySelectorAll('.slash-item[data-kind=builtin]').length===13&&[...document.querySelectorAll('.slash-item[data-kind=builtin] .slash-src')].every(e=>e.textContent==='应用命令')"));
+  check('可展开应用命令，类型标注明确',await evaluate("document.querySelectorAll('.slash-item[data-kind=builtin]').length===window.OwnerShellCompose.BUILTIN_COMMANDS.length&&[...document.querySelectorAll('.slash-item[data-kind=builtin] .slash-src')].every(e=>e.textContent==='应用命令')"));
   await shot('01b-expanded-commands');
   await fill('/tdd');
   check('同名技能保留两个来源',await waitFor(p,"!!document.querySelector('[data-skill-row=\"pstack:tdd\"]')&&!!document.querySelector('[data-skill-row=\"matt:engineering/tdd\"]')"));

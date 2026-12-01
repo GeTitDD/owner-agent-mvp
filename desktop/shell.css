@@ -4043,3 +4043,19 @@ button.session-name { cursor: pointer; }
 }
 .memory-reference-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .memory-reference-link:disabled { opacity: .55; cursor: wait; }
+
+/* 首次连接按选择、凭据、实际测试分别反馈，长配置示例保持在自己的滚动区域。 */
+.first-model-connect { margin: 0 0 12px 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: var(--text); font: inherit; cursor: pointer; }
+.cfg-connect-steps { display: flex; flex-wrap: wrap; gap: 6px; list-style: none; padding: 0; margin: 12px 0 8px; counter-reset: connect-step; }
+.cfg-connect-steps li { counter-increment: connect-step; border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font-size: 11px; color: var(--muted); }
+.cfg-connect-steps li::before { content: counter(connect-step) " · "; }
+.cfg-connect-steps li[data-complete="true"] { color: var(--ok); border-color: currentColor; }
+.cfg-connect-notice, .cfg-connect-result, .cfg-model-help { font-size: 11px; line-height: 1.6; overflow-wrap: anywhere; }
+.cfg-connect-notice { color: var(--muted); }
+.cfg-connect-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.cfg-connect-result[data-state="verified"] { color: var(--ok); }
+.cfg-connect-result:not([data-state="idle"]):not([data-state="testing"]):not([data-state="verified"]) { color: var(--warn); }
+.cfg-model-help { margin-top: 12px; }
+.cfg-model-help summary { cursor: pointer; }
+.cfg-model-example { max-width: 100%; overflow-x: auto; white-space: pre; font-size: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
+.cfg-model-location { overflow-wrap: anywhere; }

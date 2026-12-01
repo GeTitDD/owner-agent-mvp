@@ -23,13 +23,17 @@ The observer does not modify watched repositories. Separate write actions follow
 Install [Node.js 22](https://nodejs.org/) (at least 22.13) and Git, then:
 
 ```sh
-git clone https://github.com/GeTitDD/owner_Pi.git
+git clone --depth 1 https://github.com/GeTitDD/owner_Pi.git
 cd owner_Pi
-npm ci
+npm run setup
 npm start
 ```
 
-In the gear menu, choose a `provider/model` from your local Pi model catalog. Credentials come from your Pi configuration or provider environment variables. Model features require a reachable provider; local browsing and rollback remain available without one. See [setup and data locations](docs/usage.md).
+A shallow clone avoids downloading historical assets. Omit `--depth 1` when you need the full history. `npm run setup` prepares dependencies and Electron with visible progress. Rerun it after interruption, or explicitly select `npm run setup -- --source=mirror` if GitHub downloads are unavailable; see [installation recovery](docs/usage.md#安装与启动故障).
+
+The Pi SDK and model catalog are bundled; installing a separate Pi CLI is optional. For example, set `DEEPSEEK_API_KEY` before starting: `export DEEPSEEK_API_KEY='your-provider-key'` on macOS/Linux, or `$env:DEEPSEEK_API_KEY='your-provider-key'` in PowerShell. Run `npm start`, choose a `deepseek/…` model via the welcome screen or gear menu, click “测试连接” to send a fixed short request, then save and send a question. The test may incur a small provider charge; it sends no project, chat history or memory and does not save your selection. Never put credentials in the repository. See [provider configuration](docs/usage.md#模型配置) for other or custom providers.
+
+Model features require a reachable provider; local browsing and rollback remain available without one. See [data locations](docs/usage.md#数据位置与隔离试用).
 
 The source desktop app is used on macOS and Windows. Windows packaging is configured; **a macOS check is not a Windows acceptance result**. No prebuilt download or cross-platform certification is promised by this README.
 
@@ -58,6 +62,10 @@ UI changes also require operating the real app and inspecting screenshots. Evide
 ## Latest changes
 
 ### 2026-12-01
+
+- Added `npm run setup` with environment checks, visible runtime download progress, retries and an explicit mirror option. The welcome screen links to model setup, with an explicit fixed-request connection test and cancellation.
+
+- Quick start uses a shallow clone, documents provider setup and Electron download recovery, and patches a known Windows command-injection issue in a runtime dependency.
 
 - Current documentation is consolidated into usage and architecture guides; historical designs are archived locally.
 - The GitHub project page opens in Chinese by default, with an English version linked at the top.

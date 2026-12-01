@@ -41,6 +41,8 @@
     // 模型目录：打开配置箱时读一次，用来给「主模型 / 图谱模型」做可选项。
     // 读不到就只剩手填，不影响保存。
     let modelCatalog = null;
+    let connectionResult=null;
+    let connectionRun=null;
     // #128 探测与写入走单独的 IPC：探测只读，写入必须一次确认（allow=true）。
     const setupBridge = window.companion?.setup ?? null;
     // 数据与规则模块是 ESM，晚于本脚本执行；打开那一刻再取，读不到就明说。
@@ -75,6 +77,7 @@
       cancelButton.disabled = busy;
       closeButton.disabled = busy;
       backdrop.dataset.busy = busy ? 'true' : 'false';
+      bodyNode?.querySelector('[data-section=model]')?.dispatchEvent(new Event('owner-config-busy'));
     };
 
     const el = (tag, className, text) => {
@@ -192,30 +195,60 @@
       if (section.hint) node.append(el('p', 'cfg-group-hint', section.hint));
       node.append(...sectionRows.map(renderRow));
       if (section.id === 'model') {
-        const status = el('p', 'cfg-model-state');
-        status.setAttribute('role', 'status');
-        const refresh = () => {
-          const view = data().modelSelectionState({ model: node.querySelector('[data-cfg="model"]')?.value, catalog: modelCatalog });
-          status.dataset.state = view.state;
-          status.textContent = view.text;
+        const status=el('p','cfg-model-state');status.setAttribute('role','status');
+        const steps=el('ol','cfg-connect-steps');
+        for(const label of ['选择模型','检测凭据','测试连接'])steps.append(el('li','',label));
+        const requestNotice=el('p','cfg-connect-notice','测试会向所选模型发送固定短句，可能产生少量服务费用；不发送项目、会话或记忆，也不保存模型选择。');
+        const feedback=el('p','cfg-connect-result');feedback.setAttribute('role','status');feedback.dataset.modelTestStatus='true';
+        const test=el('button','review-action','测试连接');test.type='button';test.dataset.modelTest='true';
+        const cancel=el('button','review-action','取消测试');cancel.type='button';cancel.hidden=true;cancel.dataset.modelTestCancel='true';
+        const actions=el('div','cfg-connect-actions');
+        const help=el('details','cfg-model-help'),summary=el('summary','','如何配置凭据或自定义接口');
+        const guideHint=el('p','','无需安装 Pi 命令行。环境变量需在启动应用前设置，密钥不在本窗口输入或保存。');
+        const commands=el('pre','cfg-model-example'),location=el('p','cfg-model-location'),template=el('pre','cfg-model-example');
+        const custom=el('details','cfg-custom-model'),customTitle=el('summary','','自定义兼容接口示例');
+        custom.append(customTitle,el('p','','将地址、模型 ID、窗口大小和协议改为服务商实际值。apiKey 中的 $MODEL_API_KEY 读取环境变量；示例费用为零不代表服务商免费。'),location,template);
+        help.append(summary,guideHint,commands,custom);
+        const selected=()=>node.querySelector('[data-cfg="model"]')?.value.trim()||'';
+        const refresh=()=>{
+          const id=selected(),view=data().modelSelectionState({model:id,catalog:modelCatalog});
+          status.dataset.state=view.state;status.textContent=view.text;
+          const ready=modelCatalog?.items?.find(item=>item.id===id)?.ready===true;
+          const matching=connectionResult?.model===id?connectionResult:null;
+          const running=connectionRun?.model===id;
+          if(matching?.state==='verified')status.textContent='本次已收到所选模型回复。保存后下一次提问使用它。';
+          steps.children[0].dataset.complete=String(Boolean(id));steps.children[1].dataset.complete=String(ready);steps.children[2].dataset.complete=String(matching?.state==='verified');
+          test.disabled=busy||!id||!ready||Boolean(connectionRun);cancel.hidden=!connectionRun;
+          feedback.dataset.state=running?'testing':matching?.state||'idle';
+          feedback.textContent=running?'正在发送固定短请求，请稍候…':matching?.message||'尚未测试连接。检测到凭据和保存设置都不代表服务商已连接成功。';
+          const guide=data().modelSetupGuide(id,modelCatalog?.configPath||'~/.pi/agent/models.json');
+          commands.textContent=guide.commands;location.textContent='本机配置位置：'+guide.configPath;template.textContent=guide.template;
         };
-        const reload = el('button', 'review-action', '刷新模型目录');
-        reload.type = 'button';
-        reload.dataset.refreshModels = 'true';
-        reload.addEventListener('click', async () => {
-          reload.disabled = true;
-          try {
-            modelCatalog = await window.companion.models.catalog();
-            // 刷新目录只替换这一分区，保留尚未保存的所有配置草稿。
-            node.replaceWith(renderSection(section, sectionRows.map((row) => ({ ...row,
-              display: node.querySelector(`[data-cfg="${row.id}"]`)?.value ?? row.display }))));
-          }
-          catch { modelCatalog = null; refresh(); }
-          finally { reload.disabled = false; }
+        node.addEventListener('owner-config-busy',refresh);
+        const stopTest=()=>{const run=connectionRun;if(!run)return;connectionRun=null;connectionResult={state:'cancelled',model:run.model,message:'已取消连接测试；配置和草稿未改变。'};void window.companion.models.cancelTest(run.id).catch(()=>{});};
+        test.addEventListener('click',async()=>{
+          if(connectionRun||test.disabled)return;
+          const run={id:globalThis.crypto.randomUUID(),model:selected()};connectionRun=run;connectionResult=null;refresh();
+          try{
+            const result=await window.companion.models.test({requestId:run.id,model:run.model,confirmed:true});
+            if(connectionRun!==run||backdrop.hidden||!node.isConnected)return;
+            connectionResult=result;
+          }catch{if(connectionRun===run)connectionResult={state:'error',model:run.model,message:'连接测试未完成，请核对配置后重试。'};}
+          finally{if(connectionRun===run){connectionRun=null;refresh();}}
         });
-        node.addEventListener('input', refresh);
-        node.append(status, reload);
-        refresh();
+        cancel.addEventListener('click',()=>{stopTest();refresh();});
+        const reload=el('button','review-action','刷新模型目录');reload.type='button';
+        reload.addEventListener('click',async()=>{
+          stopTest();reload.disabled=true;
+          try{modelCatalog=await window.companion.models.catalog();
+            if(!backdrop.hidden&&node.isConnected)node.replaceWith(renderSection(section,sectionRows.map(row=>({...row,display:node.querySelector(`[data-cfg="${row.id}"]`)?.value??row.display}))));}
+          catch{modelCatalog=null;refresh();}finally{reload.disabled=false;}
+        });
+        node.addEventListener('input',event=>{
+          if(event.target.matches('[data-cfg="model"]')){if(connectionRun&&connectionRun.model!==selected())stopTest();if(connectionResult?.model!==selected())connectionResult=null;}
+          refresh();
+        });
+        actions.append(test,cancel,reload);node.append(steps,status,requestNotice,actions,feedback,help);refresh();
       }
       if (section.id === 'sync') window.OwnerShellSync?.mount(node, {ctx,values,onSave:save,onBegin:()=>setStatus('')});
       return node;
@@ -237,6 +270,7 @@
 
     /** 读一遍配置与事实；失败也把箱子留着，并写清为什么没读成。 */
     const load = async () => {
+      if(connectionRun){void window.companion.models.cancelTest(connectionRun.id).catch(()=>{});connectionRun=null;}
       const api = data();
       if (!api) {
         render();
@@ -555,6 +589,7 @@
 
     const open = () => {
       if (!reveal()) return false;
+      connectionResult=null;
       // 齿轮入口只看配置本体：上一轮的探测结果（含回执）随关闭一起清掉。
       resetProbe();
       setStatus('');
@@ -581,6 +616,9 @@
       if (!backdrop) return;
       clearSaveNotice?.();
       clearSaveNotice = null;
+      loadToken+=1;
+      if(connectionRun){void window.companion.models.cancelTest(connectionRun.id).catch(()=>{});connectionRun=null;}
+      connectionResult=null;
       // `/setup` 探测后还没确认就关闭，等同取消：补一条「0 处写入」回执，绝不偷偷落盘。
       if (probeView && probeOnReceipt) {
         const api = probeApi();

@@ -13,7 +13,10 @@ import {
   buildRows, displayOf, editableRows, listText, patchForSave, resolveSource, rowById, secretStateOf, modelSelectionState, modelOptionsFor
 } from '../src/config-box.mjs';
 
+import {modelSetupGuide} from '../src/model-setup-guide.mjs';
+
 window.OwnerConfigBox = Object.freeze({
+  modelSetupGuide,
   SECRET_LABELS,
   SECTIONS,
   SOURCE,

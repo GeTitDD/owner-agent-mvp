@@ -100,6 +100,7 @@
           <h2>从一个项目开始</h2>
           <p>选择本机目录，或从 GitHub 下载项目，随时看清变化、记住决策和经验。</p>
           <button type="button" class="first-project-add" id="firstProjectAdd">添加第一个项目</button>
+            <button type="button" class="first-model-connect" id="firstModelConnect">连接一个模型</button>
           <button type="button" class="project-add" id="firstGithubProjectAdd">从 GitHub 添加</button>
           <span>登记不改动现有项目；下载只写入明确选择的新目录。</span>
           <p id="firstProjectError" class="project-add-status" role="alert" hidden></p>
@@ -207,10 +208,10 @@
     <div class="config" role="dialog" aria-modal="true" aria-labelledby="configTitle">
       <div class="config-head">
         <b class="config-title" id="configTitle">配置</b>
-        <span class="config-sub">保存写回 companion.json；密钥仅检测状态，不在这里输入或保存</span>
+        <span class="config-sub">配置保存在本机；密钥只检测状态，不在这里输入或保存</span>
         <button type="button" class="config-close" id="configClose" aria-label="关闭配置箱">✕</button>
       </div>
-      <button type="button" class="appearance-entry" id="appearanceOpen">外观与桌宠 <span>预览内置模板、切换或导入皮肤 ›</span></button>
+      <button type="button" class="appearance-entry" id="appearanceOpen">外观与桌宠 <span>选择本机资源或导入皮肤 ›</span></button>
       <!-- #128 /setup 的探测态：逐项判定 + 建议写入清单 + 一次确认 + 回执。
            这里只搭壳，数据由主进程算好（src/setup-probe.mjs），判定文案不在渲染层另写一份。
            放在 configBody 外面，是因为 configBody 每次重画都会 replaceChildren。 -->
