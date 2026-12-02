@@ -19,6 +19,9 @@
   const recoveryApi = (typeof module === 'object' && module.exports)
     ? require('./chat-recovery.cjs') : globalThis.OwnerChatRecovery;
 
+  const subagentView = (typeof module === 'object' && module.exports) ? require('./subagent-view.cjs') : globalThis.OwnerSubagentView;
+
+  const executionBlocks=result=>result?.execution?.length?[{type:'kv',title:'执行记录',detailsLabel:`${result.execution.length} 项操作 · 查看实际结果`,rows:result.execution.map(row=>[`${row.tool} · ${row.state==='done'?'已完成':row.state==='cancelled'?'已取消':'未完成'}`,String(row.target||'')]),note:'状态来自实际工具执行，完成不代表全部技能步骤均已验证。'}]:[];
   const modelQuestionOf = (text, skillId = '', prefix = '') => {
     const value = String(text).trim();
     if (!skillId) return value;
@@ -91,7 +94,7 @@
     text: [String(result.answer || '这次没有完成回答，原问题已保留，可以重试。'),
       result.partial ? `已产出的部分（未完成）：\n${result.partial}` : ''].filter(Boolean).join('\n\n'),
     blocks: [recoveryApi.normalize({ category: result.category, sourceSeq: context.sourceSeq,
-      projectId: context.projectId, skillId: context.skillId, skillPrefix: context.skillPrefix }), ...skillUsageBlocks(result)]
+      projectId: context.projectId, skillId: context.skillId, skillPrefix: context.skillPrefix }), ...skillUsageBlocks(result),...subagentView.resultBlocks(result),...executionBlocks(result)]
   });
 
   /**
@@ -682,6 +685,7 @@
     let busy = false;
     // 进行中的一轮：停止按钮按它来中止，不猜「当前那一轮」。
     let activeTurn = null;
+    document.getElementById('revokeChatPermissions')?.addEventListener('click',async()=>{await window.companion.chat.revokePermissions(currentId());ctx.notify?.('已撤销当前会话记住的执行授权；后续操作将重新确认。');});
     // 流式中再发一句的两种方式：steer 插入当前回答 / abort 先停再发。
     let insertMode = 'steer';
     let pendingResend = null;
@@ -887,7 +891,7 @@
       if (conflictIds.has(skill.id)) row.classList.add('is-conflict');
       row.setAttribute('aria-disabled',skill.callable===false?'true':'false');
       if(skill.callable===false)row.classList.add('is-unavailable');
-      row.title=[skill.id,skill.callReason||skill.reason].filter(Boolean).join(' · ');
+      row.title=[skill.id,skill.callReason||skill.reason,skill.capabilities?.hint].filter(Boolean).join(' · ');
       if (kind === 'command') {
         if (slashCustomizing) {
           const field = el('input', 'slash-num-input');
@@ -914,6 +918,7 @@
       const text = el('span', 'slash-text');
       // 说明原样显示，不翻译；名称已经包含在 /id 里，不再多占一行。
       text.append(el('span', 'slash-desc', skill.description || '（扫描没有读到说明）'));
+      if(skill.capabilities)text.append(el('span','slash-context',`${skill.capabilities.label} · ${skill.capabilities.requires.join(' / ')||'按步骤核对'}`));
       if(skill.distribution==='bundled')text.append(el('span','slash-context',`应用内置 · ${skill.sourceLabel}${skill.origin&&skill.origin!==skill.source?` · ${skill.origin}`:''}`));
       else if(skill.origin&&skill.origin!==skill.source)text.append(el('span','slash-context',`${skill.sourceLabel} · ${skill.origin}`));
       if(skill.callable===false)text.append(el('span','slash-unavailable',skill.callReason||skill.reason||(skill.playbookOnly?'仅供 Playbook 使用，不在对话中执行':'当前不可调用')));
@@ -1054,7 +1059,7 @@
       slashToggle.setAttribute('aria-pressed', slashCustomizing ? 'true' : 'false');
       slashHint.textContent = slashCustomizing
         ? '数字 1-9；占用时交换，清空回默认。旧冲突可恢复默认；改完点「完成」。'
-        : '↑↓ 选择 · Enter 选中后补充问题 · 技能带来源高亮 · Esc 关闭';
+        : '↑↓ 选择 · Enter 选择 · 再次 Enter 发送 · 技能带来源高亮 · Esc 关闭';
       syncConflictText(model.conflicts);
       // 键盘移动后把选中行带进视野；初始选中第一行时等于不滚动。
       const active=slashList.querySelector('.slash-item.is-on');
@@ -1192,6 +1197,7 @@
         const skill=skillRows.find(row=>row.id===pickedSkill);
         skillChipLabel.textContent = pickedSkill ? `/${skill?.commandName||skillNameOf(pickedSkill)}${skill?` · ${skill.sourceLabel}`:''}` : '';
         skillChipLabel.title=pickedSkill||'';
+        if(skill?.capabilities?.hint)skillChipLabel.setAttribute('aria-description',skill.capabilities.hint);
       }
     };
 
@@ -1266,6 +1272,15 @@
       }
     };
 
+    const showPendingPermissions=()=>{
+      if(!activeTurn?.permissions||draftKey(activeTurn)!==draftKey(draftScope))return;
+      for(const request of activeTurn.permissions.values())ctx.ui.stream.appendPermission(request,async answer=>{
+        const turn=activeTurn;if(!turn||!turn.permissions.has(request.requestId))return false;
+        const result=await window.companion.chat.permission({turnId:turn.turnId,requestId:request.requestId,...answer});
+        if(result?.accepted)turn.permissions.delete(request.requestId);return result?.accepted===true;
+      });
+    };
+
     /** 没有会话就锁死输入框：不给「无会话却能发消息」留半截状态。 */
     const syncComposer = () => {
       const open = listApi.canCompose(currentId()) && !draftLoading && !draftLoadFailed;
@@ -1284,6 +1299,7 @@
       sendButton.textContent = otherTurn ? '等待' : ((activeTurn || starting) ? '停止' : '发送');
       sendButton.disabled = otherTurn ? true : ((activeTurn || starting) ? false : (!open || (!pickedSkill && !threadApi.canSend(input.value))));
       if (insertButton) insertButton.hidden = !activeTurn || activeTurn.kind === 'distill' || Boolean(otherTurn);
+      showPendingPermissions();
     };
 
     /**
@@ -1828,14 +1844,16 @@
       const off = typeof bridge.onEvent === 'function'
         ? bridge.onEvent((event) => {
           if (event?.turnId !== turnId) return;
+          if(event.type==='permission'){activeTurn?.permissions?.set(event.requestId,event);if(visible())showPendingPermissions();return;}
           if (!visible()) return;
           if (event.type === 'delta') stream.appendText(event.text);
           else if (event.type === 'thinking') stream.appendThinking(event.text);
           else if (event.type === 'tool') stream.appendTool(event);
+          else if (event.type === 'subagent') stream.appendSubagents(event.tasks);
           else if (event.type === 'turn-reset') stream.resetStreamText();
         })
         : () => {};
-      activeTurn = { turnId, ...context, stop: () => { void bridge.abort?.(turnId); } };
+      activeTurn = { turnId, ...context, permissions:new Map(), stop: () => { void bridge.abort?.(turnId); } };
       setStreamingUi(true);
       let result;
       try {
@@ -1857,7 +1875,7 @@
           const partial = String(result.answer ?? '').trim();
           return {
             text: partial ? `${partial}\n\n（已停止）` : '（已停止：这次没有产出内容）',
-            blocks: skillUsageBlocks(result),
+            blocks: [...skillUsageBlocks(result),...subagentView.resultBlocks(result),...executionBlocks(result)],
             aborted: true
           };
         }
@@ -1865,7 +1883,7 @@
         const text = String(result?.answer ?? '').trim() || '这次没有结论。';
         const rows = fileCitationRows(result);
         const blocks=rows.length?[{type:'kv',title:'文件引用',rows}]:[];
-        blocks.push(...skillUsageBlocks(result));
+        blocks.push(...skillUsageBlocks(result),...subagentView.resultBlocks(result),...executionBlocks(result));
         blocks.push(...memoryReferenceBlocks({...result,referenceTask:String(questionForModel ?? '')},{turnId,projectId:context.projectId || ''}));
         if(result?.memory?.omitted?.length)blocks.push({type:'kv',title:'未注入的资料',rows:result.memory.omitted.map(item=>[item.title,item.reason])});
         return { text, blocks };
@@ -2312,6 +2330,8 @@
       flushDraft: queueDraft,
       restoreDraft,
       hasDraft: () => Boolean(input.value || pickedSkill),
+      restoreActivity:showPendingPermissions,
+      stopCurrent: () => {if(!activeTurn||draftKey(activeTurn)!==draftKey(draftScope))return false;activeTurn.stop();return true;},
       openFromLocate,
       recoverChat,
       dismissSlash,

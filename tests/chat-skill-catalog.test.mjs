@@ -46,7 +46,7 @@ test('独立对话扫描的重名身份不使用含空格的显示名',t=>{
 test('正文读取支持 Windows 换行与 BOM，元数据不会混入正文',()=>{assert.equal(skillBodyOf('\uFEFF---\r\nname: test\r\n---\r\n正文'),'正文');});
 
 test('超长技能说明明确标注截断，不把片段冒充完整正文',async t=>{
- const f=fixture(t);const file=f.make('long','a'.repeat(6100));const {readSkillBody}=await import('../src/pi-chat.mjs');assert.match(readSkillBody(file),/已截断至 6000 字/u);
+ const f=fixture(t);const file=f.make('long','a'.repeat(48100));const {readSkillBody}=await import('../src/pi-chat.mjs');assert.match(readSkillBody(file),/已截断至 48000 字/u);
  const turn=createSkillTurn({skills:[{id:'long',path:file}],explicitId:'long'});
  const tool=createSkillTool({getTurn:()=>turn,maxChars:12});assert.match((await tool.execute('a',{id:'long'})).content[0].text,/已截断至 12 字/u);
 });

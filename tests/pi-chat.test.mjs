@@ -99,7 +99,7 @@ test('对话提示词包含项目边界、只读约束与路径引用格式', ()
   });
   assert.match(prompt, /D:\\demo/u);
   assert.match(prompt, /这个项目为什么卡住/u);
-  assert.match(prompt, /只能读/u);
+  assert.match(prompt, /宿主未批准不得执行/u);
   assert.match(prompt, /read\/grep\/find\/ls/u);
   assert.match(prompt, /src\/app\.mjs:12/u);
 });
@@ -180,8 +180,8 @@ test('会话工厂只注册只读工具并做二次核对', async () => {
     loadSdk: async () => fakeSdk(raw, seen)
   });
   const session = await factory.create({ cwd: project.root, model: 'fake/model' });
-  assert.deepEqual(seen.options.tools, ['read', 'grep', 'find', 'ls', 'skill']);
-  assert.deepEqual(seen.options.excludeTools, ['write', 'edit', 'bash', 'powershell']);
+  assert.deepEqual(seen.options.tools, [...CHAT_TOOLS]);
+  assert.deepEqual(seen.options.excludeTools, ['powershell']);
   // 技能正文靠自定义只读工具取，不走 SDK 原生技能加载（保持会话隔离）。
   assert.deepEqual(seen.options.customTools.map(tool => tool.name).sort(), [...CHAT_TOOLS].sort());
   assert.equal(seen.options.cwd, project.root);
@@ -195,11 +195,11 @@ test('会话工厂只注册只读工具并做二次核对', async () => {
 
 test('工具面越权或无法枚举时直接中止并释放会话', async () => {
   const project = makeProject();
-  const raw = rawSession({ tools: ['read', 'write'] });
+  const raw = rawSession({ tools: ['read', 'delete'] });
   const factory = createChatSessionFactory({ loadSdk: async () => fakeSdk(raw) });
   await assert.rejects(
     () => factory.create({ cwd: project.root, model: 'fake/model' }),
-    /chat-tools-violation: write/u
+    /chat-tools-violation: delete/u
   );
   assert.equal(raw.disposed, true);
 
@@ -229,7 +229,7 @@ test('提问读文件后返回结论，并只把存在的路径列为引用', as
   assert.deepEqual(result.citations, [{ path: 'src/retry.js', line: 1 }]);
   assert.deepEqual(result.missingCitations, ['docs/missing.md']);
   assert.match(result.answer, /请谨慎采信/u);
-  assert.deepEqual(result.tools, ['read', 'grep', 'find', 'ls', 'skill']);
+  assert.deepEqual(result.tools, [...CHAT_TOOLS]);
 
   // 同一项目的第二次追问复用同一个会话。
   const second = await service.ask({ project, question: '还有别的吗？', model: 'fake/model' });
@@ -241,12 +241,12 @@ test('提问读文件后返回结论，并只把存在的路径列为引用', as
 test('服务层再次核对工具面：注入的会话越权也会中止', async () => {
   const project = makeProject();
   const adapterState = {};
-  const adapter = makeAdapter({ answer: 'ok', activeTools: ['read', 'bash'], state: adapterState });
+  const adapter = makeAdapter({ answer: 'ok', activeTools: ['read', 'powershell'], state: adapterState });
   const { service } = fakeService(adapter);
   const result = await service.ask({ project, question: '看看', model: 'fake/model' });
   assert.equal(result.status, 'error');
   assert.equal(result.category, 'readonly-violation');
-  assert.match(result.answer, /只读工具校验失败/u);
+  assert.match(result.answer, /工具面校验失败/u);
   assert.equal(adapterState.disposed, 1);
 });
 
@@ -622,7 +622,8 @@ test('显式技能优先自己的步骤与结构，缺少工具须诚实降级�
   forcedSkill:{id:'pstack:how',body:'使用 Overview / How It Works；调用 subagent'}});
  assert.match(prompt,/宿主已将.*显式选择/u);
  assert.match(prompt,/技能要求的步骤与输出结构优先于默认/u);
- assert.match(prompt,/没有 subagent.*不能声称/u);
+ assert.match(prompt,/支持 subagent 分派子任务/u);
+ assert.match(prompt,/由宿主逐项请求授权/u);
  assert.match(prompt,/历史技能选择：pstack:how/u);
  assert.match(prompt,/历史已提供正文：pstack:how/u);
  assert.match(prompt,/不代表已正确执行.*不授予本轮/u);
@@ -634,7 +635,36 @@ test('普通追问不要求内部命令，也不承诺选择技能可解锁子�
   skills:[{id:'pstack:how',name:'how',description:'解释代码',explicitOnly:true}]});
  assert.match(prompt,/菜单和显示别名都是有效的显式选择/u);
  assert.match(prompt,/不能要求用户改输内部/u);
- assert.match(prompt,/重新选择技能也不会增加这些工具/u);
+ assert.match(prompt,/宿主未批准不得执行/u);
+ assert.match(prompt,/subagent可分派子任务且不能递归/u);
  assert.match(prompt,/不把部分执行统称为完全未使用/u);
  assert.doesNotMatch(prompt,/Owner 用 \/skill:id 点名时才用/u);
+});
+
+test('实际会话工厂为子 Agent 收紧工具面，借用父许可但不能在释放时撤销父轮',async()=>{
+ const project=makeProject(),options=[],disposed=[];let childRead;
+ const sdk=fakeSdk(rawSession());
+ sdk.createAgentSession=async input=>{
+  const index=options.length;options.push(input);
+  const raw=rawSession({tools:input.tools,dispose:()=>disposed.push(index),text:'子 Agent 已核对 README.md:1'});
+  if(index)raw.prompt=async()=>{childRead=await input.customTools.find(t=>t.name==='read').execute('read',{path:'README.md'});};
+  return{session:raw};
+ };
+ const factory=createChatSessionFactory({loadSdk:async()=>sdk,skills:[]});const parent=await factory.create({cwd:project.root,model:'fake/model'});
+ const permission=createSkillTurn({skills:[],implicitIds:[]});parent.beginTurn(permission);
+ try{
+  const result=await options[0].customTools.find(t=>t.name==='subagent').execute('delegate',{agent:'pstack-scout',task:'核对 README'});
+  assert.equal(result.isError,false);assert.equal(options.length,2);
+  assert.deepEqual(options[1].tools,CHAT_TOOLS.filter(name=>name!=='subagent'));
+  assert.ok(!options[1].customTools.some(t=>t.name==='subagent'));
+  assert.match(childRead.content[0].text,/# demo/u);assert.deepEqual(disposed,[1]);
+  permission.check();
+  const still=await options[0].customTools.find(t=>t.name==='read').execute('parent',{path:'README.md'});assert.notEqual(still.isError,true);
+  assert.equal(parent.subagentRecords()[0].state,'done');
+ }finally{parent.endTurn();parent.dispose();fs.rmSync(project.root,{recursive:true,force:true});}
+});
+
+test('追问使用宿主子任务历史状态，不因没有当轮工具调用否认已发生委派',()=>{
+ const prompt=buildChatPrompt({project:{id:'demo',root:'/fixture'},question:'刚才有没有子 Agent',history:[{role:'assistant',text:'已汇总',subagentContext:[{agent:'explainer',state:'已完成',task:'解释入口'}]}]});
+ assert.match(prompt,/历史子任务（宿主记录，成功结束不等于结论已验证）：explainer · 已完成 · 解释入口/u);
 });

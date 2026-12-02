@@ -389,5 +389,15 @@
   "src/model-connection.mjs",
   "src/model-setup-guide.mjs",
   "tests/model-connection.test.mjs",
-  "scripts/e2e/desktop-model-connection.mjs"
+  "scripts/e2e/desktop-model-connection.mjs",
+  "src/chat-subagents.mjs",
+  "desktop/subagent-view.cjs",
+  "tests/chat-subagents.test.mjs",
+  "scripts/e2e/desktop-subagents.mjs",
+  "src/chat-permissions.mjs",
+  "src/chat-execution-tools.mjs",
+  "src/chat-mcp.mjs",
+  "src/knowledge/skill-capabilities.mjs",
+  "tests/chat-execution.test.mjs",
+  "scripts/e2e/desktop-execution.mjs"
 ]

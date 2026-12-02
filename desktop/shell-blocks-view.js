@@ -887,7 +887,19 @@
     const model = api.normalizeReply(message);
     if (model.blocks.length === 0) return fragment;
     const container = el('div', 'blocks');
-    model.blocks.forEach((block) => container.append(renderBlock(block)));
+    const supplemental = el('details', 'reply-details');
+    const childFailures=model.blocks.filter(block=>['只读子 Agent','子 Agent'].includes(block.title)&&block.rows?.some(row=>row.key==='状态'&&['失败','超时'].includes(row.value))).length;
+    supplemental.append(el('summary', '', `查看过程与依据${childFailures?` · ${childFailures} 项子任务失败`:''}`));
+    const detailsBody=el('div','reply-details-body');supplemental.append(detailsBody);
+    const informational=new Set(['文件引用','本轮提供的技能','只读子 Agent','子 Agent','本轮经验引用（只读）','引用计量','未注入的资料','完整依据','依据核对','执行记录']);
+    let count=0;
+    model.blocks.forEach(block=>{
+      const node=renderBlock(block);
+      if(message.role!=='user'&&block.type==='kv'&&informational.has(block.title)){
+        detailsBody.append(node);count++;
+      }else container.append(node);
+    });
+    if(count)container.append(supplemental);
     fragment.append(container);
     return fragment;
   };

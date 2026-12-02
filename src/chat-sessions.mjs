@@ -635,7 +635,7 @@ export class ChatSessionStore {
    * 给模型的续聊上下文：只取最近几轮成功消息，逐条截断。
    * 失败的助手消息不进入上下文，避免把错误提示当成事实。
    */
-  historyForPrompt(sessionId, { limit = CHAT_HISTORY_LIMIT, beforeSeq = 0, isReferenceCurrent = null } = {}) {
+  historyForPrompt(sessionId, { limit = CHAT_HISTORY_LIMIT, beforeSeq = 0, isReferenceCurrent = null, fullLatestAssistant = false } = {}) {
     const key = String(sessionId ?? '').trim();
     if (!key) return [];
     const safeLimit = Math.min(Math.max(1, Number(limit) || CHAT_HISTORY_LIMIT), 30);
@@ -659,6 +659,7 @@ export class ChatSessionStore {
         AND message.seq<COALESCE((SELECT MIN(seq) FROM owner_chat_messages WHERE session_id=? AND role='user' AND seq>?),9223372036854775807)
         AND (json_type(block.value,'$.referenceTurnId')='text' OR json_extract(block.value,'$.title')='本轮经验引用（只读）')
     `) : null;
+    const latestAssistant=fullLatestAssistant?rows.find(row=>row.role==='assistant')?.seq:null;
     return rows.reverse().map((row) => {
       if (row.role === 'assistant' && typeof isReferenceCurrent === 'function') {
         let current = false;
@@ -678,7 +679,7 @@ export class ChatSessionStore {
           text: '这条历史回答的经验依据已变化或本轮未能核对；原回答保留在会话中，本轮未重新提供。' };
       }
       // 只投影已保存的宿主技能身份，不带正文、路径或重新授权；模型不能凭显示别名否认显式选择。
-      let skillContext;
+      let skillContext,subagentContext;
       try {
         const blocks=JSON.parse(row.blocks||'[]');
         const ids=title=>[...new Set(blocks.filter(block=>block.title===title).flatMap(block=>
@@ -686,12 +687,16 @@ export class ChatSessionStore {
           .filter(id=>id.length<=200&&!/[\x00-\x1f]/u.test(id)))];
         const selected=ids('本轮指定技能'),provided=ids('本轮提供的技能');
         if(selected.length||provided.length)skillContext={selected,provided};
+        subagentContext=blocks.filter(block=>['只读子 Agent','子 Agent'].includes(block.title)).slice(0,8).map(block=>{
+          const rows=new Map((block.rows||[]).filter(pair=>Array.isArray(pair)&&pair.length===2));
+          return{agent:String(rows.get('角色')||'').slice(0,80),state:String(rows.get('状态')||'未知').slice(0,20),task:String(rows.get('任务')||'').slice(0,180)};
+        });
       }catch{/* 损坏的展示块不能变成调用事实。 */}
-      return { role: row.role, ...(skillContext?{skillContext}:{}),
+      return { role: row.role, ...(skillContext?{skillContext}:{}),...(subagentContext?.length?{subagentContext}:{}),...(row.seq===latestAssistant?{completeForRestatement:true}:{}),
         // 本机记录许可不等于模型外发许可；预览/原文块也不进入这条仅文本投影。
         text: row.role === 'user' && parseOwnWriteCommand(row.text)
           ? '/记灵感（原文仅本机记录；未纳入对话上下文）'
-          : String(row.text ?? '').slice(0, 600) };
+          : String(row.text ?? '').slice(0, row.seq===latestAssistant?32000:600) };
     });
   }
 }

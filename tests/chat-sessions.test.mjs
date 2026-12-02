@@ -229,3 +229,17 @@ test('续聊保留 slash 显式选择与正文提供事实，不把历史技能�
  assert.ok(!JSON.stringify(history).includes('PRIVATE-PATH'));
  db.close();
 });
+
+test('续聊保留真实子任务状态摘要，不重发子任务结果或私有路径',()=>{
+ const db=makeDb(),store=new ChatSessionStore({db,now}),session=store.createSession({});
+ store.appendMessage({sessionId:session.id,role:'assistant',text:'汇总',blocks:[{type:'kv',title:'只读子 Agent',rows:[['状态','已完成'],['角色','pstack-scout'],['任务','核对入口'],['结果','PRIVATE-CHILD-DETAIL']]}]});
+ const history=store.historyForPrompt(session.id);assert.deepEqual(history[0].subagentContext,[{agent:'pstack-scout',state:'已完成',task:'核对入口'}]);
+ assert.ok(!JSON.stringify(history).includes('PRIVATE-CHILD-DETAIL'));db.close();
+});
+
+test('重述技能可以请求最近完整回答，普通历史仍保持原600字上限',()=>{
+ const db=makeDb(),store=new ChatSessionStore({db,now}),session=store.createSession({});
+ const full='长回答。'.repeat(250)+'LAST-ANSWER-END';store.appendMessage({sessionId:session.id,role:'assistant',text:full});store.appendMessage({sessionId:session.id,role:'user',text:'再解释'});
+ assert.equal(store.historyForPrompt(session.id)[0].text.length,600);
+ const history=store.historyForPrompt(session.id,{fullLatestAssistant:true});assert.equal(history[0].text,full);assert.equal(history[0].completeForRestatement,true);db.close();
+});

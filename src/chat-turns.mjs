@@ -1,5 +1,6 @@
 // 对话轮次统一管理执行顺序；桌面只传用户选择并展示结果，不拼记忆、历史或模型上下文。
 import fs from 'node:fs';
+import {ChatPermissions} from './chat-permissions.mjs';
 import {randomUUID} from 'node:crypto';
 import {recallExperience} from './knowledge/recall.mjs';
 import {recallQueryOf} from './knowledge/recall-query.mjs';
@@ -19,6 +20,7 @@ export class ChatTurns {
   #owner;#personal;#chats;#getBackend;#getModel;#globalRoot;
   #active=new Map();
   #closed=false;
+  #permissions=new ChatPermissions();
 
   // 本地存储使用实际 Module；只有模型创建随生产/测试变化，沿用现有可注入 Adapter。
   constructor({ownerStore,personalStore,chats,getBackend,getModel,globalRoot}={}) {
@@ -82,12 +84,13 @@ export class ChatTurns {
         memory=recallExperience({ownerStore:this.#owner,personalStore:this.#personal,projectId:context.projectId,
           query:recallQueryOf(String(input.question??'')),linkedProjects:input.linkedProjects});
       }catch(error){return failed('memory-unavailable',`本轮活跃记忆无法读取：${String(error?.message||'固定来源不可用').slice(0,600)}。尚未向模型发送本轮问题。请从 /整理记忆 核对当前版本或回退，处理后可重试原问题。`);}
-      const history=context.sessionId?this.#chats.historyForPrompt(context.sessionId,{beforeSeq:Number(input.sourceSeq),
+      const history=context.sessionId?this.#chats.historyForPrompt(context.sessionId,{beforeSeq:Number(input.sourceSeq),fullLatestAssistant:/^\/skill:(?:[^\s]*[:/])?bro(?:\s|$)/u.test(String(input.question||'')),
         isReferenceCurrent:referencedTurn=>chatReferenceTurnIsCurrent({personalStore:this.#personal,memory,turnId:referencedTurn,sessionId:context.sessionId,projectId:context.projectId})}):[];
       if(controller.signal.aborted||this.#closed)return aborted();
       let result=await entry.backend.askStream({project:context.project,model:entry.model,sessionId:context.sessionId,
-        question:String(input.question??''),memory,history,signal:controller.signal,onEvent:events.event});
-      if(controller.signal.aborted||this.#closed)result=aborted(result?.answer);
+        question:String(input.question??''),memory,history,signal:controller.signal,onEvent:events.event,
+        executionAccess:{authorize:args=>this.#permissions.authorize({...args,sessionId:context.sessionId,projectId:context.projectId,root:context.project.root,emit:events.event})}});
+      if(controller.signal.aborted||this.#closed)result={...result,...aborted(result?.answer)};
       if(!this.#closed){
         const referenceTracking=recordCompletedChatReferences({personalStore:this.#personal,memory,result,turnId,sessionId:context.sessionId,projectId:context.projectId});
         if(result.memory)result.memory.referenceTracking=referenceTracking;
@@ -98,6 +101,9 @@ export class ChatTurns {
       if(this.#active.get(turnId)===entry)this.#active.delete(turnId);
     }
   }
+
+  permission(input={}){const entry=this.#active.get(String(input.turnId||''));if(!entry||entry.controller.signal.aborted)return{accepted:false};return this.#permissions.answer({...input,sessionId:entry.context.sessionId});}
+  revoke(sessionId){this.#permissions.revoke(String(sessionId||''));return{revoked:true};}
 
   cancel(turnId) {
     const entry=this.#active.get(String(turnId??''));
@@ -126,7 +132,7 @@ export class ChatTurns {
   }
 
   dispose() {
-    this.#closed=true;
+    this.#closed=true;this.#permissions.close();
     for(const entry of this.#active.values()){entry.controller.abort();entry.events.finish();}
     this.#active.clear();
   }

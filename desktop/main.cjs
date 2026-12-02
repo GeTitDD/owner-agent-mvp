@@ -3570,6 +3570,14 @@ const registerIpc = () => {
     const turns=await getChatTurns(),sender=event.sender;
     return turns.send(input,payload=>{if(!sender.isDestroyed?.())sender.send('companion:chat-event',payload);});
   });
+  ipcMain.handle('companion:chat-permission', async(event,input)=>{
+    if(!fromCompanion(event))throw Error('Unauthorized');
+    return(await getChatTurns()).permission({turnId:input?.turnId,requestId:input?.requestId,approved:input?.approved===true,remember:input?.remember===true});
+  });
+  ipcMain.handle('companion:chat-permissions-revoke', async(event,input)=>{
+    if(!fromCompanion(event))throw Error('Unauthorized');
+    requireChatSessions().getSession(String(input?.sessionId||''));return(await getChatTurns()).revoke(input?.sessionId);
+  });
   ipcMain.handle('companion:chat-abort', async (event, input) => {
     if (!fromCompanion(event)) throw new Error('Unauthorized');
     return (await getChatTurns()).cancel(input?.turnId);

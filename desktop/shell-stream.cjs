@@ -86,6 +86,7 @@
     let historyFailureDetail = '';
     let preserveOnRender = false;
     const readingStates = new Map();
+    const replyDetailsOpen = new Map();
     let restoredReading = null;
     let scopeReading = null;
     const reviewing = new Set();
@@ -281,6 +282,12 @@
       const displayMessage=window.OwnerShellCompose.memoryDisplayOf(message);
       const content=blocksView.renderReply(selection ? {...displayMessage,blocks:displayMessage.blocks.filter(block=>block!==selection.block)} : displayMessage);
       item.append(content);
+      const disclosure=item.querySelector('.reply-details');
+      if(disclosure){
+        const key=`${currentId()}:${message.seq??index}`;
+        disclosure.open=replyDetailsOpen.get(key)===true;
+        disclosure.addEventListener('toggle',()=>replyDetailsOpen.set(key,disclosure.open));
+      }
       // 启动时流先于顶栏渲染；用已加载的会话归属，不能把顶栏尚未刷新的空缓存当成全局。
       const renderProjectId=String(ctx.projectsApi.viewProjectIdOf(ctx.ui.header.currentSession())||'');
       for(const node of item.querySelectorAll('[data-experience-draft-key]')){
@@ -346,6 +353,7 @@
         const restored = messagesNode.querySelector(`[data-seq="${saved.seq}"]`);
         threadNode.scrollTop = restored ? restored.getBoundingClientRect().top - top + threadNode.scrollTop - saved.offset : saved.scroll;
       } else threadNode.scrollTop = threadNode.scrollHeight;
+      ctx.ui.compose?.restoreActivity?.();
     };
 
     /** 读当前会话的消息。切会话与刷新都只走这一条。 */
@@ -459,6 +467,7 @@
     let streamThinking = null;
     let streamThinkingText = '';
     let streamToolLine = null;
+    let streamSubagents = null;
     let streamStartedAt = 0;
     let streamTimer = null;
 
@@ -476,6 +485,7 @@
     };
 
     const beginStream = () => {
+      if(streamNode&&!streamNode.isConnected)endStream();
       if (streamNode) return;
       streamText = '';
       streamThinkingText = '';
@@ -496,6 +506,8 @@
       streamToolLine = el('p', 'stream-tool');
       streamToolLine.hidden = true;
       item.append(streamToolLine);
+      streamSubagents=el('section','stream-subagents');streamSubagents.hidden=true;
+      streamSubagents.setAttribute('aria-label','子 Agent 进度');item.append(streamSubagents);
       messagesNode.append(item);
       streamNode = item;
       emptyNode.hidden = true;
@@ -539,10 +551,56 @@
     const appendTool = (event) => {
       if (!streamNode) beginStream();
       const name = String(event?.name ?? '');
-      if (!name) return;
-      const label = event?.phase === 'end' ? `完成 ${name}` : `读取 ${event?.summary || name}`;
+      if (!name||name==='subagent') return;
+      const label = event?.phase === 'end' ? `已返回 ${name} · 结果待核对` : `${['bash','write','edit','web','mcp'].includes(name)?'执行':'读取'} ${event?.summary || name}`;
       streamToolLine.hidden = false;
       streamToolLine.textContent = label;
+    };
+
+    const appendSubagents = (tasks) => {
+      if(!Array.isArray(tasks)||!tasks.length)return;
+      if(!streamNode)beginStream();
+      const pinned=pinnedToBottom();streamSubagents.hidden=false;
+      let disclosure=streamSubagents.querySelector('details');
+      if(!disclosure){
+        disclosure=el('details','subagent-activity');
+        disclosure.append(el('summary','subagent-activity-summary'));
+        const body=el('div','subagent-activity-body');
+        const stop=el('button','review-action','停止本轮');stop.type='button';stop.dataset.subagentStop='true';
+        stop.addEventListener('click',()=>{if(ctx.ui.compose.stopCurrent()){stop.disabled=true;stop.textContent='正在停止…';}});
+        body.append(stop,el('div','subagent-task-list'));disclosure.append(body);streamSubagents.append(disclosure);
+      }
+      const complete=tasks.filter(task=>task.state==='done').length;
+      const failed=tasks.filter(task=>['error','timeout'].includes(task.state)).length;
+      const running=tasks.filter(task=>task.state==='running').length;
+      const cancelled=tasks.filter(task=>task.state==='cancelled').length;
+      disclosure.querySelector('summary').textContent=`子任务 ${complete}/${tasks.length} 完成${running?` · ${running} 项进行中`:''}${failed?` · ${failed} 项失败`:''}${cancelled?` · ${cancelled} 项已取消`:''}`;
+      const stop=disclosure.querySelector('[data-subagent-stop]');stop.disabled=!tasks.some(task=>['queued','running'].includes(task.state));
+      const list=disclosure.querySelector('.subagent-task-list');
+      for(const task of tasks){
+        const view=window.OwnerSubagentView.progressOf(task);
+        let row=[...list.children].find(node=>node.dataset.subagentId===view.id);
+        if(!row){row=el('div','stream-subagent');row.dataset.subagentId=view.id;row.append(el('span','stream-subagent-state'),el('strong','subagent-task-title'),el('small','subagent-task-meta'));list.append(row);}
+        row.dataset.state=view.state;
+        row.querySelector('.stream-subagent-state').textContent=view.label;
+        row.querySelector('.subagent-task-title').textContent=view.task;
+        row.querySelector('.subagent-task-meta').textContent=[view.agent,view.activity].filter(Boolean).join(' · ');
+      }
+      if(pinned)threadNode.scrollTop=threadNode.scrollHeight;
+    };
+
+    const appendPermission=(request,answer)=>{
+      if(!streamNode?.isConnected)beginStream();
+      if([...streamNode.querySelectorAll('[data-permission-id]')].some(node=>node.dataset.permissionId===request.requestId))return;
+      const pinned=pinnedToBottom();
+      const card=el('section','execution-permission');card.dataset.permissionId=request.requestId;card.setAttribute('role','region');card.setAttribute('aria-label','等待执行授权');
+      card.append(el('strong','',request.title),el('p','',`项目：${request.projectId}`),el('pre','',request.detail));
+      const controls=el('div','execution-permission-actions'),status=el('p','execution-permission-status');status.setAttribute('role','status');
+      const act=(label,approved,remember)=>{const button=el('button','review-action',label);button.type='button';button.dataset.permissionAction=approved?(remember?'session':'once'):'deny';
+        button.addEventListener('click',async()=>{for(const b of controls.querySelectorAll('button'))b.disabled=true;status.textContent='正在提交…';try{const accepted=await answer({approved,remember});status.textContent=accepted?(approved?'已允许，正在执行…':'已拒绝，操作未执行。'):'该请求已结束或取消。';}catch{status.textContent='授权未提交，请重试。';for(const b of controls.querySelectorAll('button'))b.disabled=false;}});return button;};
+      controls.append(act('拒绝',false,false),act('允许一次',true,false));if(request.remember)controls.append(act('本会话记住此范围',true,true));
+      card.append(controls,status);streamNode.append(card);
+      if(pinned)threadNode.scrollTop=threadNode.scrollHeight;
     };
 
     const endStream = () => {
@@ -553,6 +611,7 @@
       streamBubble = null;
       streamThinking = null;
       streamToolLine = null;
+      streamSubagents = null;
       streamText = '';
       streamThinkingText = '';
       renderHistory();
@@ -1542,6 +1601,8 @@
       appendText,
       appendThinking,
       appendTool,
+      appendSubagents,
+      appendPermission,
       appendSteerMessage,
       resetStreamText,
       endStream,

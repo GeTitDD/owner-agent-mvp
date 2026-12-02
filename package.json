@@ -97,7 +97,9 @@
     "check:repo": "node scripts/check-repository.mjs",
     "e2e:desktop:chat-turns": "node scripts/e2e/desktop-chat-turns.mjs",
     "setup": "node scripts/setup.mjs",
-    "e2e:desktop:model-connection": "node scripts/e2e/desktop-model-connection.mjs"
+    "e2e:desktop:model-connection": "node scripts/e2e/desktop-model-connection.mjs",
+    "e2e:desktop:subagents": "node scripts/e2e/desktop-subagents.mjs",
+    "e2e:desktop:execution": "node scripts/e2e/desktop-execution.mjs"
   },
   "main": "desktop/main.cjs",
   "build": {
@@ -152,7 +154,8 @@
     "@earendil-works/pi-coding-agent": "^1.5.0",
     "@pydantic/monty": "^1.5.0",
     "ignore": "7.0.8",
-    "typebox": "^1.0.0"
+    "typebox": "^1.0.0",
+    "@earendil-works/pi-mcp": "1.5.0"
   },
   "devDependencies": {
     "electron": "^45.2.3",

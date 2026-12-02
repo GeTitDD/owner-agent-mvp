@@ -124,6 +124,8 @@ contextBridge.exposeInMainWorld('companion', Object.freeze({
   // 对话：只读 Pi 会话（read/grep/find/ls）。消息由壳自己落库，这里只取回答。
   // 没配模型时返回 no-model 的明确说明，不编答案。
   chat: Object.freeze({
+    permission:input=>invoke('companion:chat-permission',input),
+    revokePermissions:sessionId=>invoke('companion:chat-permissions-revoke',{sessionId}),
     ask: (input) => invoke('companion:chat-ask', input),
     abort: (turnId) => invoke('companion:chat-abort', { turnId: String(turnId ?? '') }),
     steer: (turnId, text) => invoke('companion:chat-steer', {

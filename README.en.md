@@ -61,22 +61,9 @@ UI changes also require operating the real app and inspecting screenshots. Evide
 
 ## Latest changes
 
-### 2026-12-01
+### 2026-12-02
 
-- A selected skill can be sent with an empty input using Send or Enter; additional instructions are optional.
-
-- Explicit skills retain their method and output structure; follow-ups preserve host records of selection and supplied instructions. Missing tools are explained without claiming full execution or requiring internal command syntax.
-
-- Added `npm run setup` with environment checks, visible runtime download progress, retries and an explicit mirror option. The welcome screen links to model setup, with an explicit fixed-request connection test and cancellation.
-
-- Quick start uses a shallow clone, documents provider setup and Electron download recovery, and patches a known Windows command-injection issue in a runtime dependency.
-
-- Current documentation is consolidated into usage and architecture guides; historical designs are archived locally.
-- The GitHub project page opens in Chinese by default, with an English version linked at the top.
-- Original code and documentation use MIT; third-party license scope is documented.
-- Public builds do not include mascot artwork. Import your own local static images or animated packs; a fresh profile opens the main panel without an empty pet window.
-- The public tree keeps current documentation and necessary source; historical evidence and private assets are archived locally.
-- Removed an unused root dependency and stale commands; added repository hygiene checks.
+- Skills can request host-approved commands, project edits, web reads and MCP calls. Command approval shows its full local-user scope; remembered grants stay within the session. Skill loading is distinguished from verified execution.
 
 [Full release notes](CHANGELOG.md) · [Architecture](docs/architecture.md)
 

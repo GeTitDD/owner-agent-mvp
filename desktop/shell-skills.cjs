@@ -65,6 +65,7 @@
         callId: str(item.callId).trim() || id,
         callable: item.callable!==false && item.missing!==true && item.playbookOnly!==true,
         callReason: str(item.callReason || item.reason).trim(),
+        capabilities:item.capabilities&&typeof item.capabilities==='object'?{label:str(item.capabilities.label),hint:str(item.capabilities.hint),requires:Array.isArray(item.capabilities.requires)?item.capabilities.requires.map(str):[]}:null,
         origin: str(item.origin).trim(),
         distribution: item.distribution === 'bundled' ? 'bundled' : 'external'
       });

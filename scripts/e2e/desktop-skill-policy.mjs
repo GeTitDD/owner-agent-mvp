@@ -104,6 +104,8 @@ try {
   check('显式和隐式分别留痕', explicit.blocks.filter(item => item.title === '本轮提供的技能').length === 2);
   await shot('02-explicit-light', 'explicit');
   check('完整版本默认收起，减少阅读负担', await ev("!document.querySelector('#policy-audit-target details').open"));
+  await ev("document.querySelector('#policy-audit-target').closest('.reply-details').id='policy-outer-details'");
+  if(!await ev("document.querySelector('#policy-outer-details').open"))await click('#policy-outer-details > summary');
   await click('#policy-audit-target summary');
   check('可展开查看实际版本', await ev("document.querySelector('#policy-audit-target details').open"));
   check('鼠标操作后焦点位于详情标题', await ev("document.hasFocus()&&document.activeElement===document.querySelector('#policy-audit-target summary')"));

@@ -211,6 +211,7 @@
         <span class="config-sub">配置保存在本机；密钥只检测状态，不在这里输入或保存</span>
         <button type="button" class="config-close" id="configClose" aria-label="关闭配置箱">✕</button>
       </div>
+      <button type="button" class="config-btn" id="revokeChatPermissions">撤销当前会话执行授权</button>
       <button type="button" class="appearance-entry" id="appearanceOpen">外观与桌宠 <span>选择本机资源或导入皮肤 ›</span></button>
       <!-- #128 /setup 的探测态：逐项判定 + 建议写入清单 + 一次确认 + 回执。
            这里只搭壳，数据由主进程算好（src/setup-probe.mjs），判定文案不在渲染层另写一份。
@@ -293,6 +294,7 @@
   <script src="./shell-at-share.cjs"></script>
   <!-- Markdown 渲染：标题/粗体/列表/代码块；只建 DOM，不拼 innerHTML。 -->
   <script src="./shell-markdown.cjs"></script>
+  <script src="./subagent-view.cjs"></script>
   <script src="./shell-compose.cjs"></script>
   <script src="./shell-thread-external.cjs"></script>
   <script src="./shell-development-threads.cjs"></script>

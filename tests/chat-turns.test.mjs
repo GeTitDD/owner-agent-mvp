@@ -79,9 +79,9 @@ test('引导使用发起时的项目和模型，重置前先刷出旧增量',asy
 
 test('停止后保留部分回答，不保存成功引用，即便模型迟到返回成功',async t=>{
   const f=fixture(t),started=deferred(),end=deferred();f.add();
-  f.backend.askStream=async input=>{started.resolve();await end.promise;return{ok:true,status:'ok',answer:'已有片段',memory:{items:input.memory.items}};};
+  f.backend.askStream=async input=>{started.resolve();await end.promise;return{ok:true,status:'ok',answer:'已有片段',memory:{items:input.memory.items},subagents:[{id:'child',state:'cancelled'}]};};
   const pending=f.send();await started.promise;f.turns.cancel('turn-1');end.resolve();const result=await pending;
-  assert.equal(result.status,'aborted');assert.equal(result.answer,'已有片段');
+  assert.equal(result.status,'aborted');assert.equal(result.answer,'已有片段');assert.deepEqual(result.subagents,[{id:'child',state:'cancelled'}]);
 });
 
 test('记忆不可读时显式失败，模型不会收到本轮问题',async t=>{
@@ -116,4 +116,14 @@ test('关闭后的撤回不访问模型，也不删除本机会话',async t=>{
   const f=fixture(t);f.chats.appendMessage({sessionId:f.session.id,role:'user',text:'保留'});
   f.backend.rewindLast=async()=>{assert.fail('关闭后不应访问模型');};f.turns.dispose();
   assert.equal((await f.turns.rewind({sessionId:f.session.id})).reason,'closed');assert.equal(f.chats.getTranscript(f.session.id).messages.length,1);
+});
+
+test('bro在轮次入口请求完整上一条回答，执行授权不由模型参数伪造',async t=>{
+ const f=fixture(t),full='原回答'.repeat(500)+'END-OF-FULL';f.chats.appendMessage({sessionId:f.session.id,role:'assistant',text:full});
+ await f.send({question:'/skill:pstack:bro 重述',approved:true,granted:true});
+ assert.equal(f.calls[0].history.at(-1).text,full);assert.ok(f.calls[0].executionAccess.authorize);
+ const events=[];f.backend.askStream=async input=>{await input.executionAccess.authorize({kind:'command',scope:'one',title:'执行',detail:'范围',signal:input.signal});return{ok:true,answer:'完成'};};
+ const pending=f.send({},event=>events.push(event));await new Promise(resolve=>setImmediate(resolve));const request=events.find(event=>event.type==='permission');assert.ok(request);
+ assert.equal(f.turns.permission({turnId:'wrong',requestId:request.requestId,approved:true}).accepted,false);
+ f.turns.permission({turnId:'turn-1',requestId:request.requestId,approved:true,remember:true});assert.equal((await pending).ok,true);
 });

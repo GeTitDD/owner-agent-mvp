@@ -4059,3 +4059,29 @@ button.session-name { cursor: pointer; }
 .cfg-model-help summary { cursor: pointer; }
 .cfg-model-example { max-width: 100%; overflow-x: auto; white-space: pre; font-size: 10px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; }
 .cfg-model-location { overflow-wrap: anywhere; }
+
+/* 子任务进度跟随本轮对话；每项换行，避免长任务挤出窄窗口。 */
+.stream-subagents { border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 12px; margin-top: 8px; overflow-wrap: anywhere; min-width: 0; }
+.stream-subagent-hint { color: var(--muted); font-size: 11px; margin: 4px 0 8px; }
+.stream-subagent { padding: 8px 0; border-top: 1px solid var(--line); }
+.stream-subagent p { margin: 5px 0; white-space: pre-wrap; }
+.stream-subagent small { color: var(--muted); }
+.stream-subagent-state { display: inline-block; font-size: 11px; margin-right: 8px; color: var(--muted); }
+.stream-subagent[data-state="done"] .stream-subagent-state { color: var(--ok); }
+.stream-subagent[data-state="error"] .stream-subagent-state, .stream-subagent[data-state="timeout"] .stream-subagent-state { color: var(--warn); }
+
+/* 正文优先：常规依据只占一行；任务过程按需展开。 */
+.reply-details { margin: 3px 0 8px; min-width: 0; }
+.reply-details > summary, .subagent-activity > summary { cursor: pointer; color: var(--muted); font-size: 12px; line-height: 1.6; padding: 6px 0; }
+.reply-details > summary:hover, .subagent-activity > summary:hover { color: var(--text); }
+.reply-details-body { margin-top: 8px; }
+.stream-subagents { border: 0; padding: 0; margin-top: 4px; }
+.subagent-activity-body { border-left: 2px solid var(--line); padding: 8px 0 0 12px; margin: 4px 0; }
+.stream-subagent { border: 0; display: grid; grid-template-columns: auto minmax(0,1fr); gap: 3px 8px; padding: 8px 0; font-size: 12px; }
+.stream-subagent strong { font-weight: 500; }
+.subagent-task-meta { display: block; grid-column: 2; overflow-wrap: anywhere; }
+
+.execution-permission { border: 1px solid var(--warn); border-radius: var(--radius-sm); padding: 12px; margin: 10px 0; min-width: 0; }
+.execution-permission pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 260px; overflow-y: auto; font-size: 12px; line-height: 1.6; }
+.execution-permission-actions { display: flex; gap: 8px; flex-wrap: wrap; }
+.execution-permission-status { color: var(--muted); font-size: 12px; }

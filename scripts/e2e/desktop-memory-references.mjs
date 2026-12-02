@@ -48,7 +48,7 @@ try{
  check('文件来源行说明未重新核对',message.blocks.some(b=>b.title==='文件引用'&&JSON.stringify(b.rows).includes('记忆路径（未重新核对）')&&JSON.stringify(b.rows).includes(sourceName)));
  await p.evaluate("document.querySelector('.memory-reference-link').scrollIntoView({block:'start'})");await shot('02-inline-source-light');
  await p.evaluate("document.querySelector('[data-receipt-action=open-knowledge-workbench]').scrollIntoView({block:'center'})");await shot('03-summary-and-collapsed-evidence');
- await click(p,'.block-kv-details > summary');check('点击可展开完整依据',await p.evaluate("document.querySelector('.block-kv-details').open"));await shot('04-expanded-evidence');await click(p,'.block-kv-details > summary');
+ await click(p,'.reply-details > summary');await click(p,'.block-kv-details > summary');check('点击可展开完整依据',await p.evaluate("document.querySelector('.block-kv-details').open"));await shot('04-expanded-evidence');await click(p,'.block-kv-details > summary');
  await fill('保留这段尚未发送的草稿\n多行中文');await click(p,'.memory-reference-link');
  let target;for(let n=0;n<70;n++){target=(await fetch(`http://127.0.0.1:${app.port}/json/list`).then(r=>r.json())).find(t=>t.title==='Owner Knowledge Workbench');if(target)break;await sleep(100)}check('正文引用直接打开来源工作台',!!target);
  workbench=await connectCdp(target.webSocketDebuggerUrl);await workbench.send('Runtime.enable');await workbench.send('Page.enable');
